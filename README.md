@@ -4,7 +4,7 @@ F1 桌面面板与 Topps 数字卡片收藏应用，适用于 Windows x64。
 
 [下载 v1.0.0](https://github.com/antioverlord/OverPitted/releases/tag/v1.0.0)
 
-包含 F1 赛历与数据展示、直播入口、166 张真实 Topps 卡面、本地抽卡与图鉴，以及开包、翻牌和卡面特效。
+包含 F1 赛历与数据展示、直播入口、抽卡与图鉴，以及预测。
 
 界面基于AsoulTappo开发(https://github.com/LEN5010/AsoulTappo)
 

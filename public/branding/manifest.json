@@ -1,6 +1,10 @@
 {
-  "reference": "Pic/F1_tire_Pirelli_PZero_Pink.svg.webp",
-  "referenceSha256": "bcf8c5be1fc3d8c6a5f9a89432bd1d3512c0fdc772ef5b91e5e62296fa7ebea1",
+  "historicalReference": {
+    "name": "F1_tire_Pirelli_PZero_Pink.svg.webp",
+    "sha256": "bcf8c5be1fc3d8c6a5f9a89432bd1d3512c0fdc772ef5b91e5e62296fa7ebea1",
+    "bundled": false,
+    "usage": "Historical visual reference; not required for regeneration"
+  },
   "font": "src/assets/fonts/Formula1-Black.woff2",
   "fontSha256": "e23a153f69bef86749c4cf6b71f7f8429fb8d8e3258b8c6b6aa8bd5b96045851",
   "palette": {

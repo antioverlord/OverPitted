@@ -4,7 +4,9 @@
 
 [下载客户端](https://github.com/antioverlord/OverPitted/releases) · [使用指南](docs/USER_GUIDE.md) · [部署说明](docs/ubuntu-deploy.md) · [第三方声明](public/THIRD_PARTY_NOTICES.md)
 
-![OverPitted 日程与比赛时间](docs/schedule.png)
+![OverPitted 日程与比赛时间](docs/screenshots/schedule.jpg)
+
+界面截图来自当前 1.1.3 Windows 客户端；[查看全部截图](docs/screenshots/README.md)。
 
 ## 主要功能
 
@@ -25,9 +27,9 @@
 
 新闻来自 [F1 COSMOS](https://f1cosmos.com/zh/dashboard/news)，赛历与赛事数据主要来自 [Formula 1](https://www.formula1.com/)。直播支持双画面、独立延迟和音量控制；实时计时使用 [Formula 1 Dashboard](https://app.formula1dashboard.com/live-timing/)。内容是否可用取决于来源站点、网络连接和直播状态。
 
-![分站成绩](docs/data-races.png)
+![分站成绩](docs/screenshots/data.jpg)
 
-![双画面直播](docs/live.png)
+![双画面直播控制界面（尚未播放）](docs/screenshots/live.jpg)
 
 ### 预测、Pitcoins 与收藏
 
@@ -37,7 +39,7 @@
 
 新建本地存档初始获得 10,000 Pitcoins，单抽消耗 160，十连消耗 1,600。内置卡池包含 2024–2026 年的 Chrome、Finest 和 NOW 卡面；在线卡池可由服务器管理员维护。Pitcoins 和卡片用于应用内娱乐与数字收藏，没有充值、交易或实体兑换功能。
 
-![数字卡片收藏](docs/gacha.jpg)
+![数字卡片抽取](docs/screenshots/gacha.jpg)
 
 ### 网页后台
 

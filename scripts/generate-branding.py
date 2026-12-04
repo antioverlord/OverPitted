@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Recreate the user-supplied flat pink tyre as self-contained OverPitted branding.
+"""Generate self-contained OverPitted branding from vector geometry and font outlines.
 
 Requires Pillow 13, fonttools[woff] 4.69.1, Node.js and sharp 0.35.5.
 Example: python scripts/generate-branding.py --sharp-module /path/to/node_modules/sharp/dist/index.mjs
-No input image or font is modified. SVG lettering is exported as paths, never linked fonts.
+The historical tyre reference is not required. SVG lettering is exported as paths, never linked fonts.
 """
 from __future__ import annotations
 
@@ -28,7 +28,12 @@ from PIL import Image, ImageDraw
 
 OUTPUT = ROOT / 'public/branding'
 FONT = ROOT / 'src/assets/fonts/Formula1-Black.woff2'
-REFERENCE = ROOT / 'Pic/F1_tire_Pirelli_PZero_Pink.svg.webp'
+HISTORICAL_REFERENCE = {
+    'name': 'F1_tire_Pirelli_PZero_Pink.svg.webp',
+    'sha256': 'bcf8c5be1fc3d8c6a5f9a89432bd1d3512c0fdc772ef5b91e5e62296fa7ebea1',
+    'bundled': False,
+    'usage': 'Historical visual reference; not required for regeneration',
+}
 ICO_SIZES = [16, 24, 32, 48, 64, 128, 256]
 PALETTE = {'tyre': '#333333', 'sidewall': '#ffb3c3', 'rim': '#a8a8a8', 'spokes': '#7f7f7f'}
 
@@ -162,7 +167,6 @@ def main() -> None:
     parser.add_argument('--sharp-module',default='sharp')
     args=parser.parse_args()
     OUTPUT.mkdir(parents=True,exist_ok=True)
-    reference_hash=hashlib.sha256(REFERENCE.read_bytes()).hexdigest()
     (OUTPUT/'overpitted-tire.svg').write_text(svg_source()+'\n',encoding='utf8')
     render(args.node,args.sharp_module)
     with Image.open(OUTPUT/'overpitted-tire.png') as image:
@@ -170,9 +174,8 @@ def main() -> None:
     master.resize((512,512),Image.Resampling.LANCZOS).save(OUTPUT/'overpitted-icon.png',format='PNG',optimize=True)
     master.save(OUTPUT/'overpitted-icon.ico',format='ICO',sizes=[(size,size) for size in ICO_SIZES],bitmap_format='png')
     verify_ico(OUTPUT/'overpitted-icon.ico')
-    assert hashlib.sha256(REFERENCE.read_bytes()).hexdigest() == reference_hash
     preview=make_preview(master)
-    manifest={'reference':str(REFERENCE.relative_to(ROOT)).replace('\\','/'),'referenceSha256':reference_hash,
+    manifest={'historicalReference':HISTORICAL_REFERENCE,
               'font':str(FONT.relative_to(ROOT)).replace('\\','/'),'fontSha256':hashlib.sha256(FONT.read_bytes()).hexdigest(),
               'palette':PALETTE,'icoSizes':ICO_SIZES,'transparentOutsideAndWheelOpenings':True,
               'rasterizer':'sharp 0.35.5 / SVG path outlines','fontTools':'4.69.1','pillow':'13.0.0',

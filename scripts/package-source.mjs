@@ -14,15 +14,12 @@ const ROOT_FILES = Object.freeze([
   '.gitignore', 'README.md', 'index.html', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml',
   'tsconfig.json', 'vite.config.ts', 'open-admin.cmd', 'start-public.cmd', 'start-server.cmd',
 ]);
-const SOURCE_DIRECTORIES = Object.freeze(['src', 'electron', 'plugins', 'public', 'Pic', 'server', 'scripts']);
+const SOURCE_DIRECTORIES = Object.freeze(['src', 'electron', 'plugins', 'public', 'server', 'scripts']);
 // Only reviewed, general documentation is published. Local deployment notes are replaced below.
 const DOC_FILES = Object.freeze([
   'USER_GUIDE.md', 'asoultappo-resonance.json', 'card-effects.md', 'multiplayer.md', 'redeem-codes.md', 'server-assets.md',
-  'branding-preview.jpg', 'branding-sidebar.jpg', 'card-foil-effect.jpg', 'card-signature-effect.jpg', 'card-signature-hd.jpg',
-  'cards-chrome-2025.jpg', 'cards-season-2025.jpg', 'cards-season-2026.jpg', 'circuit.png', 'data-1965.png', 'data-races.png',
-  'data.png', 'gacha-landscape-reveal.jpg', 'gacha-landscape.jpg', 'gacha-pack-burst.jpg', 'gacha-pack-tear.jpg',
-  'gacha-reveal.jpg', 'gacha.jpg', 'live.png', 'predict-quiz.png', 'predict.png', 'profile.png', 'rank.png', 'redeem-codes.jpg',
-  'schedule-2019.png', 'schedule.png', 'settings-account.jpg', 'settings.png', 'theme-mercedes.png',
+  'screenshots/README.md', 'screenshots/schedule.jpg', 'screenshots/data.jpg', 'screenshots/profile.jpg',
+  'screenshots/live.jpg', 'screenshots/predict.jpg', 'screenshots/gacha.jpg', 'screenshots/collection.jpg', 'screenshots/settings.jpg',
 ]);
 const EXCLUDED_SEGMENTS = /^(?:node_modules|server-data|__pycache__|dist|dist-desktop|release|shot|\.git|\.cache)$/i;
 const EXCLUDED_FILES = /(?:^\.env(?:\.|$)|\.local$|\.pyc$|\.log$|\.bak$|\.(?:db|sqlite3?|pem|key|p12|pfx)$|^(?:admin-key|credentials?|secrets?|tokens?|passwords?)(?:\.(?:json|txt|yaml|yml|env)|$)|^\.DS_Store$|^Thumbs\.db$)/i;
@@ -152,7 +149,15 @@ export function inventorySource() {
   ROOT_FILES.forEach(add);
   SOURCE_DIRECTORIES.forEach(walk);
   for (const file of DOC_FILES) if (existsSync(join(root, 'docs', file))) add(`docs/${file}`);
-  for (const file of readdirSync(join(root, 'docs'))) if (!DOC_FILES.includes(file)) excluded.push(`docs/${file}`);
+  function findExcludedDocs(directory = '') {
+    for (const entry of readdirSync(join(root, 'docs', directory), { withFileTypes: true })) {
+      const file = slash(join(directory, entry.name));
+      if (DOC_FILES.includes(file)) continue;
+      if (entry.isDirectory() && DOC_FILES.some(allowed => allowed.startsWith(`${file}/`))) findExcludedDocs(file);
+      else excluded.push(`docs/${file}`);
+    }
+  }
+  findExcludedDocs();
   return {
     files: files.sort(), excluded: excluded.sort(),
     bytes: files.reduce((sum, path) => sum + statSync(join(root, path)).size, 0),

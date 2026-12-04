@@ -1,0 +1,39 @@
+/* 全局重置与演示桌面。面板自己的样式全在 panel/MainPanel.vue，共用素材令牌在 tokens.css。 */
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#app {
+  height: 100%;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font);
+  color: var(--ink);
+  background: var(--c-50);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  transition: background var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out);
+}
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+/* 思源黑体 Heavy：大标题统一用到 900，其余标签仍是 800。 */
+h1,
+h2 {
+  font-weight: 900;
+}
+::selection {
+  background: var(--c-200);
+}

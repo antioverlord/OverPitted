@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>OverPitted 后台</title>
+<style>
+  :root { --bg:#0f0f11; --card:#17171a; --line:#26262b; --ink:#f2f2f4; --dim:#9a9aa2; --red:#e8002d; --ok:#3ddc84; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.5 "Segoe UI","Microsoft YaHei",system-ui,sans-serif; }
+  header { display:flex; align-items:center; gap:12px; padding:14px 20px; border-bottom:1px solid var(--line); }
+  header h1 { margin:0; font-size:16px; }
+  header .key { flex:1; display:flex; gap:8px; justify-content:flex-end; }
+  input, button, select { font:inherit; }
+  input, select { background:#101013; color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:8px 10px; }
+  button { background:#22222a; color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:8px 14px; cursor:pointer; }
+  button:hover { border-color:#3a3a44; }
+  button.primary { background:var(--red); border-color:var(--red); }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  main { padding:16px 20px 40px; display:grid; gap:16px; max-width:1200px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .card h2 { margin:0 0 10px; font-size:14px; color:var(--dim); font-weight:700; letter-spacing:.04em; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); }
+  th { color:var(--dim); font-weight:600; }
+  .tag { display:inline-block; padding:1px 7px; border-radius:99px; font-size:11px; font-weight:700; border:1px solid var(--line); }
+  .tag.open { color:var(--ok); border-color:#2b5c3f; }
+  .tag.locked { color:#ffb020; border-color:#5c4a1f; }
+  .tag.settled { color:#7fb2ff; border-color:#26406b; }
+  .tag.draft { color:var(--dim); }
+  .msg { min-height:20px; color:var(--dim); font-size:13px; }
+  .msg.err { color:#ff6b6b; }
+  .msg.ok { color:var(--ok); }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>OverPitted 后台</h1>
+  <div class="key">
+    <input id="key" type="password" placeholder="管理员密钥" autocomplete="off" />
+    <button id="saveKey">保存</button>
+  </div>
+</header>
+
+<main>
+  <div id="login" class="card">
+    <h2>先填管理员密钥</h2>
+    <p class="msg">密钥在服务器的 <code>server-data/admin-key.txt</code>，或用 <code>OVP_ADMIN_KEY</code> 环境变量指定。</p>
+  </div>
+
+  <div id="panel" class="hidden" style="display:grid;gap:16px">
+    <section class="card">
+      <h2>赛程同步</h2>
+      <div class="row">
+        <label>赛季 <input id="season" type="number" value="2026" style="width:110px" /></label>
+        <label><input id="publish" type="checkbox" checked /> 同步后直接发布</label>
+        <button class="primary" id="sync">从官网同步赛程</button>
+        <button id="settle">结算有成绩的分站</button>
+      </div>
+      <p class="msg" id="syncMsg"></p>
+    </section>
+
+    <section class="card">
+      <h2>比赛</h2>
+      <table>
+        <thead><tr><th>轮次</th><th>比赛</th><th>截止</th><th>状态</th><th>参与</th><th></th></tr></thead>
+        <tbody id="rounds"></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>排行榜</h2>
+      <div class="row"><button id="board">刷新排行榜</button></div>
+      <table>
+        <thead><tr><th>名次</th><th>昵称</th><th>积分</th><th>命中</th><th>参与场次</th></tr></thead>
+        <tbody id="boardBody"></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>玩家</h2>
+      <table>
+        <thead><tr><th>昵称</th><th>注册时间</th><th>提交数</th></tr></thead>
+        <tbody id="users"></tbody>
+      </table>
+    </section>
+  </div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const state = { key: localStorage.getItem('ovp.admin') || '' };
+
+$('key').value = state.key;
+if (state.key) showPanel();
+
+$('saveKey').onclick = () => {
+  state.key = $('key').value.trim();
+  localStorage.setItem('ovp.admin', state.key);
+  showPanel();
+};
+
+function showPanel() {
+  $('login').classList.toggle('hidden', !!state.key);
+  $('panel').classList.toggle('hidden', !state.key);
+  if (state.key) { loadRounds(); loadUsers(); }
+}
+
+async function api(path, options = {}) {
+  const res = await fetch(path, {
+    ...options,
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + state.key, ...(options.headers || {}) },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+const say = (el, text, kind = '') => { el.textContent = text; el.className = 'msg ' + kind; };
+const fmt = (iso) => iso ? new Date(iso).toLocaleString('zh-CN', { hour12: false }) : '—';
+
+$('sync').onclick = async () => {
+  const season = Number($('season').value);
+  const b = $('sync');
+  b.disabled = true;
+  say($('syncMsg'), '正在抓官网赛程，第一次要十几秒…');
+  try {
+    const r = await api('/api/admin/f1/sync', { method: 'POST', body: JSON.stringify({ season, publish: $('publish').checked }) });
+    say($('syncMsg'), `${season}：共 ${r.total} 站，新增 ${r.created.length}，更新 ${r.updated}`, 'ok');
+    loadRounds();
+  } catch (e) {
+    say($('syncMsg'), e.message, 'err');
+  } finally {
+    b.disabled = false;
+  }
+};
+
+$('settle').onclick = async () => {
+  const season = Number($('season').value);
+  const b = $('settle');
+  b.disabled = true;
+  say($('syncMsg'), '正在按官网成绩结算…');
+  try {
+    const r = await api('/api/admin/f1/settle', { method: 'POST', body: JSON.stringify({ season }) });
+    say($('syncMsg'), r.settled.length ? `已结算 ${r.settled.length} 站：${r.settled.join('、')}` : '没有可结算的分站（还没出成绩或都已结算）', 'ok');
+    loadRounds();
+  } catch (e) {
+    say($('syncMsg'), e.message, 'err');
+  } finally {
+    b.disabled = false;
+  }
+};
+
+async function loadRounds() {
+  try {
+    const rows = await api('/api/admin/rounds');
+    const season = Number($('season').value);
+    const mine = rows.filter((r) => r.season === season).sort((a, b) => (a.round || 0) - (b.round || 0));
+    $('rounds').innerHTML = mine.map((r) => `
+      <tr>
+        <td>R${String(r.round || 0).padStart(2, '0')}</td>
+        <td>${r.title}</td>
+        <td>${fmt(r.deadline)}</td>
+        <td><span class="tag ${r.phase}">${({ open: '可作答', locked: '已锁定', settled: '已结算', draft: '未发布' })[r.phase]}</span></td>
+        <td>${r.participants}</td>
+        <td>${r.phase === 'draft' ? `<button data-pub="${r.id}">发布</button>` : ''}</td>
+      </tr>`).join('') || '<tr><td colspan="6">还没有比赛，先同步赛程</td></tr>';
+    document.querySelectorAll('[data-pub]').forEach((btn) => {
+      btn.onclick = async () => {
+        try {
+          await api(`/api/admin/rounds/${btn.dataset.pub}/publish`, { method: 'POST', body: JSON.stringify({ revision: rows.find((x) => x.id === btn.dataset.pub).revision }) });
+          loadRounds();
+        } catch (e) { say($('syncMsg'), e.message, 'err'); }
+      };
+    });
+  } catch (e) { say($('syncMsg'), e.message, 'err'); }
+}
+
+$('board').onclick = async () => {
+  try {
+    const data = await api('/api/state?season=' + Number($('season').value));
+    $('boardBody').innerHTML = data.leaderboard.map((r) => `
+      <tr><td>${r.rank}</td><td>${r.name}</td><td>${r.points}</td><td>${r.correct}/${r.total}</td><td>${r.played}</td></tr>
+    `).join('') || '<tr><td colspan="5">还没有人提交</td></tr>';
+  } catch (e) { say($('syncMsg'), e.message, 'err'); }
+};
+
+async function loadUsers() {
+  try {
+    const rows = await api('/api/admin/users');
+    $('users').innerHTML = rows.map((u) => `<tr><td>${u.name}</td><td>${fmt(u.created)}</td><td>${u.entries}</td></tr>`).join('') || '<tr><td colspan="3">还没有玩家</td></tr>';
+  } catch (e) { say($('syncMsg'), e.message, 'err'); }
+}
+</script>
+</body>
+</html>

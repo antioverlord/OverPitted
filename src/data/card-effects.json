@@ -1,0 +1,984 @@
+{
+  "chrome-2024-6-aqua-sonar": {
+    "width": 359,
+    "height": 508,
+    "imageVersion": "e704436d0d69"
+  },
+  "chrome-2024-7": {
+    "width": 380,
+    "height": 542,
+    "imageVersion": "0044140dcf2f"
+  },
+  "chrome-2024-165": {
+    "width": 342,
+    "height": 484,
+    "imageVersion": "d322371310fc"
+  },
+  "chrome-2024-187": {
+    "width": 222,
+    "height": 310,
+    "imageVersion": "db5a104f0b8a"
+  },
+  "chrome-2024-189": {
+    "width": 220,
+    "height": 314,
+    "imageVersion": "0f7b73e99583"
+  },
+  "chrome-2024-rech-19": {
+    "width": 582,
+    "height": 421,
+    "imageVersion": "1bf6270cf07b"
+  },
+  "chrome-2024-sd-2": {
+    "width": 343,
+    "height": 487,
+    "imageVersion": "c85a8272bd2e"
+  },
+  "chrome-2024-sd-18": {
+    "width": 301,
+    "height": 421,
+    "imageVersion": "54615fe55abf"
+  },
+  "chrome-2024-hc-6": {
+    "width": 857,
+    "height": 1200,
+    "imageVersion": "86a9ba9dfafd"
+  },
+  "chrome-2024-hc-1": {
+    "width": 857,
+    "height": 1200,
+    "imageVersion": "48a4cb2eed2a"
+  },
+  "chrome-2024-f1a-13": {
+    "width": 582,
+    "height": 415,
+    "imageVersion": "619ac516d0a9"
+  },
+  "chrome-2024-tg-1": {
+    "width": 857,
+    "height": 1200,
+    "imageVersion": "580c246daf8c"
+  },
+  "chrome-2024-tg-3": {
+    "width": 857,
+    "height": 1200,
+    "imageVersion": "51f185033a27"
+  },
+  "chrome-2024-us-11": {
+    "width": 344,
+    "height": 485,
+    "imageVersion": "79c340ac7a3f"
+  },
+  "chrome-2024-us-3": {
+    "width": 299,
+    "height": 418,
+    "imageVersion": "4602b2cc66be"
+  },
+  "chrome-2024-1954-alo": {
+    "width": 586,
+    "height": 418,
+    "imageVersion": "99dc840af5ff",
+    "signatureMask": "/cards/effects/chrome-2024-1954-alo-signature.png",
+    "signatureBox": [
+      278,
+      139,
+      188,
+      86
+    ],
+    "signatureVersion": "2d761fef321f"
+  },
+  "chrome-2024-cms-nor": {
+    "width": 750,
+    "height": 1050,
+    "imageVersion": "41ffa7743754",
+    "signatureMask": "/cards/effects/chrome-2024-cms-nor-signature.png",
+    "signatureBox": [
+      247,
+      623,
+      174,
+      156
+    ],
+    "signatureVersion": "850e2c462b97"
+  },
+  "chrome-2024-cms-ham": {
+    "width": 857,
+    "height": 1200,
+    "imageVersion": "a677d271b8cd",
+    "signatureMask": "/cards/effects/chrome-2024-cms-ham-signature.png",
+    "signatureBox": [
+      232,
+      712,
+      265,
+      213
+    ],
+    "signatureVersion": "95a1792b5c02"
+  },
+  "now-2024-011-zhou": {
+    "width": 458,
+    "height": 640,
+    "imageVersion": "ef978bf48418"
+  },
+  "now-2024-012-norris": {
+    "width": 458,
+    "height": 640,
+    "imageVersion": "35dd0f4eecad"
+  },
+  "now-2025-016-bortoleto": {
+    "width": 719,
+    "height": 1000,
+    "imageVersion": "002545c4f07b"
+  },
+  "now-2025-017-lawson": {
+    "width": 719,
+    "height": 1000,
+    "imageVersion": "f3be857d3ff4"
+  },
+  "now-2025-019-bearman": {
+    "width": 719,
+    "height": 1000,
+    "imageVersion": "333201f5e0e4"
+  },
+  "now-2025-052-piastri": {
+    "width": 714,
+    "height": 1000,
+    "imageVersion": "bebc55e98d61"
+  },
+  "chrome-2025-7": {
+    "width": 714,
+    "height": 1000,
+    "imageVersion": "0db32b089696"
+  },
+  "chrome-2025-20": {
+    "width": 714,
+    "height": 1000,
+    "imageVersion": "64588d66b0e7"
+  },
+  "chrome-2025-161-superfractor": {
+    "width": 693,
+    "height": 1000,
+    "imageVersion": "a7441e4c4be9"
+  },
+  "chrome-2025-158-superfractor": {
+    "width": 602,
+    "height": 861,
+    "imageVersion": "5634626564be"
+  },
+  "chrome-2025-191-superfractor": {
+    "width": 531,
+    "height": 741,
+    "imageVersion": "78f383aa215d"
+  },
+  "chrome-2025-4-image-variation": {
+    "width": 707,
+    "height": 1000,
+    "imageVersion": "1a13bde822d7"
+  },
+  "chrome-2025-14-image-variation": {
+    "width": 713,
+    "height": 1000,
+    "imageVersion": "d742404e71b8"
+  },
+  "chrome-2025-sd-1-black": {
+    "width": 714,
+    "height": 1000,
+    "imageVersion": "89654ded77e3"
+  },
+  "chrome-2025-sd-7-superfractor": {
+    "width": 687,
+    "height": 967,
+    "imageVersion": "5ab5a76deff7"
+  },
+  "chrome-2025-hc-4-orange": {
+    "width": 698,
+    "height": 1000,
+    "imageVersion": "8f3790f4f9cc"
+  },
+  "chrome-2025-hc-1-gold": {
+    "width": 719,
+    "height": 1000,
+    "imageVersion": "1bcc8e183eda"
+  },
+  "chrome-2025-tg-9-superfractor": {
+    "width": 720,
+    "height": 1000,
+    "imageVersion": "0e5256cfa488"
+  },
+  "chrome-2025-tg-4-superfractor": {
+    "width": 727,
+    "height": 1000,
+    "imageVersion": "b4d6c19121b5"
+  },
+  "chrome-2025-logo-22-red": {
+    "width": 717,
+    "height": 1000,
+    "imageVersion": "bfabd55729a3"
+  },
+  "chrome-2025-logo-9-red": {
+    "width": 721,
+    "height": 1000,
+    "imageVersion": "51eec036c4d6"
+  },
+  "chrome-2025-vgs-5": {
+    "width": 729,
+    "height": 1000,
+    "imageVersion": "97212b1a3f29"
+  },
+  "chrome-2025-vgs-3": {
+    "width": 734,
+    "height": 1000,
+    "imageVersion": "708fa93fa2e0"
+  },
+  "chrome-2025-hlx-18": {
+    "width": 1000,
+    "height": 714,
+    "imageVersion": "83553fa023dd"
+  },
+  "chrome-2025-hlx-13": {
+    "width": 893,
+    "height": 630,
+    "imageVersion": "998c211d6397"
+  },
+  "chrome-2025-d75-8-gold": {
+    "width": 703,
+    "height": 1000,
+    "imageVersion": "63513124ab8e"
+  },
+  "chrome-2025-dr-12": {
+    "width": 714,
+    "height": 1000,
+    "imageVersion": "bc8be4757be4"
+  },
+  "chrome-2025-dr-4": {
+    "width": 756,
+    "height": 1000,
+    "imageVersion": "0a8308188e40"
+  },
+  "chrome-2025-cac-pia-superfractor": {
+    "width": 714,
+    "height": 1000,
+    "imageVersion": "d662dc0b5f60",
+    "signatureMask": "/cards/effects/chrome-2025-cac-pia-superfractor-signature.png",
+    "signatureBox": [
+      215,
+      657,
+      361,
+      116
+    ],
+    "signatureVersion": "5a2f3542a7e4"
+  },
+  "chrome-2025-75a-4": {
+    "width": 716,
+    "height": 1000,
+    "imageVersion": "22b93fc09dd1",
+    "signatureMask": "/cards/effects/chrome-2025-75a-4-signature.png",
+    "signatureBox": [
+      254,
+      639,
+      117,
+      157
+    ],
+    "signatureVersion": "38d5b80d37f3"
+  },
+  "chrome-2025-75a-8": {
+    "width": 728,
+    "height": 1000,
+    "imageVersion": "cb9339979490",
+    "signatureMask": "/cards/effects/chrome-2025-75a-8-signature.png",
+    "signatureBox": [
+      88,
+      612,
+      450,
+      188
+    ],
+    "signatureVersion": "47feb0be69f1"
+  },
+  "chrome-2025-fut-had": {
+    "width": 709,
+    "height": 1000,
+    "imageVersion": "d4520d3962da",
+    "signatureMask": "/cards/effects/chrome-2025-fut-had-signature.png",
+    "signatureBox": [
+      237,
+      608,
+      308,
+      79
+    ],
+    "signatureVersion": "caa243d5e68a"
+  },
+  "chrome-2025-cms-rai": {
+    "width": 739,
+    "height": 1000,
+    "imageVersion": "4e8268813cae",
+    "signatureMask": "/cards/effects/chrome-2025-cms-rai-signature.png",
+    "signatureBox": [
+      138,
+      577,
+      390,
+      175
+    ],
+    "signatureVersion": "cc6cce0e3a9d"
+  },
+  "chrome-2025-cms-mon-superfractor": {
+    "width": 733,
+    "height": 1000,
+    "imageVersion": "0834404a605c",
+    "signatureMask": "/cards/effects/chrome-2025-cms-mon-superfractor-signature.png",
+    "signatureBox": [
+      124,
+      577,
+      443,
+      181
+    ],
+    "signatureVersion": "0c1f5369e5e6"
+  },
+  "chrome-2025-oc-ham-superfractor": {
+    "width": 752,
+    "height": 1000,
+    "imageVersion": "a8ace054e8f7",
+    "signatureMask": "/cards/effects/chrome-2025-oc-ham-superfractor-signature.png",
+    "signatureBox": [
+      243,
+      573,
+      336,
+      196
+    ],
+    "signatureVersion": "95d876c121ae"
+  },
+  "chrome-2025-oc-ham-red": {
+    "width": 715,
+    "height": 1000,
+    "imageVersion": "5d86dff9f4e9",
+    "signatureMask": "/cards/effects/chrome-2025-oc-ham-red-signature.png",
+    "signatureBox": [
+      151,
+      541,
+      384,
+      233
+    ],
+    "signatureVersion": "87cd5e7901b7"
+  },
+  "now-2024-002-sainz": {
+    "width": 458,
+    "height": 640,
+    "imageVersion": "05c4de5a5653"
+  },
+  "now-2024-004-bearman": {
+    "width": 572,
+    "height": 409,
+    "imageVersion": "f32661959e90"
+  },
+  "now-2024-006-ferrari": {
+    "width": 572,
+    "height": 409,
+    "imageVersion": "fa3931b6e211"
+  },
+  "now-2024-008-verstappen": {
+    "width": 572,
+    "height": 409,
+    "imageVersion": "0fb427205c04"
+  },
+  "now-2024-009-tsunoda": {
+    "width": 572,
+    "height": 409,
+    "imageVersion": "feddeab48bb6"
+  },
+  "now-2024-013-mclaren": {
+    "width": 572,
+    "height": 409,
+    "imageVersion": "9326aa10af65"
+  },
+  "now-2024-014-verstappen": {
+    "width": 458,
+    "height": 640,
+    "imageVersion": "2444f8d499a1"
+  },
+  "now-2024-018-stroll": {
+    "width": 458,
+    "height": 640,
+    "imageVersion": "a7be2a09170f"
+  },
+  "now-2024-020-piastri": {
+    "width": 458,
+    "height": 640,
+    "imageVersion": "48cdea81b391"
+  },
+  "now-2024-027-ricciardo": {
+    "width": 610,
+    "height": 434,
+    "imageVersion": "96dd0faf222c"
+  },
+  "now-2024-030-hamilton": {
+    "width": 458,
+    "height": 640,
+    "imageVersion": "fc690efddb61"
+  },
+  "now-2024-036-hamilton": {
+    "width": 572,
+    "height": 408,
+    "imageVersion": "58d79f8f5b32"
+  },
+  "now-2024-037-british-trio": {
+    "width": 610,
+    "height": 434,
+    "imageVersion": "50e23c19c149"
+  },
+  "now-2024-038-hamilton": {
+    "width": 437,
+    "height": 611,
+    "imageVersion": "690304e8d78d"
+  },
+  "now-2024-042-mclaren": {
+    "width": 572,
+    "height": 408,
+    "imageVersion": "77f9adf57241"
+  },
+  "now-2024-043-hamilton": {
+    "width": 456,
+    "height": 638,
+    "imageVersion": "1facbe921f3b"
+  },
+  "now-2024-047-norris": {
+    "width": 458,
+    "height": 640,
+    "imageVersion": "9869a801ed9f"
+  },
+  "now-2024-049-leclerc": {
+    "width": 572,
+    "height": 409,
+    "imageVersion": "d96a81759e53"
+  },
+  "now-2024-055-colapinto": {
+    "width": 572,
+    "height": 409,
+    "imageVersion": "6accbc903468"
+  },
+  "now-2024-057-norris": {
+    "width": 612,
+    "height": 437,
+    "imageVersion": "a4d3b2ddca26"
+  },
+  "now-2024-059-norris": {
+    "width": 458,
+    "height": 640,
+    "imageVersion": "42af02ec6c3f"
+  },
+  "now-2024-061-ferrari": {
+    "width": 572,
+    "height": 409,
+    "imageVersion": "cb5ff3de675e"
+  },
+  "now-2024-064-albon": {
+    "width": 572,
+    "height": 409,
+    "imageVersion": "2de9641887ef"
+  },
+  "now-2024-065-sainz": {
+    "width": 549,
+    "height": 392,
+    "imageVersion": "c569a44be243"
+  },
+  "now-2024-067-norris": {
+    "width": 549,
+    "height": 392,
+    "imageVersion": "b767bca7d28d"
+  },
+  "now-2024-068-hamilton": {
+    "width": 572,
+    "height": 408,
+    "imageVersion": "33d734902f1f"
+  },
+  "now-2024-072-verstappen": {
+    "width": 572,
+    "height": 409,
+    "imageVersion": "25cc9c6ec2bc"
+  },
+  "now-2024-073-russell": {
+    "width": 572,
+    "height": 409,
+    "imageVersion": "987840ab8050"
+  },
+  "now-2024-076-verstappen": {
+    "width": 572,
+    "height": 408,
+    "imageVersion": "93c13a39874f"
+  },
+  "now-2024-077-guanyu": {
+    "width": 572,
+    "height": 408,
+    "imageVersion": "521b3c1684fb"
+  },
+  "now-2024-078-norris": {
+    "width": 572,
+    "height": 408,
+    "imageVersion": "fb41dc2a29fe"
+  },
+  "finest-2024-1": {
+    "width": 602,
+    "height": 810,
+    "imageVersion": "d4db0388996e"
+  },
+  "finest-2024-3": {
+    "width": 623,
+    "height": 870,
+    "imageVersion": "f44a234322e2"
+  },
+  "finest-2024-4": {
+    "width": 704,
+    "height": 1000,
+    "imageVersion": "d1f84b9b74a6"
+  },
+  "finest-2024-5": {
+    "width": 737,
+    "height": 1000,
+    "imageVersion": "2b70f16e697b"
+  },
+  "finest-2024-6": {
+    "width": 717,
+    "height": 1000,
+    "imageVersion": "9df214f8bbaa"
+  },
+  "finest-2024-7": {
+    "width": 612,
+    "height": 842,
+    "imageVersion": "314dc1a6d742"
+  },
+  "finest-2024-8": {
+    "width": 720,
+    "height": 1000,
+    "imageVersion": "86a2b0a924bc"
+  },
+  "finest-2024-9": {
+    "width": 715,
+    "height": 1000,
+    "imageVersion": "376d2b3727e8"
+  },
+  "finest-2024-10": {
+    "width": 726,
+    "height": 1000,
+    "imageVersion": "a14895ebee81"
+  },
+  "finest-2024-11": {
+    "width": 615,
+    "height": 880,
+    "imageVersion": "9a42914de0c0"
+  },
+  "finest-2024-12": {
+    "width": 739,
+    "height": 1000,
+    "imageVersion": "23e230784ac7"
+  },
+  "finest-2024-13": {
+    "width": 739,
+    "height": 1000,
+    "imageVersion": "a4df685b4be5"
+  },
+  "finest-2024-15": {
+    "width": 730,
+    "height": 1000,
+    "imageVersion": "76651119a3fd"
+  },
+  "finest-2024-16": {
+    "width": 747,
+    "height": 956,
+    "imageVersion": "85e06f46e79d"
+  },
+  "finest-2024-17": {
+    "width": 746,
+    "height": 1000,
+    "imageVersion": "ed353082b8bf"
+  },
+  "finest-2024-19": {
+    "width": 712,
+    "height": 1000,
+    "imageVersion": "a8e9496fc9f5"
+  },
+  "finest-2024-20": {
+    "width": 725,
+    "height": 1000,
+    "imageVersion": "d49b1df62fe3"
+  },
+  "finest-2024-73": {
+    "width": 723,
+    "height": 1000,
+    "imageVersion": "9cd9fec7a9d7"
+  },
+  "finest-2024-74": {
+    "width": 737,
+    "height": 1000,
+    "imageVersion": "f5d40d782ddd"
+  },
+  "finest-2024-75": {
+    "width": 717,
+    "height": 1000,
+    "imageVersion": "9469e597c227"
+  },
+  "finest-2024-77": {
+    "width": 718,
+    "height": 1000,
+    "imageVersion": "bb2d6efd4c90"
+  },
+  "finest-2024-79": {
+    "width": 707,
+    "height": 1000,
+    "imageVersion": "061b831c6720"
+  },
+  "finest-2024-80": {
+    "width": 722,
+    "height": 1000,
+    "imageVersion": "4d222372c6c6"
+  },
+  "finest-2024-81": {
+    "width": 726,
+    "height": 1000,
+    "imageVersion": "3cca7d5dd25b"
+  },
+  "finest-2024-82": {
+    "width": 728,
+    "height": 1000,
+    "imageVersion": "ddcc6b74fcb5"
+  },
+  "finest-2024-83": {
+    "width": 720,
+    "height": 1000,
+    "imageVersion": "9242a3e8be5a"
+  },
+  "finest-2024-84": {
+    "width": 656,
+    "height": 894,
+    "imageVersion": "c12728e8ac95"
+  },
+  "finest-2024-85": {
+    "width": 717,
+    "height": 1000,
+    "imageVersion": "8a5a2d3be824"
+  },
+  "finest-2024-101": {
+    "width": 714,
+    "height": 1000,
+    "imageVersion": "14d21dab89f0"
+  },
+  "finest-2024-102": {
+    "width": 643,
+    "height": 889,
+    "imageVersion": "c269bc85b22f"
+  },
+  "finest-2024-103": {
+    "width": 716,
+    "height": 1000,
+    "imageVersion": "d925e647d993"
+  },
+  "finest-2024-104": {
+    "width": 723,
+    "height": 1000,
+    "imageVersion": "77add63249a3"
+  },
+  "finest-2024-105": {
+    "width": 730,
+    "height": 1000,
+    "imageVersion": "9e7b50620320"
+  },
+  "finest-2024-106": {
+    "width": 576,
+    "height": 775,
+    "imageVersion": "dedf5924ac58"
+  },
+  "finest-2024-107": {
+    "width": 712,
+    "height": 1000,
+    "imageVersion": "85015fefd1c7"
+  },
+  "finest-2024-108": {
+    "width": 604,
+    "height": 884,
+    "imageVersion": "c9332f92f2ff"
+  },
+  "finest-2024-109": {
+    "width": 681,
+    "height": 954,
+    "imageVersion": "d11627b33109"
+  },
+  "finest-2024-111": {
+    "width": 832,
+    "height": 1000,
+    "imageVersion": "30d1a7dc85ae"
+  },
+  "finest-2024-112": {
+    "width": 650,
+    "height": 886,
+    "imageVersion": "7602575f87b7"
+  },
+  "finest-2024-114": {
+    "width": 722,
+    "height": 1000,
+    "imageVersion": "432a8b79cdf3"
+  },
+  "finest-2024-116": {
+    "width": 609,
+    "height": 835,
+    "imageVersion": "f4d5336d729f"
+  },
+  "finest-2024-117": {
+    "width": 647,
+    "height": 893,
+    "imageVersion": "9cf4ec6e8c7f"
+  },
+  "finest-2024-119": {
+    "width": 713,
+    "height": 1000,
+    "imageVersion": "f2e4401bd9ff"
+  },
+  "finest-2024-120": {
+    "width": 784,
+    "height": 1000,
+    "imageVersion": "9f086abd4bda"
+  },
+  "finest-2024-202": {
+    "width": 707,
+    "height": 1000,
+    "imageVersion": "e427cc884ec1"
+  },
+  "finest-2024-203": {
+    "width": 715,
+    "height": 1000,
+    "imageVersion": "2a96d0eaf959"
+  },
+  "finest-2024-204": {
+    "width": 633,
+    "height": 869,
+    "imageVersion": "1d7870628054"
+  },
+  "finest-2024-205": {
+    "width": 690,
+    "height": 1000,
+    "imageVersion": "01855d617931"
+  },
+  "finest-2024-206": {
+    "width": 728,
+    "height": 1000,
+    "imageVersion": "062e29c81aee"
+  },
+  "finest-2024-207": {
+    "width": 700,
+    "height": 989,
+    "imageVersion": "79698302ccfd"
+  },
+  "finest-2024-208": {
+    "width": 679,
+    "height": 1000,
+    "imageVersion": "3da5171b3171"
+  },
+  "finest-2024-209": {
+    "width": 703,
+    "height": 1000,
+    "imageVersion": "0bc48ccfcc00"
+  },
+  "finest-2024-210": {
+    "width": 716,
+    "height": 1000,
+    "imageVersion": "8b3324708082"
+  },
+  "finest-2024-211": {
+    "width": 694,
+    "height": 1000,
+    "imageVersion": "25ee35deb0a1"
+  },
+  "finest-2024-213": {
+    "width": 646,
+    "height": 915,
+    "imageVersion": "8f9667878621"
+  },
+  "finest-2024-214": {
+    "width": 721,
+    "height": 1000,
+    "imageVersion": "1a59d8a99992"
+  },
+  "finest-2024-215": {
+    "width": 732,
+    "height": 1000,
+    "imageVersion": "b7c270515c96"
+  },
+  "finest-2024-216": {
+    "width": 654,
+    "height": 905,
+    "imageVersion": "687a4089a4b4"
+  },
+  "finest-2024-217": {
+    "width": 656,
+    "height": 1000,
+    "imageVersion": "ebbf297f00cf"
+  },
+  "finest-2024-218": {
+    "width": 717,
+    "height": 1000,
+    "imageVersion": "81fe750687ce"
+  },
+  "finest-2024-219": {
+    "width": 631,
+    "height": 850,
+    "imageVersion": "005819e3b115"
+  },
+  "finest-2024-220": {
+    "width": 744,
+    "height": 1000,
+    "imageVersion": "50d4075f9570"
+  },
+  "chrome-2026-cac-ka-superfractor": {
+    "width": 857,
+    "height": 1200,
+    "imageVersion": "5d0490e28865",
+    "signatureMask": "/cards/effects/chrome-2026-cac-ka-superfractor-signature.png",
+    "signatureBox": [
+      282,
+      736,
+      254,
+      168
+    ],
+    "signatureVersion": "1ba5b42ac6fa"
+  },
+  "chrome-2026-r17-vrs-superfractor": {
+    "width": 1200,
+    "height": 857,
+    "imageVersion": "ab50a08d386e",
+    "signatureMask": "/cards/effects/chrome-2026-r17-vrs-superfractor-signature.png",
+    "signatureBox": [
+      446,
+      76,
+      400,
+      715
+    ],
+    "signatureVersion": "ce97be01405f"
+  },
+  "chrome-2026-cac-ln-orange": {
+    "width": 857,
+    "height": 1200,
+    "imageVersion": "eb9f67369d9d",
+    "signatureMask": "/cards/effects/chrome-2026-cac-ln-orange-signature.png",
+    "signatureBox": [
+      274,
+      640,
+      329,
+      295
+    ],
+    "signatureVersion": "e7023f791ecb"
+  },
+  "chrome-2026-hlx-7": {
+    "width": 1200,
+    "height": 857,
+    "imageVersion": "45a4f22584af"
+  },
+  "chrome-2026-cac-mv-black": {
+    "width": 857,
+    "height": 1200,
+    "imageVersion": "f061489aec4d",
+    "signatureMask": "/cards/effects/chrome-2026-cac-mv-black-signature.png",
+    "signatureBox": [
+      250,
+      761,
+      331,
+      113
+    ],
+    "signatureVersion": "8341b3d434fa"
+  },
+  "chrome-2026-tg-4-green": {
+    "width": 750,
+    "height": 1050,
+    "imageVersion": "c10dbc0bff69"
+  },
+  "chrome-2026-f1-2": {
+    "width": 1050,
+    "height": 750,
+    "imageVersion": "c5374597d471"
+  },
+  "chrome-2026-fut-1-autograph": {
+    "width": 857,
+    "height": 1200,
+    "imageVersion": "8cb4a1f16707",
+    "signatureMask": "/cards/effects/chrome-2026-fut-1-autograph-signature.png",
+    "signatureBox": [
+      299,
+      849,
+      250,
+      118
+    ],
+    "signatureVersion": "3b3033f84450"
+  },
+  "chrome-2026-ditr-6-red": {
+    "width": 750,
+    "height": 1050,
+    "imageVersion": "bd74e4a00249"
+  },
+  "chrome-2026-101": {
+    "width": 1200,
+    "height": 857,
+    "imageVersion": "09803fbdbbd5"
+  },
+  "chrome-2026-143": {
+    "width": 711,
+    "height": 1000,
+    "imageVersion": "0af979e3c1a2"
+  },
+  "chrome-2026-sw-15": {
+    "width": 714,
+    "height": 1000,
+    "imageVersion": "c409e0fc1d49"
+  },
+  "chrome-2026-atm-5": {
+    "width": 710,
+    "height": 1000,
+    "imageVersion": "ba3eee1a0211"
+  },
+  "chrome-2026-ditr-22": {
+    "width": 700,
+    "height": 980,
+    "imageVersion": "f38e28562582"
+  },
+  "chrome-2026-hlx-10": {
+    "width": 1000,
+    "height": 713,
+    "imageVersion": "dc560ea485bb"
+  },
+  "chrome-2026-tg-3-superfractor": {
+    "width": 714,
+    "height": 1000,
+    "imageVersion": "977ff60efd84"
+  },
+  "chrome-2026-cac-mv-molten-mercury": {
+    "width": 750,
+    "height": 1050,
+    "imageVersion": "20ab1c71900a",
+    "signatureMask": "/cards/effects/chrome-2026-cac-mv-molten-mercury-signature.png",
+    "signatureBox": [
+      171,
+      630,
+      409,
+      145
+    ],
+    "signatureVersion": "ea7249da994e"
+  },
+  "chrome-2026-vue-pg-red": {
+    "width": 1000,
+    "height": 710,
+    "imageVersion": "5d726c988d40",
+    "signatureMask": "/cards/effects/chrome-2026-vue-pg-red-signature.png",
+    "signatureBox": [
+      186,
+      421,
+      285,
+      173
+    ],
+    "signatureVersion": "6bf3b59fa645"
+  },
+  "chrome-2026-dpa-al": {
+    "width": 719,
+    "height": 1000,
+    "imageVersion": "7bdadbfea9b1",
+    "signatureMask": "/cards/effects/chrome-2026-dpa-al-signature.png",
+    "signatureBox": [
+      86,
+      765,
+      441,
+      174
+    ],
+    "signatureVersion": "eff23aa2d35f"
+  }
+}

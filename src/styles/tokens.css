@@ -1,0 +1,981 @@
+@font-face {
+  font-family: "Formula1";
+  src: url("../assets/fonts/Formula1-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Formula1";
+  src: url("../assets/fonts/Formula1-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Formula1";
+  src: url("../assets/fonts/Formula1-Black.woff2") format("woff2");
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/*
+ * One colour, three materials. The coral ramp is the only hue; gold is the legendary material.
+ * - Keycaps are everything pressable: a lit face over a lip of the same hue, sinking when pressed. Only keys have a lip.
+ * - Collectibles (stickers, framed cards, skins) are the only things that tilt.
+ * - Paper is everything read: flat white or cream, no hairlines, never paper on paper.
+ */
+:root {
+  /* 主题运行时覆盖：键帽面色、强调色上的文字色。默认值与 F1 红主题一致。 */
+  --key-top-base: #ffffff;
+  --key-top-hover: #ffffff;
+  --key-bottom-base: var(--key-white-shade);
+  --on-accent: #ffffff;
+  /* 中文用思源黑体（Noto Sans SC，随包自带 400/800/900），拉丁字母与数字用 F1 官方字体。 */
+  --font: "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  --font-latin: "Formula1", "Microsoft YaHei", system-ui, sans-serif;
+
+  /* Hand-tuned in OKLCH: the F1 red ramp, hue drifting from salmon (30) at the light end to deep crimson (8). */
+  --c-50: #FFF5F4;
+  --c-100: #FFE7E4;
+  --c-200: #FFCBC5;
+  --c-300: #FFA69C;
+  --c-400: #FF6C5C;
+  --c-500: #F5311F;
+  --c-600: #DC1B0B;
+  /* Racing red on light ground (6.0:1 on --c-50). */
+  --c-700: #B01206;
+  --c-800: #860C05;
+  --c-900: #4E060A;
+  --c-500-rgb: 245, 49, 31;
+  --c-900-rgb: 78, 6, 10;
+  /* Drop shadows stay neutral. The red ramp is for surfaces, not for shade. */
+  --shadow-rgb: 0, 0, 0;
+
+  --ink: #2A1416;
+  --ink-2: #5C4245;
+  --ink-3: #7C6366;
+  --on-ink: #FFFFFF;
+  --surface: #FFFFFF;
+  /* The bottom of a white key's face: white warming toward the ramp. */
+  --key-white-shade: #FFF8F7;
+
+  --fs-caption: 11px;
+  --fs-label: 12px;
+  --fs-body: 13px;
+  --fs-strong: 14px;
+  --fs-number: 16px;
+  --fs-section: 18px;
+  --fs-heading: 20px;
+  --fs-title: 25px;
+
+  --radius-s: 6px;
+  --radius-m: 10px;
+  --radius-l: 16px;
+  --radius-key: 10px;
+  --radius-key-s: 8px;
+
+  --shadow-key: 0 4px 8px -3px rgba(var(--shadow-rgb), 0.22);
+  --shadow-paper: 0 1px 2px rgba(var(--shadow-rgb), 0.06), 0 8px 24px -16px rgba(var(--shadow-rgb), 0.22);
+  /* The coral backlight under a primary key. */
+  --shadow-backlight: 0 7px 16px -5px rgba(var(--c-500-rgb), 0.85);
+
+  /* Large coral blocks: flat, with a little light across the top. */
+  --grad-sky: linear-gradient(180deg, var(--c-400), var(--c-500) 30%);
+  --grad-deep: linear-gradient(180deg, var(--c-700), var(--c-800) 40%);
+  /* Holo foil on hidden cards: a band of pale hues, slid against the pointer. A card material, not chrome. */
+  --holo-film: linear-gradient(115deg, transparent 34%, rgba(255, 154, 213, 0.22) 41%, rgba(255, 224, 138, 0.22) 46%,
+    rgba(138, 245, 208, 0.22) 51%, rgba(138, 184, 255, 0.22) 56%, rgba(215, 155, 255, 0.22) 61%, transparent 68%);
+  /* The breathing glow of a primary key that can be pressed. */
+  --glow-l: 0 0 20px 2px rgba(var(--c-500-rgb), 0.55);
+
+  /* Die-cut sticker contour: four offset passes grow the silhouette, the last pass of --sticker lifts it off the tile. */
+  --contour: drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff);
+  --contour-lg: drop-shadow(2.5px 0 0 #fff) drop-shadow(-2.5px 0 0 #fff) drop-shadow(0 2.5px 0 #fff) drop-shadow(0 -2.5px 0 #fff);
+  --sticker: var(--contour) drop-shadow(0 1px 1.2px rgba(var(--shadow-rgb), 0.28));
+  --sticker-lg: var(--contour-lg) drop-shadow(0 1.5px 1.5px rgba(var(--shadow-rgb), 0.28));
+  /* Not owned yet. Stays opaque: stickers overlap, and any transparency shows one through the other. */
+  --dim: brightness(0.74);
+
+  --dur-fast: 140ms;
+  --dur-base: 220ms;
+  --dur-slow: 340ms;
+  --dur-stage: 480ms;
+  --dur-press: 70ms;
+  --dur-release: 180ms;
+  /* Mirrored in ui/motion.ts for Web Animations. */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-in-out: cubic-bezier(0.76, 0, 0.24, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-pop: cubic-bezier(0.34, 1.8, 0.64, 1);
+
+  /* Gold is the legendary material; its shade leans toward the ramp's rose so it never turns ochre. */
+  --gold: #E59B35;
+  --gold-rgb: 229, 155, 53;
+  --gold-soft: #FFE3A6;
+  --grad-gold: linear-gradient(180deg, var(--gold-soft), var(--gold) 54%, color-mix(in oklab, var(--gold) 78%, var(--c-700)));
+  /* Pearl is the limited (衣橱) material: a pale silver with a faint holographic sheen, set on night plum. */
+  --pearl: #B9AECB;
+  --pearl-deep: #76689A;
+  --holo-pink: #FFBFD5;
+  --holo-lilac: #CBC0FF;
+  --holo-mint: #B5E9DE;
+  --holo-cream: #FFDDB8;
+  --grad-pearl: linear-gradient(115deg, var(--holo-pink), var(--holo-lilac) 40%, var(--holo-mint) 70%, var(--holo-cream));
+  --night: #3B2A45;
+  --grad-night: linear-gradient(180deg, #54405F, var(--night) 45%);
+  /* The holo version's (镭射款) band: the whole foil spectrum, drawn at 300% wide and drifted so it shimmers. */
+  --grad-holo: linear-gradient(110deg, #5FC8F5, #9A84F5 20%, #F27DBE 40%, #F7B860 60%, #5ED6B4 80%, #5FC8F5);
+  /* Rarity ladder inside the one hue, gold on top. */
+  --rar-common-bg: var(--surface);
+  --rar-uncommon-bg: var(--c-100);
+  --rar-rare-bg: var(--c-300);
+  --rar-epic-bg: var(--c-800);
+  --rar-limited-bg: var(--night);
+  --rar-legendary-bg: var(--gold-soft);
+
+  --ok: #2F9E68;
+  --warn: #D98A1F;
+  --bad: #D9483F;
+  --bad-soft: #FDECEA;
+}
+
+/*
+ * Keycap. The face is a vertical gradient (--key-top to --key-bottom); the lip is a hard shadow
+ * --key-lip-h tall. Pressing moves the face down by the lip's height while the lip shrinks to
+ * nothing, so the bottom edge of the key never moves. Press is quick, release springs back.
+ *
+ * Under the pointer a key rises by --key-lift and its lip grows as much, whatever its lip's height,
+ * and the face brightens in its own colour. A key changes colour only when it is latched.
+ */
+.ui-btn,
+.ui-chip {
+  --key-top: var(--key-top-base, #ffffff);
+  --key-bottom: var(--key-bottom-base, var(--key-white-shade));
+  --key-lip: var(--c-200);
+  --key-lip-h: 3px;
+  --key-y: 0px;
+  --key-lift: 0px;
+  --key-glow: 0 0 0 transparent;
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: var(--radius-key);
+  background: linear-gradient(180deg, var(--key-top), var(--key-bottom));
+  box-shadow:
+    0 calc(var(--key-lip-h) + var(--key-lift)) 0 var(--key-lip),
+    0 calc(var(--key-lip-h) + var(--key-lift) + 1px) calc(var(--key-lip-h) * 2 + 2px) -3px rgba(var(--c-900-rgb), 0.25),
+    var(--key-glow);
+  transform: translateY(calc(var(--key-y) - var(--key-lift)));
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform var(--dur-release) var(--ease-spring),
+    box-shadow var(--dur-release) var(--ease-spring),
+    color var(--dur-fast);
+}
+.ui-btn {
+  font-size: var(--fs-body);
+  font-weight: 800;
+  height: 36px;
+  padding: 0 18px;
+  gap: 6px;
+}
+.ui-btn:hover:not(:disabled),
+.ui-chip:hover {
+  --key-top: var(--key-top-hover, #ffffff);
+  --key-bottom: var(--key-top-hover, #ffffff);
+  --key-lift: 1px;
+}
+/* Latched: selected or expanded. Sits part way down with a sliver of lip left. */
+.ui-btn.on:not(:disabled),
+.ui-btn[aria-pressed="true"]:not(:disabled),
+.ui-btn[aria-expanded="true"]:not(:disabled) {
+  --key-top: var(--c-100);
+  --key-bottom: var(--c-100);
+  --key-y: 2px;
+  --key-lip-h: 1px;
+  --key-lift: 0px;
+}
+.ui-btn:active:not(:disabled),
+.ui-chip:active {
+  --key-y: 3px;
+  --key-lip-h: 0px;
+  --key-lift: 0px;
+  transition-duration: var(--dur-press);
+  transition-timing-function: ease-out;
+}
+.ui-btn.primary {
+  --key-top: var(--c-400);
+  --key-bottom: var(--c-500);
+  --key-lip: var(--c-600);
+  --key-glow: var(--shadow-backlight);
+  color: var(--on-accent);
+}
+.ui-btn.primary:hover:not(:disabled) {
+  --key-top: color-mix(in oklab, var(--c-400) 70%, #fff);
+  --key-bottom: var(--c-400);
+}
+.ui-btn.primary.on:not(:disabled),
+.ui-btn.primary[aria-pressed="true"]:not(:disabled),
+.ui-btn.primary[aria-expanded="true"]:not(:disabled) {
+  --key-top: var(--c-500);
+  --key-bottom: var(--c-500);
+}
+.ui-btn.primary:active:not(:disabled) {
+  --key-top: var(--c-500);
+  --key-bottom: var(--c-600);
+}
+/* Breathes while the action is available, so a glow always means there is something to press. */
+.ui-btn.pulse:not(:disabled)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow: var(--glow-l);
+  opacity: 0;
+  pointer-events: none;
+  animation: breathe 2.8s var(--ease-in-out) infinite;
+}
+@keyframes breathe {
+  50% {
+    opacity: 1;
+  }
+}
+/* Quiet key: no lip and no shadow; the face only comes up under the pointer. */
+.ui-btn.ghost {
+  --key-top: transparent;
+  --key-bottom: transparent;
+  --key-lip-h: 0px;
+  --key-glow: 0 0 0 transparent;
+  color: var(--ink-2);
+}
+.ui-btn.ghost:hover:not(:disabled),
+.ui-btn.ghost.on:not(:disabled),
+.ui-btn.ghost[aria-expanded="true"]:not(:disabled) {
+  --key-top: var(--c-100);
+  --key-bottom: var(--c-100);
+  --key-y: 0px;
+  --key-lip-h: 0px;
+  --key-lift: 0px;
+  color: var(--ink);
+}
+.ui-btn.ghost:active:not(:disabled) {
+  --key-top: var(--c-200);
+  --key-bottom: var(--c-200);
+  --key-y: 1px;
+}
+.ui-btn.small {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: var(--radius-key-s);
+  font-size: var(--fs-label);
+}
+.ui-btn.large {
+  height: 48px;
+  padding: 0 26px;
+  font-size: var(--fs-number);
+}
+.ui-btn:disabled,
+.ui-btn.primary:disabled {
+  --key-top: var(--c-100);
+  --key-bottom: var(--c-100);
+  --key-lip-h: 0px;
+  --key-y: 0px;
+  --key-glow: 0 0 0 transparent;
+  color: var(--ink-3);
+  cursor: default;
+}
+.ui-btn.ghost:disabled {
+  --key-top: transparent;
+  --key-bottom: transparent;
+}
+
+/* Small toggle key. `.on` latches it in coral. */
+.ui-chip {
+  --key-lip-h: 2px;
+  height: 28px;
+  padding: 0 11px;
+  gap: 5px;
+  border-radius: var(--radius-key-s);
+  font: 700 var(--fs-label) var(--font);
+  color: var(--ink-2);
+}
+.ui-chip:hover {
+  color: var(--ink);
+}
+.ui-chip.on {
+  --key-top: var(--c-500);
+  --key-bottom: var(--c-500);
+  --key-lip: var(--c-600);
+  --key-y: 1px;
+  --key-lip-h: 1px;
+  --key-lift: 0px;
+  color: var(--on-accent);
+}
+.ui-chip.on:active {
+  --key-y: 2px;
+  --key-lip-h: 0px;
+}
+.ui-chip > i {
+  width: 4px;
+  height: 11px;
+}
+
+/*
+ * Tab key: one of a row that picks a page or a pool. Two layers, so a lip can be a gradient and keeps its
+ * corners: ::before is the lip plate, ::after the face. Under the pointer a key rises 1px on a lip 1px taller
+ * and a white wash fades in over its face (--veil), so it brightens in its own colour; only the picked key
+ * changes colour. --key-y + --key-lip-h stays 3px in every state, so the bottom edge never moves.
+ * `.small` is the 28px key; `.on-coral` is the same key on a coral ground, picked in white; `.on-poster` is the
+ * same key on a series' key visual, clear over its dark and picked in white.
+ */
+.ui-tab {
+  --face: linear-gradient(180deg, var(--key-top-base, #fff), var(--key-white-shade));
+  --face-inset: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  --face-veil: rgba(255, 255, 255, 0);
+  --veil: rgba(255, 255, 255, 0.7);
+  --lip: var(--c-200);
+  --lip-shadow: 0 4px 8px -3px rgba(var(--c-900-rgb), 0.24);
+  --key-lip-h: 3px;
+  --key-y: 0px;
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 16px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: var(--radius-key);
+  background: none;
+  color: var(--ink-2);
+  font: 800 var(--fs-body)/1 var(--font);
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transform: translateY(var(--key-y));
+  transition:
+    transform var(--dur-release) var(--ease-spring),
+    color var(--dur-fast);
+}
+.ui-tab::before,
+.ui-tab::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.ui-tab::before {
+  z-index: -2;
+  background: var(--lip);
+  box-shadow: var(--lip-shadow);
+  transform: translateY(var(--key-lip-h));
+  transition:
+    transform var(--dur-release) var(--ease-spring),
+    box-shadow var(--dur-release) var(--ease-spring);
+}
+/* The wash is an inset shadow wider than the key, so it fades where a gradient face could only jump. */
+.ui-tab::after {
+  z-index: -1;
+  background: var(--face);
+  box-shadow: var(--face-inset), inset 0 0 0 40px var(--face-veil);
+  transition: box-shadow var(--dur-fast);
+}
+.ui-tab:hover:not(:disabled):not(.on) {
+  --face-veil: var(--veil);
+  --key-y: -1px;
+  --key-lip-h: 4px;
+  color: var(--ink);
+}
+.ui-tab:active:not(:disabled):not(.on) {
+  --key-y: 3px;
+  --key-lip-h: 0px;
+  --lip-shadow: 0 1px 2px -1px rgba(var(--c-900-rgb), 0.2);
+  transition-duration: var(--dur-press);
+  transition-timing-function: ease-out;
+}
+.ui-tab:active:not(:disabled):not(.on)::before {
+  transition-duration: var(--dur-press);
+  transition-timing-function: ease-out;
+}
+/* Picked: latched in coral, part way down on a sliver of lip. */
+.ui-tab.on {
+  --face: linear-gradient(180deg, var(--c-400), var(--c-500));
+  --face-inset: inset 0 1px 0 rgba(255, 255, 255, 0.36);
+  --lip: var(--c-600);
+  --lip-shadow: 0 2px 5px -2px rgba(var(--c-900-rgb), 0.22);
+  --key-y: 2px;
+  --key-lip-h: 1px;
+  color: var(--on-accent);
+  cursor: default;
+}
+.ui-tab:disabled:not(.on) {
+  --face: var(--c-100);
+  --face-inset: inset 0 0 0 transparent;
+  --lip: transparent;
+  --lip-shadow: none;
+  --key-y: 0px;
+  --key-lip-h: 0px;
+  color: var(--ink-3);
+  cursor: default;
+}
+.ui-tab.small {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: var(--radius-key-s);
+}
+.ui-tab.on-coral {
+  --face: linear-gradient(180deg, color-mix(in oklab, var(--c-500) 74%, #fff), var(--c-600));
+  --face-inset: inset 0 1px 0 rgba(255, 255, 255, 0.36);
+  --veil: rgba(255, 255, 255, 0.22);
+  --lip: var(--c-700);
+  --lip-shadow: 0 4px 8px -3px rgba(var(--c-900-rgb), 0.28);
+  color: #fff;
+  text-shadow: 0 1px 1px rgba(var(--c-900-rgb), 0.24);
+}
+.ui-tab.on-coral:hover:not(:disabled):not(.on) {
+  color: #fff;
+}
+.ui-tab.on-coral.on:not(:disabled) {
+  --face: linear-gradient(180deg, #fff, var(--key-white-shade));
+  --face-inset: inset 0 1px 0 #fff;
+  --lip: var(--c-300);
+  --lip-shadow: 0 2px 5px -2px rgba(var(--c-900-rgb), 0.24);
+  color: var(--c-700);
+  text-shadow: none;
+}
+.ui-tab.on-coral:disabled {
+  --face: rgba(255, 255, 255, 0.16);
+  --face-inset: inset 0 0 0 transparent;
+  --lip: transparent;
+  --lip-shadow: none;
+  --key-y: 0px;
+  --key-lip-h: 0px;
+  color: rgba(255, 255, 255, 0.72);
+  text-shadow: none;
+  cursor: default;
+}
+/* On a key visual: a faint light over a plate of the picture's own dark, so the lip below shows darker, lettered in
+ * white; picked, white and lettered in that dark on a lip of its mist. No coral touches the picture. The page sets
+ * --poster-dark and --poster-mist from the series' look. */
+.ui-tab.on-poster {
+  --poster-face: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.08));
+  --poster-lip: color-mix(in srgb, var(--poster-dark, #150d2e) 55%, transparent);
+  --face: var(--poster-face);
+  --face-inset: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  --veil: rgba(255, 255, 255, 0.14);
+  --lip: var(--poster-lip);
+  --lip-shadow: 0 4px 10px -3px color-mix(in srgb, var(--poster-dark, #150d2e) 45%, transparent);
+  --focus: #fff;
+  color: #fff;
+  text-shadow: 0 1px 6px color-mix(in srgb, var(--poster-dark, #150d2e) 60%, transparent);
+}
+.ui-tab.on-poster:hover:not(:disabled):not(.on) {
+  color: #fff;
+}
+.ui-tab.on-poster:active:not(:disabled):not(.on) {
+  --lip-shadow: 0 1px 2px -1px color-mix(in srgb, var(--poster-dark, #150d2e) 50%, transparent);
+}
+/* The picked key stays white while the row waits. */
+.ui-tab.on-poster.on {
+  --face: linear-gradient(180deg, #fff, color-mix(in srgb, var(--poster-mist, #cca1fa) 10%, #fff));
+  --face-inset: inset 0 1px 0 #fff;
+  --lip: color-mix(in srgb, var(--poster-mist, #cca1fa) 60%, #fff);
+  --lip-shadow: 0 2px 6px -2px color-mix(in srgb, var(--poster-dark, #150d2e) 60%, transparent);
+  color: var(--poster-dark, #150d2e);
+  text-shadow: none;
+}
+.ui-tab.on-poster:disabled:not(.on) {
+  --face: rgba(255, 255, 255, 0.1);
+  --face-inset: inset 0 0 0 transparent;
+  --lip: transparent;
+  --lip-shadow: none;
+  --key-y: 0px;
+  --key-lip-h: 0px;
+  color: rgba(255, 255, 255, 0.6);
+  text-shadow: none;
+  cursor: default;
+}
+
+.ui-input {
+  font: inherit;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-key);
+  min-width: 0;
+  box-sizing: border-box;
+  background: var(--surface);
+  box-shadow: var(--shadow-paper);
+  color: var(--ink);
+  outline: none;
+  transition: box-shadow var(--dur-fast), background var(--dur-fast);
+}
+/* Already on paper: a tonal field instead of a second sheet. */
+.ui-group .ui-input {
+  background: var(--c-100);
+  box-shadow: none;
+}
+.ui-input::placeholder {
+  color: var(--ink-3);
+  font-weight: 500;
+}
+.ui-input:focus {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+/* Section heading: the Chinese title and a count. */
+.ui-label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 10px;
+  font: 800 16px/1.2 var(--font);
+  color: var(--ink);
+}
+.ui-label small {
+  font: 800 var(--fs-strong)/1 var(--font-latin);
+  color: var(--c-700);
+}
+/* Eyebrow: a line of small English above a large title. --c-700, the lightest coral that reads as text on cream. */
+.ui-eyebrow {
+  display: block;
+  font: 800 10px/1 var(--font-latin);
+  letter-spacing: 0.2em;
+  color: var(--c-700);
+}
+.ui-muted {
+  color: var(--ink-2);
+}
+
+.ui-error {
+  margin: 0 0 8px;
+  padding: 4px 10px;
+  border-radius: var(--radius-s);
+  background: var(--bad-soft);
+  color: var(--bad);
+  font-size: var(--fs-label);
+  font-weight: 700;
+}
+.ui-empty {
+  padding: 32px 0;
+  text-align: center;
+  color: var(--ink-3);
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+
+/* Rounded block; content is clipped to the corners. */
+.ui-frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius, var(--radius-s));
+}
+
+/* A tonal slot that holds an object. No hairline: the slot is a step of the ramp. */
+.ui-well {
+  width: 100%;
+  aspect-ratio: var(--well-ratio, 1);
+  box-sizing: border-box;
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--c-100);
+}
+.ui-well img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
+  margin: auto;
+  /* contour only: one more pass over a whole grid of tiles drops frames during page turns */
+  filter: var(--contour);
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+/* A well plus its name. Hover lifts the object out of its slot; picked rings the slot in coral. */
+.ui-tile {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  color: var(--ink);
+  user-select: none;
+}
+.ui-tile:hover .ui-well img {
+  transform: translateY(-3px) scale(1.05);
+}
+.ui-tile.picked .ui-well {
+  outline: 2px solid var(--c-500);
+  outline-offset: -2px;
+}
+.ui-tile.common .ui-well {
+  background: var(--rar-common-bg);
+}
+.ui-tile.uncommon .ui-well {
+  background: var(--rar-uncommon-bg);
+}
+.ui-tile.rare .ui-well {
+  background: var(--rar-rare-bg);
+}
+.ui-tile.epic .ui-well {
+  background: var(--rar-epic-bg);
+}
+.ui-tile.limited .ui-well {
+  background: var(--rar-limited-bg);
+}
+.ui-tile.legendary .ui-well {
+  background: var(--rar-legendary-bg);
+}
+/* Unowned stickers keep their colors with the same dimming as unowned cards. */
+.ui-tile.locked .ui-well {
+  background: var(--c-100);
+}
+.ui-tile.locked .ui-well img {
+  filter: var(--dim);
+}
+.ui-tile.locked .ui-tile-name {
+  color: var(--ink-3);
+}
+.ui-tile-name {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Flat label: no lip, it cannot be pressed. */
+.ui-tag {
+  display: inline-block;
+  border-radius: var(--radius-s);
+  background: var(--tag-bg, var(--c-500));
+  padding: 0 7px;
+  font-size: var(--fs-caption);
+  font-style: normal;
+  font-weight: 800;
+  line-height: 17px;
+  color: var(--tag-fg, var(--on-accent));
+  white-space: nowrap;
+}
+.ui-tag.dark {
+  --tag-bg: var(--c-800);
+  --tag-fg: var(--on-ink);
+}
+.ui-tag.light {
+  --tag-bg: var(--surface);
+  --tag-fg: var(--c-700);
+}
+.ui-tag.gold {
+  --tag-bg: var(--gold);
+  --tag-fg: #3A2410;
+}
+
+/*
+ * Draw tones, rare upward: coral, wine, gold. Seals, bands and spotlights fill with --tone-fill,
+ * glow with --tone-glow and write in --tone-ink. A skin brings its member's tone inline (panel/reveal-board.ts).
+ */
+.tone-rare,
+.tone-skin {
+  --tone-fill: var(--grad-sky);
+  --tone-glow: rgba(var(--c-500-rgb), 0.72);
+  --tone-ink: var(--ink);
+}
+.tone-epic {
+  --tone-fill: var(--grad-deep);
+  --tone-glow: color-mix(in srgb, var(--c-800) 72%, transparent);
+  --tone-ink: #fff;
+}
+.tone-limited {
+  --tone-fill: var(--grad-night);
+  --tone-glow: color-mix(in srgb, var(--holo-lilac) 80%, transparent);
+  --tone-ink: #fff;
+}
+/* A holo version's back takes --tone-fill too: no --seal-fill. */
+.tone-holo {
+  --tone-fill: var(--grad-holo);
+  --tone-glow: color-mix(in srgb, #9A84F5 78%, transparent);
+  --tone-ink: var(--night);
+}
+.tone-legendary {
+  --tone-fill: var(--grad-gold);
+  --tone-glow: rgba(var(--gold-rgb), 0.85);
+  --tone-ink: var(--ink);
+}
+/* The holo band drifts across its 300% width and back. */
+@keyframes holo-drift {
+  from { background-position: 0% 50%; }
+  to { background-position: 100% 50%; }
+}
+/* Card backs climb the rarity ladder: paper, tint, light coral, wine. Legendary and skin backs take --tone-fill. */
+.tone-common {
+  --seal-fill: var(--surface);
+  --seal-mark: var(--c-500);
+  --seal-rule: var(--c-200);
+}
+.tone-uncommon {
+  --seal-fill: var(--c-100);
+  --seal-mark: var(--c-500);
+  --seal-rule: var(--c-300);
+}
+.tone-rare {
+  --seal-fill: var(--c-300);
+  --seal-mark: var(--c-700);
+  --seal-rule: rgba(255, 255, 255, 0.7);
+}
+.tone-epic {
+  --seal-fill: var(--c-800);
+  --seal-mark: #fff;
+  --seal-rule: rgba(255, 255, 255, 0.4);
+}
+.tone-limited {
+  --seal-fill: var(--night);
+  --seal-mark: var(--holo-lilac);
+  --seal-rule: rgba(255, 255, 255, 0.35);
+}
+
+/*
+ * Card frames by tier: gold for big hidden cards, coral for small ones, pearl for limited ones. Bands of light and
+ * shade read as metal; drawn at 220% and slid by --frame-x / --frame-y, the light moves across the frame as the card
+ * leans. At rest all sit where the spotlight's lean rests (30% 20%).
+ */
+.frame-gold,
+.frame-rose,
+.frame-pearl {
+  --frame-size: 220% 220%;
+  --frame-at: calc(var(--frame-x, 0.3) * 100%) calc(var(--frame-y, 0.2) * 100%);
+}
+.frame-gold {
+  --frame-fill: linear-gradient(125deg,
+    var(--gold) 0%, var(--gold-soft) 15%, color-mix(in oklab, var(--gold-soft) 45%, #fff) 21%, var(--gold-soft) 27%,
+    var(--gold) 40%, color-mix(in oklab, var(--gold) 78%, var(--c-700)) 54%, var(--gold) 66%,
+    color-mix(in oklab, var(--gold-soft) 45%, #fff) 80%, var(--gold-soft) 88%, var(--gold) 100%);
+}
+.frame-rose {
+  --frame-fill: linear-gradient(125deg,
+    var(--c-500) 0%, var(--c-300) 15%, var(--c-100) 21%, var(--c-300) 27%,
+    var(--c-500) 40%, var(--c-700) 54%, var(--c-500) 66%,
+    var(--c-100) 80%, var(--c-300) 88%, var(--c-500) 100%);
+}
+/* Silver whose highlights split into pale pink, lilac, mint and cream as the light moves: holographic, kept faint. */
+.frame-pearl {
+  --frame-fill: linear-gradient(125deg,
+    var(--pearl) 0%, var(--holo-pink) 12%, #fff 19%, var(--holo-lilac) 27%,
+    var(--pearl) 40%, var(--pearl-deep) 53%, var(--pearl) 64%,
+    var(--holo-mint) 73%, #fff 80%, var(--holo-cream) 88%, var(--pearl) 100%);
+}
+
+/* Settings-style list: a sheet of paper whose rows are split by the only hairline allowed. */
+.ui-group {
+  --radius: var(--radius-l);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--surface);
+  box-shadow: var(--shadow-paper);
+}
+.ui-group > * + * {
+  border-top: 1px solid var(--c-100);
+}
+.ui-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+  padding: 8px 18px;
+  box-sizing: border-box;
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+.ui-ctl {
+  width: 280px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ui-val {
+  width: 52px;
+  flex: none;
+  text-align: right;
+  font: 800 var(--fs-number)/1 var(--font-latin);
+  color: var(--ink-2);
+}
+.ui-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.ui-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--c-200);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.ui-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--c-400), var(--c-500));
+  transition: width var(--dur-stage) var(--ease-out);
+}
+
+/* Toggle: a coral track with a small white key riding on it. */
+.ui-switch {
+  appearance: none;
+  margin: 0;
+  width: 42px;
+  height: 24px;
+  border-radius: 12px;
+  background: var(--c-200);
+  position: relative;
+  cursor: pointer;
+  transition: background var(--dur-fast);
+  flex: none;
+}
+.ui-switch::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 2px 0 var(--c-300), 0 3px 5px -2px rgba(var(--shadow-rgb), 0.3);
+  transition: transform var(--dur-release) var(--ease-spring), box-shadow var(--dur-fast);
+}
+.ui-switch:checked {
+  background: var(--c-500);
+}
+.ui-switch:checked::after {
+  transform: translateX(18px);
+  box-shadow: 0 2px 0 var(--c-600), 0 3px 5px -2px rgba(var(--shadow-rgb), 0.3);
+}
+.ui-switch:active::after {
+  transform: translateY(1px);
+}
+.ui-switch:checked:active::after {
+  transform: translate(18px, 1px);
+}
+
+/* range: track filled up to --fill (set by RangeInput.vue); the thumb is a small white key */
+.ui-range {
+  appearance: none;
+  -webkit-appearance: none;
+  margin: 0;
+  width: 100%;
+  height: 22px;
+  background: transparent;
+  cursor: pointer;
+}
+.ui-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--c-500) var(--fill, 50%), var(--c-200) var(--fill, 50%));
+}
+.ui-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 2px 0 var(--c-300), 0 3px 6px -2px rgba(var(--shadow-rgb), 0.35);
+  transition: transform var(--dur-fast);
+}
+.ui-range:hover::-webkit-slider-thumb {
+  transform: translateY(-1px);
+}
+.ui-range:active::-webkit-slider-thumb {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 var(--c-300), 0 2px 4px -2px rgba(var(--shadow-rgb), 0.35);
+}
+.ui-range::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--c-200);
+}
+.ui-range::-moz-range-progress {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--c-500);
+}
+.ui-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 2px 0 var(--c-300), 0 3px 6px -2px rgba(var(--shadow-rgb), 0.35);
+}
+
+.ui-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--c-300) transparent;
+}
+.ui-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.ui-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.ui-scroll::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: var(--c-300);
+}
+
+/* Focus: 2px ink on light ground. Coral surfaces set --focus to white. */
+:focus-visible {
+  outline: 2px solid var(--focus, var(--ink));
+  outline-offset: 2px;
+}
+.ui-input:focus-visible {
+  outline: none;
+}
+/* Overflow would clip an outer outline on a framed block, so framed blocks and tiles ring inside their edge. */
+.ui-tile:focus-visible,
+.ui-frame:focus-visible {
+  outline: none;
+}
+.ui-frame:focus-visible,
+.ui-tile:focus-visible .ui-well {
+  outline: 2px solid var(--focus, var(--ink));
+  outline-offset: -2px;
+}
+
+button, input, b, small {
+  font-variant-numeric: tabular-nums;
+}

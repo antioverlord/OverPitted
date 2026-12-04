@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 960" width="960" height="960" role="img" aria-labelledby="title desc">
+<title id="title">OverPitted</title>
+<desc id="desc">Flat pink sidewall tyre with a grey ten-spoke wheel, OverPitted lettering above and OP below. Transparent outside the tyre and through the wheel openings.</desc>
+<defs><mask id="wheel-openings" maskUnits="userSpaceOnUse" x="0" y="0" width="960" height="960">
+<rect width="960" height="960" fill="#fff"/>
+<circle cx="480" cy="480" r="191" fill="#000"/>
+<circle cx="480" cy="480" r="81" fill="#fff"/>
+<rect x="464" y="258" width="32" height="222" fill="#fff" transform="rotate(0 480 480)"/>
+<rect x="464" y="258" width="32" height="222" fill="#fff" transform="rotate(36 480 480)"/>
+<rect x="464" y="258" width="32" height="222" fill="#fff" transform="rotate(72 480 480)"/>
+<rect x="464" y="258" width="32" height="222" fill="#fff" transform="rotate(108 480 480)"/>
+<rect x="464" y="258" width="32" height="222" fill="#fff" transform="rotate(144 480 480)"/>
+<rect x="464" y="258" width="32" height="222" fill="#fff" transform="rotate(180 480 480)"/>
+<rect x="464" y="258" width="32" height="222" fill="#fff" transform="rotate(216 480 480)"/>
+<rect x="464" y="258" width="32" height="222" fill="#fff" transform="rotate(252 480 480)"/>
+<rect x="464" y="258" width="32" height="222" fill="#fff" transform="rotate(288 480 480)"/>
+<rect x="464" y="258" width="32" height="222" fill="#fff" transform="rotate(324 480 480)"/>
+<circle cx="480" cy="480" r="53" fill="#000"/>
+</mask></defs>
+<g mask="url(#wheel-openings)">
+<circle cx="480" cy="480" r="480" fill="#333333"/>
+<g fill="none" stroke="#ffb3c3" stroke-width="36" stroke-linecap="butt">
+<path d="M152.339182,709.430575A400,400 0 0 1 250.569425,152.339182"/>
+<path d="M709.430575,152.339182A400,400 0 0 1 807.660818,709.430575"/>
+</g>
+<circle cx="480" cy="480" r="267" fill="#a8a8a8"/>
+<circle cx="480" cy="480" r="222" fill="#7f7f7f"/>
+</g>
+<g fill="#ffb3c3"><path d="M419 -17Q335 -17 260.0 12.0Q185 41 130.0 93.0Q75 145 42.5 217.5Q10 290 10 375Q10 459 42.5 531.5Q75 604 130.0 656.0Q185 708 260.0 737.5Q335 767 419 767Q503 767 578.0 737.5Q653 708 708.0 656.0Q763 604 795.5 531.5Q828 459 828 375Q828 290 795.5 217.5Q763 145 708.0 93.0Q653 41 578.0 12.0Q503 -17 419 -17ZM419 222Q486 222 528.0 265.5Q570 309 570 375Q570 441 528.0 484.5Q486 528 419 528Q352 528 310.5 484.5Q269 441 269 375Q269 309 310.5 265.5Q352 222 419 222Z" transform="translate(303.941808 182.14179) rotate(-30.586507) scale(0.0585 -0.0585) translate(-419 0)"/>
+<path d="M578 92Q552 33 510.0 10.0Q468 -13 425 -13Q379 -13 336.5 11.0Q294 35 268 92L10 650H283L422 301L551 650H824Z" transform="translate(350.250263 159.249309) rotate(-22.024266) scale(0.0585 -0.0585) translate(-417 0)"/>
+<path d="M715 0H325Q238 0 178.5 29.0Q119 58 83.0 104.5Q47 151 31.0 209.0Q15 267 15 325Q15 387 37.0 446.0Q59 505 99.5 550.0Q140 595 197.5 622.5Q255 650 325 650H435Q498 650 549.5 628.0Q601 606 638.0 568.5Q675 531 695.0 479.5Q715 428 715 369V243H265V209H715ZM495 450H265V416H495Z" transform="translate(396.524032 144.220663) rotate(-13.96092) scale(0.0585 -0.0585) translate(-367.5 0)"/>
+<path d="M270 0H20V450Q20 538 76.0 594.0Q132 650 220 650H560V420H270Z" transform="translate(437.066943 136.673985) rotate(-7.12786) scale(0.0585 -0.0585) translate(-290 0)"/>
+<path d="M270 0H20V750H520Q584 750 631.0 729.5Q678 709 709.0 675.0Q740 641 755.0 597.5Q770 554 770 509Q770 464 755.0 419.0Q740 374 709.0 338.5Q678 303 631.0 281.0Q584 259 520 259H270ZM270 489H515V520H270Z" transform="translate(479.536 134.000311) rotate(-0.076836) scale(0.0585 -0.0585) translate(-390 0)"/>
+<path d="M20 684V750H270V684ZM270 0H20V650H270Z" transform="translate(513.580557 135.633413) rotate(5.569531) scale(0.0585 -0.0585) translate(-145 0)"/>
+<path d="M585 0H244Q196 0 154.5 14.5Q113 29 83.5 56.0Q54 83 37.0 121.0Q20 159 20 206V750H270V650H585V420H270V230H585Z" transform="translate(542.271086 139.649722) rotate(10.368259) scale(0.0585 -0.0585) translate(-302.5 0)"/>
+<path d="M585 0H244Q196 0 154.5 14.5Q113 29 83.5 56.0Q54 83 37.0 121.0Q20 159 20 206V750H270V650H585V420H270V230H585Z" transform="translate(579.384724 148.580814) rotate(16.692736) scale(0.0585 -0.0585) translate(-302.5 0)"/>
+<path d="M715 0H325Q238 0 178.5 29.0Q119 58 83.0 104.5Q47 151 31.0 209.0Q15 267 15 325Q15 387 37.0 446.0Q59 505 99.5 550.0Q140 595 197.5 622.5Q255 650 325 650H435Q498 650 549.5 628.0Q601 606 638.0 568.5Q675 531 695.0 479.5Q715 428 715 369V243H265V209H715ZM495 450H265V416H495Z" transform="translate(618.780182 163.051958) rotate(23.646887) scale(0.0585 -0.0585) translate(-367.5 0)"/>
+<path d="M450 750H700V0H390Q293 0 221.0 24.0Q149 48 102.5 90.0Q56 132 33.0 190.0Q10 248 10 315Q10 383 33.0 444.0Q56 505 102.5 550.5Q149 596 221.0 623.0Q293 650 390 650H450ZM395 220H450V430H395Q338 430 302.0 400.0Q266 370 266 323Q266 277 301.5 248.5Q337 220 395 220Z" transform="translate(659.020648 183.912838) rotate(31.158058) scale(0.0585 -0.0585) translate(-360 0)"/>
+<path d="M419 -17Q335 -17 260.0 12.0Q185 41 130.0 93.0Q75 145 42.5 217.5Q10 290 10 375Q10 459 42.5 531.5Q75 604 130.0 656.0Q185 708 260.0 737.5Q335 767 419 767Q503 767 578.0 737.5Q653 708 708.0 656.0Q763 604 795.5 531.5Q828 459 828 375Q828 290 795.5 217.5Q763 145 708.0 93.0Q653 41 578.0 12.0Q503 -17 419 -17ZM419 222Q486 222 528.0 265.5Q570 309 570 375Q570 441 528.0 484.5Q486 528 419 528Q352 528 310.5 484.5Q269 441 269 375Q269 309 310.5 265.5Q352 222 419 222Z" transform="translate(403.072 870) scale(0.092 -0.092)"/>
+<path d="M270 0H20V750H520Q584 750 631.0 729.5Q678 709 709.0 675.0Q740 641 755.0 597.5Q770 554 770 509Q770 464 755.0 419.0Q740 374 709.0 338.5Q678 303 631.0 281.0Q584 259 520 259H270ZM270 489H515V520H270Z" transform="translate(485.168 870) scale(0.092 -0.092)"/></g>
+</svg>

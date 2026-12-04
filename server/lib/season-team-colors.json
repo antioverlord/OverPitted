@@ -1,0 +1,115 @@
+{
+  "source": "https://github.com/theOehrly/Fast-F1/blob/main/fastf1/plotting/constants.json",
+  "seasons": {
+    "2018": {
+      "ferrari": "#dc0000",
+      "force india": "#f596c8",
+      "haas": "#828282",
+      "mclaren": "#ff8000",
+      "mercedes": "#00d2be",
+      "racing point": "#f596c8",
+      "red bull": "#1e41ff",
+      "renault": "#fff500",
+      "sauber": "#9b0000",
+      "toro rosso": "#469bff",
+      "williams": "#ffffff"
+    },
+    "2019": {
+      "alfa romeo": "#9b0000",
+      "haas": "#bd9e57",
+      "ferrari": "#dc0000",
+      "mclaren": "#ff8700",
+      "mercedes": "#00d2be",
+      "racing point": "#f596c8",
+      "red bull": "#1e41ff",
+      "renault": "#fff500",
+      "toro rosso": "#469bff",
+      "williams": "#ffffff"
+    },
+    "2020": {
+      "alfa romeo": "#9b0000",
+      "alphatauri": "#ffffff",
+      "ferrari": "#dc0000",
+      "haas": "#787878",
+      "mclaren": "#ff8700",
+      "mercedes": "#00d2be",
+      "racing point": "#f596c8",
+      "red bull": "#1e41ff",
+      "renault": "#fff500",
+      "williams": "#0082fa"
+    },
+    "2021": {
+      "alfa romeo": "#900000",
+      "alphatauri": "#2b4562",
+      "alpine": "#0090ff",
+      "aston martin": "#006f62",
+      "ferrari": "#dc0004",
+      "haas": "#ffffff",
+      "mclaren": "#ff9800",
+      "mercedes": "#00d2be",
+      "red bull": "#0600ef",
+      "williams": "#005aff"
+    },
+    "2022": {
+      "alfa romeo": "#b12039",
+      "alphatauri": "#4e7c9b",
+      "alpine": "#2293d1",
+      "aston martin": "#2d826d",
+      "ferrari": "#ed1c24",
+      "haas": "#b6babd",
+      "mclaren": "#f58020",
+      "mercedes": "#6cd3bf",
+      "red bull": "#1e5bc6",
+      "williams": "#37bedd"
+    },
+    "2023": {
+      "alfa romeo": "#c92d4b",
+      "alphatauri": "#5e8faa",
+      "alpine": "#2293d1",
+      "aston martin": "#358c75",
+      "ferrari": "#f91536",
+      "haas": "#b6babd",
+      "mclaren": "#f58020",
+      "mercedes": "#6cd3bf",
+      "red bull": "#3671c6",
+      "williams": "#37bedd"
+    },
+    "2024": {
+      "alpine": "#0093cc",
+      "aston martin": "#229971",
+      "ferrari": "#e8002d",
+      "haas": "#b6babd",
+      "mclaren": "#ff8000",
+      "mercedes": "#27f4d2",
+      "rb": "#6692ff",
+      "red bull": "#3671c6",
+      "kick sauber": "#52e252",
+      "williams": "#64c4ff"
+    },
+    "2025": {
+      "alpine": "#0093cc",
+      "aston martin": "#229971",
+      "ferrari": "#e80020",
+      "haas": "#b6babd",
+      "mclaren": "#ff8000",
+      "mercedes": "#27f4d2",
+      "racing bulls": "#6692ff",
+      "red bull": "#3671c6",
+      "kick sauber": "#52e252",
+      "williams": "#64c4ff"
+    },
+    "2026": {
+      "alpine": "#0093cc",
+      "aston martin": "#229971",
+      "audi": "#ff2d00",
+      "cadillac": "#444444",
+      "ferrari": "#e80020",
+      "haas": "#b6babd",
+      "mclaren": "#ff8000",
+      "mercedes": "#27f4d2",
+      "racing bulls": "#6692ff",
+      "red bull": "#3671c6",
+      "williams": "#64c4ff"
+    }
+  }
+}

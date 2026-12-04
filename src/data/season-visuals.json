@@ -1,0 +1,1880 @@
+{
+  "2018": {
+    "drivers": {
+      "kimiraikkonen:ferrari": {
+        "name": "Kimi Räikkönen",
+        "team": "ferrari",
+        "path": "/season-visuals/2018/drivers/kimiraikkonen-ferrari.jpg",
+        "source": "https://web.archive.org/web/20180905103043id_/https://www.formula1.com/content/fom-website/en/drivers/kimi-raikkonen/_jcr_content/image.img.1920.medium.jpg/1533300922935.jpg",
+        "download": "https://raw.githubusercontent.com/TracingInsights/2018/main/images/drivers/Ferrari/RAI.jpg"
+      },
+      "lewishamilton:mercedes": {
+        "name": "Lewis Hamilton",
+        "team": "mercedes",
+        "path": "/season-visuals/2018/drivers/lewishamilton-mercedes.jpg",
+        "source": "https://web.archive.org/web/20180905103041id_/https://www.formula1.com/content/fom-website/en/drivers/lewis-hamilton/_jcr_content/image.img.1920.medium.jpg/1533294345447.jpg",
+        "download": "https://raw.githubusercontent.com/TracingInsights/2018/main/images/drivers/Mercedes/HAM.jpg"
+      },
+      "sebastianvettel:ferrari": {
+        "name": "Sebastian Vettel",
+        "team": "ferrari",
+        "path": "/season-visuals/2018/drivers/sebastianvettel-ferrari.jpg",
+        "source": "https://web.archive.org/web/20180905103042id_/https://www.formula1.com/content/fom-website/en/drivers/sebastian-vettel/_jcr_content/image.img.1920.medium.jpg/1533294389985.jpg",
+        "download": "https://raw.githubusercontent.com/TracingInsights/2018/main/images/drivers/Ferrari/VET.jpg"
+      },
+      "maxverstappen:red bull": {
+        "name": "Max Verstappen",
+        "team": "red bull",
+        "path": "/season-visuals/2018/drivers/maxverstappen-redbull.jpg",
+        "source": "https://web.archive.org/web/20180905103044id_/https://www.formula1.com/content/fom-website/en/drivers/max-verstappen/_jcr_content/image.img.1920.medium.jpg/1533295146020.jpg",
+        "download": "https://raw.githubusercontent.com/TracingInsights/2018/main/images/drivers/Red%20Bull%20Racing/VER.jpg"
+      },
+      "valtteribottas:mercedes": {
+        "name": "Valtteri Bottas",
+        "team": "mercedes",
+        "path": "/season-visuals/2018/drivers/valtteribottas-mercedes.jpg",
+        "source": "https://web.archive.org/web/20180905103042id_/https://www.formula1.com/content/fom-website/en/drivers/valtteri-bottas/_jcr_content/image.img.1920.medium.jpg/1533294370081.jpg",
+        "download": "https://raw.githubusercontent.com/TracingInsights/2018/main/images/drivers/Mercedes/BOT.jpg"
+      },
+      "carlossainz:renault": {
+        "name": "Carlos Sainz",
+        "team": "renault",
+        "path": "/season-visuals/2018/drivers/carlossainz-renault.jpg",
+        "source": "https://web.archive.org/web/20181206185222id_/https://www.formula1.com/content/fom-website/en/drivers/carlos-sainz/_jcr_content/image.img.1024.medium.jpg/1536135055948.jpg",
+        "download": "https://raw.githubusercontent.com/TracingInsights/2018/main/images/drivers/Renault/SAI.jpg"
+      },
+      "nicohulkenberg:renault": {
+        "name": "Nico Hulkenberg",
+        "team": "renault",
+        "path": "/season-visuals/2018/drivers/nicohulkenberg-renault.jpg",
+        "source": "https://web.archive.org/web/20181206185222id_/https://www.formula1.com/content/fom-website/en/drivers/nico-hulkenberg/_jcr_content/image.img.1024.medium.jpg/1536135087181.jpg",
+        "download": "https://raw.githubusercontent.com/TracingInsights/2018/main/images/drivers/Renault/HUL.jpg"
+      },
+      "sergioperez:force india": {
+        "name": "Sergio Perez",
+        "team": "force india",
+        "path": "/season-visuals/2018/drivers/sergioperez-forceindia.jpg",
+        "source": "https://web.archive.org/web/20181206185222id_/https://www.formula1.com/content/fom-website/en/drivers/sergio-perez/_jcr_content/image.img.1024.medium.jpg/1536135110814.jpg",
+        "download": "https://raw.githubusercontent.com/TracingInsights/2018/main/images/drivers/Force%20India/PER.jpg"
+      },
+      "danielricciardo:red bull": {
+        "name": "Daniel Ricciardo",
+        "team": "red bull",
+        "path": "/season-visuals/2018/drivers/danielricciardo-redbull.jpg",
+        "source": "https://web.archive.org/web/20181206185220id_/https://www.formula1.com/content/fom-website/en/drivers/daniel-ricciardo/_jcr_content/image.img.1024.medium.jpg/1536135061859.jpg",
+        "download": "https://raw.githubusercontent.com/TracingInsights/2018/main/images/drivers/Red%20Bull%20Racing/RIC.jpg"
+      },
+      "kevinmagnussen:haas": {
+        "name": "Kevin Magnussen",
+        "team": "haas",
+        "path": "/season-visuals/2018/drivers/kevinmagnussen-haas.jpg",
+        "source": "https://web.archive.org/web/20180905103045id_/https://www.formula1.com/content/fom-website/en/drivers/kevin-magnussen/_jcr_content/image.img.1920.medium.jpg/1533300863113.jpg",
+        "download": "https://raw.githubusercontent.com/TracingInsights/2018/main/images/drivers/Haas%20F1%20Team/MAG.jpg"
+      },
+      "charlesleclerc:sauber": {
+        "name": "Charles Leclerc",
+        "team": "sauber",
+        "path": "/season-visuals/2018/drivers/charlesleclerc-sauber.jpg",
+        "source": "https://web.archive.org/web/20181206185222id_/https://www.formula1.com/content/fom-website/en/drivers/charles-leclerc/_jcr_content/image.img.1024.medium.jpg/1533294000633.jpg",
+        "download": "https://raw.githubusercontent.com/TracingInsights/2018/main/images/drivers/Sauber/LEC.jpg"
+      },
+      "pierregasly:toro rosso": {
+        "name": "Pierre Gasly",
+        "team": "toro rosso",
+        "path": "/season-visuals/2018/drivers/pierregasly-tororosso.jpg",
+        "source": "https://web.archive.org/web/20180905103045id_/https://www.formula1.com/content/fom-website/en/drivers/pierre-gasly/_jcr_content/image.img.1920.medium.jpg/1533294246796.jpg",
+        "download": "https://raw.githubusercontent.com/TracingInsights/2018/main/images/drivers/Toro%20Rosso/GAS.jpg"
+      },
+      "estebanocon:force india": {
+        "name": "Esteban Ocon",
+        "team": "force india",
+        "path": "/season-visuals/2018/drivers/estebanocon-forceindia.jpg",
+        "source": "https://web.archive.org/web/20180905103045id_/https://www.formula1.com/content/fom-website/en/drivers/esteban-ocon/_jcr_content/image.img.1920.medium.jpg/1533294282682.jpg",
+        "download": "https://raw.githubusercontent.com/TracingInsights/2018/main/images/drivers/Force%20India/OCO.jpg"
+      },
+      "fernandoalonso:mclaren": {
+        "name": "Fernando Alonso",
+        "team": "mclaren",
+        "path": "/season-visuals/2018/drivers/fernandoalonso-mclaren.jpg",
+        "source": "https://web.archive.org/web/20181112191221id_/https://www.formula1.com/content/fom-website/en/drivers/fernando-alonso/_jcr_content/image.img.1920.medium.jpg/1536135067082.jpg",
+        "download": "https://raw.githubusercontent.com/TracingInsights/2018/main/images/drivers/McLaren/ALO.jpg"
+      },
+      "romaingrosjean:haas": {
+        "name": "Romain Grosjean",
+        "team": "haas",
+        "path": "/season-visuals/2018/drivers/romaingrosjean-haas.jpg",
+        "source": "https://web.archive.org/web/20180905103045id_/https://www.formula1.com/content/fom-website/en/drivers/romain-grosjean/_jcr_content/image.img.1920.medium.jpg/1533294405847.jpg",
+        "download": "https://raw.githubusercontent.com/TracingInsights/2018/main/images/drivers/Haas%20F1%20Team/GRO.jpg"
+      },
+      "marcusericsson:sauber": {
+        "name": "Marcus Ericsson",
+        "team": "sauber",
+        "path": "/season-visuals/2018/drivers/marcusericsson-sauber.jpg",
+        "source": "https://web.archive.org/web/20181206185223id_/https://www.formula1.com/content/fom-website/en/drivers/marcus-ericsson/_jcr_content/image.img.1024.medium.jpg/1536135082174.jpg",
+        "download": "https://raw.githubusercontent.com/TracingInsights/2018/main/images/drivers/Sauber/ERI.jpg"
+      },
+      "brendonhartley:toro rosso": {
+        "name": "Brendon Hartley",
+        "team": "toro rosso",
+        "path": "/season-visuals/2018/drivers/brendonhartley-tororosso.jpg",
+        "source": "https://web.archive.org/web/20181206185223id_/https://www.formula1.com/content/fom-website/en/drivers/brendon-hartley/_jcr_content/image.img.1024.medium.jpg/1533294231878.jpg",
+        "download": "https://raw.githubusercontent.com/TracingInsights/2018/main/images/drivers/Toro%20Rosso/HAR.jpg"
+      },
+      "sergeysirotkin:williams": {
+        "name": "Sergey Sirotkin",
+        "team": "williams",
+        "path": "/season-visuals/2018/drivers/sergeysirotkin-williams.jpg",
+        "source": "https://web.archive.org/web/20181216215948id_/https://www.formula1.com/content/fom-website/en/drivers/sergey-sirotkin/_jcr_content/image.img.1024.medium.jpg/1544453918299.jpg",
+        "download": "https://raw.githubusercontent.com/TracingInsights/2018/main/images/drivers/Williams/SIR.jpg"
+      },
+      "stoffelvandoorne:mclaren": {
+        "name": "Stoffel Vandoorne",
+        "team": "mclaren",
+        "path": "/season-visuals/2018/drivers/stoffelvandoorne-mclaren.jpg",
+        "source": "https://web.archive.org/web/20181206185224id_/https://www.formula1.com/content/fom-website/en/drivers/stoffel-vandoorne/_jcr_content/image.img.1024.medium.jpg/1536138121326.jpg",
+        "download": "https://raw.githubusercontent.com/TracingInsights/2018/main/images/drivers/McLaren/VAN.jpg"
+      },
+      "lancestroll:williams": {
+        "name": "Lance Stroll",
+        "team": "williams",
+        "path": "/season-visuals/2018/drivers/lancestroll-williams.jpg",
+        "source": "https://web.archive.org/web/20180905103045id_/https://www.formula1.com/content/fom-website/en/drivers/lance-stroll/_jcr_content/image.img.1920.medium.jpg/1533294264620.jpg",
+        "download": "https://raw.githubusercontent.com/TracingInsights/2018/main/images/drivers/Williams/STR.jpg"
+      },
+      "sergioperez:racing point": {
+        "name": "Sergio Perez",
+        "team": "racing point",
+        "path": "/season-visuals/2018/drivers/sergioperez-racingpoint.jpg",
+        "source": "https://web.archive.org/web/20181206185222id_/https://www.formula1.com/content/fom-website/en/drivers/sergio-perez/_jcr_content/image.img.1024.medium.jpg/1536135110814.jpg",
+        "download": "https://raw.githubusercontent.com/TracingInsights/2018/main/images/drivers/Racing%20Point/PER.jpg"
+      },
+      "estebanocon:racing point": {
+        "name": "Esteban Ocon",
+        "team": "racing point",
+        "path": "/season-visuals/2018/drivers/estebanocon-racingpoint.jpg",
+        "source": "https://web.archive.org/web/20180905103045id_/https://www.formula1.com/content/fom-website/en/drivers/esteban-ocon/_jcr_content/image.img.1920.medium.jpg/1533294282682.jpg",
+        "download": "https://raw.githubusercontent.com/TracingInsights/2018/main/images/drivers/Racing%20Point/OCO.jpg"
+      }
+    },
+    "teams": {
+      "mercedes": {
+        "color": "#00d2be",
+        "path": "/season-visuals/2018/teams/mercedes.png",
+        "source": "https://www.fia.com/sites/default/files/13.07.2018_media_kit_english_version.pdf#page=62",
+        "extraction": {
+          "renderHeight": 1200,
+          "crop": [
+            590,
+            205,
+            750,
+            280
+          ]
+        },
+        "transparentPath": "/season-visuals/2018/teams/mercedes-transparent.png"
+      },
+      "ferrari": {
+        "color": "#dc0000",
+        "path": "/season-visuals/2018/teams/ferrari.png",
+        "source": "https://www.fia.com/sites/default/files/13.07.2018_media_kit_english_version.pdf#page=63",
+        "extraction": {
+          "renderHeight": 1200,
+          "crop": [
+            585,
+            205,
+            750,
+            280
+          ]
+        },
+        "transparentPath": "/season-visuals/2018/teams/ferrari-transparent.png"
+      },
+      "red bull": {
+        "color": "#1e41ff",
+        "path": "/season-visuals/2018/teams/red-bull.png",
+        "source": "https://www.fia.com/sites/default/files/13.07.2018_media_kit_english_version.pdf#page=65",
+        "extraction": {
+          "renderHeight": 1200,
+          "crop": [
+            590,
+            185,
+            755,
+            280
+          ]
+        },
+        "transparentPath": "/season-visuals/2018/teams/red-bull-transparent.png"
+      },
+      "renault": {
+        "color": "#fff500",
+        "path": "/season-visuals/2018/teams/renault.png",
+        "source": "https://www.fia.com/sites/default/files/13.07.2018_media_kit_english_version.pdf#page=71",
+        "extraction": {
+          "renderHeight": 1200,
+          "crop": [
+            475,
+            195,
+            755,
+            280
+          ]
+        },
+        "transparentPath": "/season-visuals/2018/teams/renault-transparent.png"
+      },
+      "force india": {
+        "color": "#f596c8",
+        "path": "/season-visuals/2018/teams/force-india.png",
+        "source": "https://www.fia.com/sites/default/files/13.07.2018_media_kit_english_version.pdf#page=66",
+        "extraction": {
+          "renderHeight": 1200,
+          "crop": [
+            530,
+            200,
+            750,
+            285
+          ]
+        },
+        "transparentPath": "/season-visuals/2018/teams/force-india-transparent.png"
+      },
+      "haas": {
+        "color": "#828282",
+        "path": "/season-visuals/2018/teams/haas.png",
+        "source": "https://www.fia.com/sites/default/files/13.07.2018_media_kit_english_version.pdf#page=70",
+        "extraction": {
+          "renderHeight": 1200,
+          "crop": [
+            520,
+            200,
+            750,
+            290
+          ]
+        },
+        "transparentPath": "/season-visuals/2018/teams/haas-transparent.png"
+      },
+      "mclaren": {
+        "color": "#ff8000",
+        "path": "/season-visuals/2018/teams/mclaren.png",
+        "source": "https://www.fia.com/sites/default/files/13.07.2018_media_kit_english_version.pdf#page=69",
+        "extraction": {
+          "renderHeight": 1200,
+          "crop": [
+            550,
+            190,
+            800,
+            270
+          ]
+        },
+        "transparentPath": "/season-visuals/2018/teams/mclaren-transparent.png"
+      },
+      "sauber": {
+        "color": "#9b0000",
+        "path": "/season-visuals/2018/teams/sauber.png",
+        "source": "https://www.fia.com/sites/default/files/13.07.2018_media_kit_english_version.pdf#page=68",
+        "extraction": {
+          "renderHeight": 1200,
+          "crop": [
+            515,
+            195,
+            750,
+            270
+          ]
+        },
+        "transparentPath": "/season-visuals/2018/teams/sauber-transparent.png"
+      },
+      "toro rosso": {
+        "color": "#469bff",
+        "path": "/season-visuals/2018/teams/toro-rosso.png",
+        "source": "https://www.fia.com/sites/default/files/13.07.2018_media_kit_english_version.pdf#page=67",
+        "extraction": {
+          "renderHeight": 1200,
+          "crop": [
+            565,
+            200,
+            750,
+            285
+          ]
+        },
+        "transparentPath": "/season-visuals/2018/teams/toro-rosso-transparent.png"
+      },
+      "williams": {
+        "color": "#ffffff",
+        "path": "/season-visuals/2018/teams/williams.png",
+        "source": "https://www.fia.com/sites/default/files/13.07.2018_media_kit_english_version.pdf#page=64",
+        "extraction": {
+          "renderHeight": 1200,
+          "crop": [
+            530,
+            195,
+            750,
+            275
+          ]
+        },
+        "transparentPath": "/season-visuals/2018/teams/williams-transparent.png"
+      },
+      "racing point": {
+        "color": "#f596c8",
+        "path": "/season-visuals/2018/teams/racing-point.png",
+        "source": "https://www.fia.com/sites/default/files/2018_fia_formula_1_russian_grand_prix_-_media_kit.pdf#page=66",
+        "extraction": {
+          "renderHeight": 1200,
+          "crop": [
+            600,
+            265,
+            760,
+            325
+          ]
+        },
+        "transparentPath": "/season-visuals/2018/teams/racing-point-transparent.png"
+      }
+    }
+  },
+  "2019": {
+    "drivers": {
+      "sebastianvettel:ferrari": {
+        "name": "Sebastian Vettel",
+        "team": "ferrari",
+        "path": "/season-visuals/2019/drivers/sebastianvettel-ferrari.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2019Drivers/vettel.png"
+      },
+      "lewishamilton:mercedes": {
+        "name": "Lewis Hamilton",
+        "team": "mercedes",
+        "path": "/season-visuals/2019/drivers/lewishamilton-mercedes.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2019Drivers/hamilton.png"
+      },
+      "valtteribottas:mercedes": {
+        "name": "Valtteri Bottas",
+        "team": "mercedes",
+        "path": "/season-visuals/2019/drivers/valtteribottas-mercedes.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2019Drivers/bottas.png"
+      },
+      "maxverstappen:red bull": {
+        "name": "Max Verstappen",
+        "team": "red bull",
+        "path": "/season-visuals/2019/drivers/maxverstappen-redbull.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2019Drivers/verstappen.png"
+      },
+      "charlesleclerc:ferrari": {
+        "name": "Charles Leclerc",
+        "team": "ferrari",
+        "path": "/season-visuals/2019/drivers/charlesleclerc-ferrari.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2019Drivers/leclerc.png"
+      },
+      "sergioperez:racing point": {
+        "name": "Sergio Perez",
+        "team": "racing point",
+        "path": "/season-visuals/2019/drivers/sergioperez-racingpoint.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2019Drivers/perez.png"
+      },
+      "carlossainz:mclaren": {
+        "name": "Carlos Sainz",
+        "team": "mclaren",
+        "path": "/season-visuals/2019/drivers/carlossainz-mclaren.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2019Drivers/sainz.png"
+      },
+      "alexanderalbon:red bull": {
+        "name": "Alexander Albon",
+        "team": "red bull",
+        "path": "/season-visuals/2019/drivers/alexanderalbon-redbull.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2019Drivers/albon.png"
+      },
+      "pierregasly:toro rosso": {
+        "name": "Pierre Gasly",
+        "team": "toro rosso",
+        "path": "/season-visuals/2019/drivers/pierregasly-tororosso.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2019Drivers/gasly.png"
+      },
+      "danielricciardo:renault": {
+        "name": "Daniel Ricciardo",
+        "team": "renault",
+        "path": "/season-visuals/2019/drivers/danielricciardo-renault.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2019Drivers/ricciardo.png"
+      },
+      "lancestroll:racing point": {
+        "name": "Lance Stroll",
+        "team": "racing point",
+        "path": "/season-visuals/2019/drivers/lancestroll-racingpoint.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2019Drivers/stroll.png"
+      },
+      "landonorris:mclaren": {
+        "name": "Lando Norris",
+        "team": "mclaren",
+        "path": "/season-visuals/2019/drivers/landonorris-mclaren.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2019Drivers/norris.png"
+      },
+      "daniilkvyat:toro rosso": {
+        "name": "Daniil Kvyat",
+        "team": "toro rosso",
+        "path": "/season-visuals/2019/drivers/daniilkvyat-tororosso.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2019Drivers/kvyat.png"
+      },
+      "kimiraikkonen:alfa romeo": {
+        "name": "Kimi Räikkönen",
+        "team": "alfa romeo",
+        "path": "/season-visuals/2019/drivers/kimiraikkonen-alfaromeo.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2019Drivers/raikkonen.png"
+      },
+      "nicohulkenberg:renault": {
+        "name": "Nico Hulkenberg",
+        "team": "renault",
+        "path": "/season-visuals/2019/drivers/nicohulkenberg-renault.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2019Drivers/hulkenberg.png"
+      },
+      "georgerussell:williams": {
+        "name": "George Russell",
+        "team": "williams",
+        "path": "/season-visuals/2019/drivers/georgerussell-williams.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2019Drivers/russell.png"
+      },
+      "kevinmagnussen:haas": {
+        "name": "Kevin Magnussen",
+        "team": "haas",
+        "path": "/season-visuals/2019/drivers/kevinmagnussen-haas.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2019Drivers/magnussen.png"
+      },
+      "romaingrosjean:haas": {
+        "name": "Romain Grosjean",
+        "team": "haas",
+        "path": "/season-visuals/2019/drivers/romaingrosjean-haas.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2019Drivers/grosjean.png"
+      },
+      "antoniogiovinazzi:alfa romeo": {
+        "name": "Antonio Giovinazzi",
+        "team": "alfa romeo",
+        "path": "/season-visuals/2019/drivers/antoniogiovinazzi-alfaromeo.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2019Drivers/giovinazzi.png"
+      },
+      "robertkubica:williams": {
+        "name": "Robert Kubica",
+        "team": "williams",
+        "path": "/season-visuals/2019/drivers/robertkubica-williams.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2019Drivers/kubica.png"
+      }
+    },
+    "teams": {
+      "mercedes": {
+        "color": "#00d2be",
+        "path": "/season-visuals/2019/teams/mercedes.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2019/mercedes-logo.png",
+        "transparentPath": "/season-visuals/2019/teams/mercedes-transparent.png"
+      },
+      "red bull": {
+        "color": "#1e41ff",
+        "path": "/season-visuals/2019/teams/red-bull-racing.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2019/red-bull-racing-logo.png",
+        "transparentPath": "/season-visuals/2019/teams/red-bull-racing-transparent.png"
+      },
+      "ferrari": {
+        "color": "#dc0000",
+        "path": "/season-visuals/2019/teams/ferrari.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2019/ferrari-logo.png",
+        "transparentPath": "/season-visuals/2019/teams/ferrari-transparent.png"
+      },
+      "mclaren": {
+        "color": "#ff8700",
+        "path": "/season-visuals/2019/teams/mclaren.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2019/mclaren-logo.png",
+        "transparentPath": "/season-visuals/2019/teams/mclaren-transparent.png"
+      },
+      "toro rosso": {
+        "color": "#469bff",
+        "path": "/season-visuals/2019/teams/toro-rosso.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2019/toro-rosso-logo.png",
+        "transparentPath": "/season-visuals/2019/teams/toro-rosso-transparent.png"
+      },
+      "renault": {
+        "color": "#fff500",
+        "path": "/season-visuals/2019/teams/renault.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2019/renault-logo.png",
+        "transparentPath": "/season-visuals/2019/teams/renault-transparent.png"
+      },
+      "racing point": {
+        "color": "#f596c8",
+        "path": "/season-visuals/2019/teams/racing-point.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2019/racing-point-logo.png",
+        "transparentPath": "/season-visuals/2019/teams/racing-point-transparent.png"
+      },
+      "alfa romeo": {
+        "color": "#9b0000",
+        "path": "/season-visuals/2019/teams/alfa-romeo-racing.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2019/alfa-romeo-racing-logo.png",
+        "transparentPath": "/season-visuals/2019/teams/alfa-romeo-racing-transparent.png"
+      },
+      "haas": {
+        "color": "#bd9e57",
+        "path": "/season-visuals/2019/teams/haas-f1-team.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2019/haas-f1-team-logo.png",
+        "transparentPath": "/season-visuals/2019/teams/haas-f1-team-transparent.png"
+      },
+      "williams": {
+        "color": "#ffffff",
+        "path": "/season-visuals/2019/teams/williams.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2019/williams-logo.png",
+        "transparentPath": "/season-visuals/2019/teams/williams-transparent.png"
+      }
+    }
+  },
+  "2020": {
+    "drivers": {
+      "lewishamilton:mercedes": {
+        "name": "Lewis Hamilton",
+        "team": "mercedes",
+        "path": "/season-visuals/2020/drivers/lewishamilton-mercedes.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2020Drivers/hamilton.png"
+      },
+      "danielricciardo:renault": {
+        "name": "Daniel Ricciardo",
+        "team": "renault",
+        "path": "/season-visuals/2020/drivers/danielricciardo-renault.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2020Drivers/ricciardo.png"
+      },
+      "valtteribottas:mercedes": {
+        "name": "Valtteri Bottas",
+        "team": "mercedes",
+        "path": "/season-visuals/2020/drivers/valtteribottas-mercedes.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2020Drivers/bottas.png"
+      },
+      "maxverstappen:red bull": {
+        "name": "Max Verstappen",
+        "team": "red bull",
+        "path": "/season-visuals/2020/drivers/maxverstappen-redbull.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2020Drivers/verstappen.png"
+      },
+      "sergioperez:racing point": {
+        "name": "Sergio Perez",
+        "team": "racing point",
+        "path": "/season-visuals/2020/drivers/sergioperez-racingpoint.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2020Drivers/perez.png"
+      },
+      "pierregasly:alphatauri": {
+        "name": "Pierre Gasly",
+        "team": "alphatauri",
+        "path": "/season-visuals/2020/drivers/pierregasly-alphatauri.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2020Drivers/gasly.png"
+      },
+      "charlesleclerc:ferrari": {
+        "name": "Charles Leclerc",
+        "team": "ferrari",
+        "path": "/season-visuals/2020/drivers/charlesleclerc-ferrari.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2020Drivers/leclerc.png"
+      },
+      "alexanderalbon:red bull": {
+        "name": "Alexander Albon",
+        "team": "red bull",
+        "path": "/season-visuals/2020/drivers/alexanderalbon-redbull.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2020Drivers/albon.png"
+      },
+      "carlossainz:mclaren": {
+        "name": "Carlos Sainz",
+        "team": "mclaren",
+        "path": "/season-visuals/2020/drivers/carlossainz-mclaren.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2020Drivers/sainz.png"
+      },
+      "landonorris:mclaren": {
+        "name": "Lando Norris",
+        "team": "mclaren",
+        "path": "/season-visuals/2020/drivers/landonorris-mclaren.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2020Drivers/norris.png"
+      },
+      "lancestroll:racing point": {
+        "name": "Lance Stroll",
+        "team": "racing point",
+        "path": "/season-visuals/2020/drivers/lancestroll-racingpoint.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2020Drivers/stroll.png"
+      },
+      "nicohulkenberg:racing point": {
+        "name": "Nico Hulkenberg",
+        "team": "racing point",
+        "path": "/season-visuals/2020/drivers/nicohulkenberg-racingpoint.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2020Drivers/hulkenberg.png"
+      },
+      "sebastianvettel:ferrari": {
+        "name": "Sebastian Vettel",
+        "team": "ferrari",
+        "path": "/season-visuals/2020/drivers/sebastianvettel-ferrari.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2020Drivers/vettel.png"
+      },
+      "daniilkvyat:alphatauri": {
+        "name": "Daniil Kvyat",
+        "team": "alphatauri",
+        "path": "/season-visuals/2020/drivers/daniilkvyat-alphatauri.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2020Drivers/kvyat.png"
+      },
+      "estebanocon:renault": {
+        "name": "Esteban Ocon",
+        "team": "renault",
+        "path": "/season-visuals/2020/drivers/estebanocon-renault.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2020Drivers/ocon.png"
+      },
+      "kimiraikkonen:alfa romeo": {
+        "name": "Kimi Räikkönen",
+        "team": "alfa romeo",
+        "path": "/season-visuals/2020/drivers/kimiraikkonen-alfaromeo.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2020Drivers/raikkonen.png"
+      },
+      "kevinmagnussen:haas": {
+        "name": "Kevin Magnussen",
+        "team": "haas",
+        "path": "/season-visuals/2020/drivers/kevinmagnussen-haas.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2020Drivers/magnussen.png"
+      },
+      "antoniogiovinazzi:alfa romeo": {
+        "name": "Antonio Giovinazzi",
+        "team": "alfa romeo",
+        "path": "/season-visuals/2020/drivers/antoniogiovinazzi-alfaromeo.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2020Drivers/giovinazzi.png"
+      },
+      "romaingrosjean:haas": {
+        "name": "Romain Grosjean",
+        "team": "haas",
+        "path": "/season-visuals/2020/drivers/romaingrosjean-haas.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2020Drivers/grosjean.png"
+      },
+      "georgerussell:williams": {
+        "name": "George Russell",
+        "team": "williams",
+        "path": "/season-visuals/2020/drivers/georgerussell-williams.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2020Drivers/russell.png"
+      },
+      "nicholaslatifi:williams": {
+        "name": "Nicholas Latifi",
+        "team": "williams",
+        "path": "/season-visuals/2020/drivers/nicholaslatifi-williams.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2020Drivers/latifi.png"
+      },
+      "pietrofittipaldi:haas": {
+        "name": "Pietro Fittipaldi",
+        "team": "haas",
+        "path": "/season-visuals/2020/drivers/pietrofittipaldi-haas.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2020Drivers/fittipaldi.png"
+      },
+      "jackaitken:williams": {
+        "name": "Jack Aitken",
+        "team": "williams",
+        "path": "/season-visuals/2020/drivers/jackaitken-williams.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2020Drivers/aitken.png"
+      }
+    },
+    "teams": {
+      "mercedes": {
+        "color": "#00d2be",
+        "path": "/season-visuals/2020/teams/mercedes.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2020/mercedes-logo.png",
+        "transparentPath": "/season-visuals/2020/teams/mercedes-transparent.png"
+      },
+      "red bull": {
+        "color": "#1e41ff",
+        "path": "/season-visuals/2020/teams/red-bull-racing.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2020/red-bull-racing-logo.png",
+        "transparentPath": "/season-visuals/2020/teams/red-bull-racing-transparent.png"
+      },
+      "racing point": {
+        "color": "#f596c8",
+        "path": "/season-visuals/2020/teams/racing-point.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2020/racing-point-logo.png",
+        "transparentPath": "/season-visuals/2020/teams/racing-point-transparent.png"
+      },
+      "renault": {
+        "color": "#fff500",
+        "path": "/season-visuals/2020/teams/renault.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2020/renault-logo.png",
+        "transparentPath": "/season-visuals/2020/teams/renault-transparent.png"
+      },
+      "mclaren": {
+        "color": "#ff8700",
+        "path": "/season-visuals/2020/teams/mclaren.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2020/mclaren-logo.png",
+        "transparentPath": "/season-visuals/2020/teams/mclaren-transparent.png"
+      },
+      "ferrari": {
+        "color": "#dc0000",
+        "path": "/season-visuals/2020/teams/ferrari.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2020/ferrari-logo.png",
+        "transparentPath": "/season-visuals/2020/teams/ferrari-transparent.png"
+      },
+      "alphatauri": {
+        "color": "#ffffff",
+        "path": "/season-visuals/2020/teams/alphatauri.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2020/alphatauri-logo.png",
+        "transparentPath": "/season-visuals/2020/teams/alphatauri-transparent.png"
+      },
+      "alfa romeo": {
+        "color": "#9b0000",
+        "path": "/season-visuals/2020/teams/alfa-romeo-racing.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2020/alfa-romeo-racing-logo.png",
+        "transparentPath": "/season-visuals/2020/teams/alfa-romeo-racing-transparent.png"
+      },
+      "williams": {
+        "color": "#0082fa",
+        "path": "/season-visuals/2020/teams/williams.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2020/williams-logo.png",
+        "transparentPath": "/season-visuals/2020/teams/williams-transparent.png"
+      },
+      "haas": {
+        "color": "#787878",
+        "path": "/season-visuals/2020/teams/haas-f1-team.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2020/haas-f1-team-logo.png",
+        "transparentPath": "/season-visuals/2020/teams/haas-f1-team-transparent.png"
+      }
+    }
+  },
+  "2021": {
+    "drivers": {
+      "carlossainz:ferrari": {
+        "name": "Carlos Sainz",
+        "team": "ferrari",
+        "path": "/season-visuals/2021/drivers/carlossainz-ferrari.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2021Drivers/sainz.png"
+      },
+      "lewishamilton:mercedes": {
+        "name": "Lewis Hamilton",
+        "team": "mercedes",
+        "path": "/season-visuals/2021/drivers/lewishamilton-mercedes.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2021Drivers/hamilton.png"
+      },
+      "maxverstappen:red bull": {
+        "name": "Max Verstappen",
+        "team": "red bull",
+        "path": "/season-visuals/2021/drivers/maxverstappen-redbull.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2021Drivers/verstappen.png"
+      },
+      "valtteribottas:mercedes": {
+        "name": "Valtteri Bottas",
+        "team": "mercedes",
+        "path": "/season-visuals/2021/drivers/valtteribottas-mercedes.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2021Drivers/bottas.png"
+      },
+      "sergioperez:red bull": {
+        "name": "Sergio Perez",
+        "team": "red bull",
+        "path": "/season-visuals/2021/drivers/sergioperez-redbull.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2021Drivers/perez.png"
+      },
+      "fernandoalonso:alpine": {
+        "name": "Fernando Alonso",
+        "team": "alpine",
+        "path": "/season-visuals/2021/drivers/fernandoalonso-alpine.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2021Drivers/alonso.png"
+      },
+      "landonorris:mclaren": {
+        "name": "Lando Norris",
+        "team": "mclaren",
+        "path": "/season-visuals/2021/drivers/landonorris-mclaren.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2021Drivers/norris.png"
+      },
+      "danielricciardo:mclaren": {
+        "name": "Daniel Ricciardo",
+        "team": "mclaren",
+        "path": "/season-visuals/2021/drivers/danielricciardo-mclaren.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2021Drivers/ricciardo.png"
+      },
+      "charlesleclerc:ferrari": {
+        "name": "Charles Leclerc",
+        "team": "ferrari",
+        "path": "/season-visuals/2021/drivers/charlesleclerc-ferrari.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2021Drivers/leclerc.png"
+      },
+      "pierregasly:alphatauri": {
+        "name": "Pierre Gasly",
+        "team": "alphatauri",
+        "path": "/season-visuals/2021/drivers/pierregasly-alphatauri.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2021Drivers/gasly.png"
+      },
+      "georgerussell:williams": {
+        "name": "George Russell",
+        "team": "williams",
+        "path": "/season-visuals/2021/drivers/georgerussell-williams.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2021Drivers/russell.png"
+      },
+      "estebanocon:alpine": {
+        "name": "Esteban Ocon",
+        "team": "alpine",
+        "path": "/season-visuals/2021/drivers/estebanocon-alpine.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2021Drivers/ocon.png"
+      },
+      "lancestroll:aston martin": {
+        "name": "Lance Stroll",
+        "team": "aston martin",
+        "path": "/season-visuals/2021/drivers/lancestroll-astonmartin.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2021Drivers/stroll.png"
+      },
+      "sebastianvettel:aston martin": {
+        "name": "Sebastian Vettel",
+        "team": "aston martin",
+        "path": "/season-visuals/2021/drivers/sebastianvettel-astonmartin.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2021Drivers/vettel.png"
+      },
+      "yukitsunoda:alphatauri": {
+        "name": "Yuki Tsunoda",
+        "team": "alphatauri",
+        "path": "/season-visuals/2021/drivers/yukitsunoda-alphatauri.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2021Drivers/tsunoda.png"
+      },
+      "kimiraikkonen:alfa romeo": {
+        "name": "Kimi Räikkönen",
+        "team": "alfa romeo",
+        "path": "/season-visuals/2021/drivers/kimiraikkonen-alfaromeo.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2021Drivers/raikkonen.png"
+      },
+      "antoniogiovinazzi:alfa romeo": {
+        "name": "Antonio Giovinazzi",
+        "team": "alfa romeo",
+        "path": "/season-visuals/2021/drivers/antoniogiovinazzi-alfaromeo.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2021Drivers/giovinazzi.png"
+      },
+      "nicholaslatifi:williams": {
+        "name": "Nicholas Latifi",
+        "team": "williams",
+        "path": "/season-visuals/2021/drivers/nicholaslatifi-williams.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2021Drivers/latifi.png"
+      },
+      "mickschumacher:haas": {
+        "name": "Mick Schumacher",
+        "team": "haas",
+        "path": "/season-visuals/2021/drivers/mickschumacher-haas.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2021Drivers/schumacher.png"
+      },
+      "nikitamazepin:haas": {
+        "name": "Nikita Mazepin",
+        "team": "haas",
+        "path": "/season-visuals/2021/drivers/nikitamazepin-haas.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2021Drivers/mazepin.png"
+      }
+    },
+    "teams": {
+      "red bull": {
+        "color": "#0600ef",
+        "path": "/season-visuals/2021/teams/red-bull-racing.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2021/red-bull-racing-logo.png",
+        "transparentPath": "/season-visuals/2021/teams/red-bull-racing-transparent.png"
+      },
+      "mercedes": {
+        "color": "#00d2be",
+        "path": "/season-visuals/2021/teams/mercedes.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2021/mercedes-logo.png",
+        "transparentPath": "/season-visuals/2021/teams/mercedes-transparent.png"
+      },
+      "ferrari": {
+        "color": "#dc0004",
+        "path": "/season-visuals/2021/teams/ferrari.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2021/ferrari-logo.png",
+        "transparentPath": "/season-visuals/2021/teams/ferrari-transparent.png"
+      },
+      "mclaren": {
+        "color": "#ff9800",
+        "path": "/season-visuals/2021/teams/mclaren.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2021/mclaren-logo.png",
+        "transparentPath": "/season-visuals/2021/teams/mclaren-transparent.png"
+      },
+      "alphatauri": {
+        "color": "#2b4562",
+        "path": "/season-visuals/2021/teams/alphatauri.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2021/alphatauri-logo.png",
+        "transparentPath": "/season-visuals/2021/teams/alphatauri-transparent.png"
+      },
+      "alpine": {
+        "color": "#0090ff",
+        "path": "/season-visuals/2021/teams/alpine.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2021/alpine-logo.png",
+        "transparentPath": "/season-visuals/2021/teams/alpine-transparent.png"
+      },
+      "aston martin": {
+        "color": "#006f62",
+        "path": "/season-visuals/2021/teams/aston-martin.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2021/aston-martin-logo.png",
+        "transparentPath": "/season-visuals/2021/teams/aston-martin-transparent.png"
+      },
+      "williams": {
+        "color": "#005aff",
+        "path": "/season-visuals/2021/teams/williams.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2021/williams-logo.png",
+        "transparentPath": "/season-visuals/2021/teams/williams-transparent.png"
+      },
+      "alfa romeo": {
+        "color": "#900000",
+        "path": "/season-visuals/2021/teams/alfa-romeo-racing.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2021/alfa-romeo-racing-logo.png",
+        "transparentPath": "/season-visuals/2021/teams/alfa-romeo-racing-transparent.png"
+      },
+      "haas": {
+        "color": "#ffffff",
+        "path": "/season-visuals/2021/teams/haas-f1-team.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2021/haas-f1-team-logo.png",
+        "transparentPath": "/season-visuals/2021/teams/haas-f1-team-transparent.png"
+      }
+    }
+  },
+  "2022": {
+    "drivers": {
+      "carlossainz:ferrari": {
+        "name": "Carlos Sainz",
+        "team": "ferrari",
+        "path": "/season-visuals/2022/drivers/carlossainz-ferrari.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2022Drivers/sainz.png"
+      },
+      "charlesleclerc:ferrari": {
+        "name": "Charles Leclerc",
+        "team": "ferrari",
+        "path": "/season-visuals/2022/drivers/charlesleclerc-ferrari.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2022Drivers/leclerc.png"
+      },
+      "maxverstappen:red bull": {
+        "name": "Max Verstappen",
+        "team": "red bull",
+        "path": "/season-visuals/2022/drivers/maxverstappen-redbull.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2022Drivers/verstappen.png"
+      },
+      "sergioperez:red bull": {
+        "name": "Sergio Perez",
+        "team": "red bull",
+        "path": "/season-visuals/2022/drivers/sergioperez-redbull.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2022Drivers/perez.png"
+      },
+      "georgerussell:mercedes": {
+        "name": "George Russell",
+        "team": "mercedes",
+        "path": "/season-visuals/2022/drivers/georgerussell-mercedes.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2022Drivers/russell.png"
+      },
+      "valtteribottas:alfa romeo": {
+        "name": "Valtteri Bottas",
+        "team": "alfa romeo",
+        "path": "/season-visuals/2022/drivers/valtteribottas-alfaromeo.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2022Drivers/bottas.png"
+      },
+      "lewishamilton:mercedes": {
+        "name": "Lewis Hamilton",
+        "team": "mercedes",
+        "path": "/season-visuals/2022/drivers/lewishamilton-mercedes.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2022Drivers/hamilton.png"
+      },
+      "estebanocon:alpine": {
+        "name": "Esteban Ocon",
+        "team": "alpine",
+        "path": "/season-visuals/2022/drivers/estebanocon-alpine.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2022Drivers/ocon.png"
+      },
+      "landonorris:mclaren": {
+        "name": "Lando Norris",
+        "team": "mclaren",
+        "path": "/season-visuals/2022/drivers/landonorris-mclaren.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2022Drivers/norris.png"
+      },
+      "fernandoalonso:alpine": {
+        "name": "Fernando Alonso",
+        "team": "alpine",
+        "path": "/season-visuals/2022/drivers/fernandoalonso-alpine.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2022Drivers/alonso.png"
+      },
+      "lancestroll:aston martin": {
+        "name": "Lance Stroll",
+        "team": "aston martin",
+        "path": "/season-visuals/2022/drivers/lancestroll-astonmartin.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2022Drivers/stroll.png"
+      },
+      "danielricciardo:mclaren": {
+        "name": "Daniel Ricciardo",
+        "team": "mclaren",
+        "path": "/season-visuals/2022/drivers/danielricciardo-mclaren.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2022Drivers/ricciardo.png"
+      },
+      "kevinmagnussen:haas": {
+        "name": "Kevin Magnussen",
+        "team": "haas",
+        "path": "/season-visuals/2022/drivers/kevinmagnussen-haas.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2022Drivers/magnussen.png"
+      },
+      "sebastianvettel:aston martin": {
+        "name": "Sebastian Vettel",
+        "team": "aston martin",
+        "path": "/season-visuals/2022/drivers/sebastianvettel-astonmartin.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2022Drivers/vettel.png"
+      },
+      "pierregasly:alphatauri": {
+        "name": "Pierre Gasly",
+        "team": "alphatauri",
+        "path": "/season-visuals/2022/drivers/pierregasly-alphatauri.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2022Drivers/gasly.png"
+      },
+      "nicholaslatifi:williams": {
+        "name": "Nicholas Latifi",
+        "team": "williams",
+        "path": "/season-visuals/2022/drivers/nicholaslatifi-williams.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2022Drivers/latifi.png"
+      },
+      "mickschumacher:haas": {
+        "name": "Mick Schumacher",
+        "team": "haas",
+        "path": "/season-visuals/2022/drivers/mickschumacher-haas.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2022Drivers/schumacher.png"
+      },
+      "yukitsunoda:alphatauri": {
+        "name": "Yuki Tsunoda",
+        "team": "alphatauri",
+        "path": "/season-visuals/2022/drivers/yukitsunoda-alphatauri.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2022Drivers/tsunoda.png"
+      },
+      "alexanderalbon:williams": {
+        "name": "Alexander Albon",
+        "team": "williams",
+        "path": "/season-visuals/2022/drivers/alexanderalbon-williams.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2022Drivers/albon.png"
+      },
+      "zhouguanyu:alfa romeo": {
+        "name": "Zhou Guanyu",
+        "team": "alfa romeo",
+        "path": "/season-visuals/2022/drivers/zhouguanyu-alfaromeo.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2022Drivers/zhou.png"
+      }
+    },
+    "teams": {
+      "red bull": {
+        "color": "#1e5bc6",
+        "path": "/season-visuals/2022/teams/red-bull-racing.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2022/red-bull-racing-logo.png",
+        "transparentPath": "/season-visuals/2022/teams/red-bull-racing-transparent.png"
+      },
+      "ferrari": {
+        "color": "#ed1c24",
+        "path": "/season-visuals/2022/teams/ferrari.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2022/ferrari-logo.png",
+        "transparentPath": "/season-visuals/2022/teams/ferrari-transparent.png"
+      },
+      "mercedes": {
+        "color": "#6cd3bf",
+        "path": "/season-visuals/2022/teams/mercedes.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2022/mercedes-logo.png",
+        "transparentPath": "/season-visuals/2022/teams/mercedes-transparent.png"
+      },
+      "mclaren": {
+        "color": "#f58020",
+        "path": "/season-visuals/2022/teams/mclaren.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2022/mclaren-logo.png",
+        "transparentPath": "/season-visuals/2022/teams/mclaren-transparent.png"
+      },
+      "alpine": {
+        "color": "#2293d1",
+        "path": "/season-visuals/2022/teams/alpine.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2022/alpine-logo.png",
+        "transparentPath": "/season-visuals/2022/teams/alpine-transparent.png"
+      },
+      "alfa romeo": {
+        "color": "#b12039",
+        "path": "/season-visuals/2022/teams/alfa-romeo.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2022/alfa-romeo-logo.png",
+        "transparentPath": "/season-visuals/2022/teams/alfa-romeo-transparent.png"
+      },
+      "aston martin": {
+        "color": "#2d826d",
+        "path": "/season-visuals/2022/teams/aston-martin.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2022/aston-martin-logo.png",
+        "transparentPath": "/season-visuals/2022/teams/aston-martin-transparent.png"
+      },
+      "haas": {
+        "color": "#b6babd",
+        "path": "/season-visuals/2022/teams/haas-f1-team.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2022/haas-f1-team-logo.png",
+        "transparentPath": "/season-visuals/2022/teams/haas-f1-team-transparent.png"
+      },
+      "alphatauri": {
+        "color": "#4e7c9b",
+        "path": "/season-visuals/2022/teams/alphatauri.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2022/alphatauri-logo.png",
+        "transparentPath": "/season-visuals/2022/teams/alphatauri-transparent.png"
+      },
+      "williams": {
+        "color": "#37bedd",
+        "path": "/season-visuals/2022/teams/williams.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2022/williams-logo.png",
+        "transparentPath": "/season-visuals/2022/teams/williams-transparent.png"
+      }
+    }
+  },
+  "2023": {
+    "drivers": {
+      "charlesleclerc:ferrari": {
+        "name": "Charles Leclerc",
+        "team": "ferrari",
+        "path": "/season-visuals/2023/drivers/charlesleclerc-ferrari.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2023Drivers/leclerc.png"
+      },
+      "maxverstappen:red bull": {
+        "name": "Max Verstappen",
+        "team": "red bull",
+        "path": "/season-visuals/2023/drivers/maxverstappen-redbull.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2023Drivers/verstappen.png"
+      },
+      "sergioperez:red bull": {
+        "name": "Sergio Perez",
+        "team": "red bull",
+        "path": "/season-visuals/2023/drivers/sergioperez-redbull.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2023Drivers/perez.png"
+      },
+      "lewishamilton:mercedes": {
+        "name": "Lewis Hamilton",
+        "team": "mercedes",
+        "path": "/season-visuals/2023/drivers/lewishamilton-mercedes.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2023Drivers/hamilton.png"
+      },
+      "fernandoalonso:aston martin": {
+        "name": "Fernando Alonso",
+        "team": "aston martin",
+        "path": "/season-visuals/2023/drivers/fernandoalonso-astonmartin.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2023Drivers/alonso.png"
+      },
+      "lancestroll:aston martin": {
+        "name": "Lance Stroll",
+        "team": "aston martin",
+        "path": "/season-visuals/2023/drivers/lancestroll-astonmartin.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2023Drivers/stroll.png"
+      },
+      "landonorris:mclaren": {
+        "name": "Lando Norris",
+        "team": "mclaren",
+        "path": "/season-visuals/2023/drivers/landonorris-mclaren.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2023Drivers/norris.png"
+      },
+      "georgerussell:mercedes": {
+        "name": "George Russell",
+        "team": "mercedes",
+        "path": "/season-visuals/2023/drivers/georgerussell-mercedes.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2023Drivers/russell.png"
+      },
+      "carlossainz:ferrari": {
+        "name": "Carlos Sainz",
+        "team": "ferrari",
+        "path": "/season-visuals/2023/drivers/carlossainz-ferrari.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2023Drivers/sainz.png"
+      },
+      "oscarpiastri:mclaren": {
+        "name": "Oscar Piastri",
+        "team": "mclaren",
+        "path": "/season-visuals/2023/drivers/oscarpiastri-mclaren.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2023Drivers/piastri.png"
+      },
+      "valtteribottas:alfa romeo": {
+        "name": "Valtteri Bottas",
+        "team": "alfa romeo",
+        "path": "/season-visuals/2023/drivers/valtteribottas-alfaromeo.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2023Drivers/bottas.png"
+      },
+      "pierregasly:alpine": {
+        "name": "Pierre Gasly",
+        "team": "alpine",
+        "path": "/season-visuals/2023/drivers/pierregasly-alpine.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2023Drivers/gasly.png"
+      },
+      "estebanocon:alpine": {
+        "name": "Esteban Ocon",
+        "team": "alpine",
+        "path": "/season-visuals/2023/drivers/estebanocon-alpine.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2023Drivers/ocon.png"
+      },
+      "alexanderalbon:williams": {
+        "name": "Alexander Albon",
+        "team": "williams",
+        "path": "/season-visuals/2023/drivers/alexanderalbon-williams.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2023Drivers/albon.png"
+      },
+      "yukitsunoda:alphatauri": {
+        "name": "Yuki Tsunoda",
+        "team": "alphatauri",
+        "path": "/season-visuals/2023/drivers/yukitsunoda-alphatauri.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2023Drivers/tsunoda.png"
+      },
+      "nicohulkenberg:haas": {
+        "name": "Nico Hulkenberg",
+        "team": "haas",
+        "path": "/season-visuals/2023/drivers/nicohulkenberg-haas.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2023Drivers/hulkenberg.png"
+      },
+      "danielricciardo:alphatauri": {
+        "name": "Daniel Ricciardo",
+        "team": "alphatauri",
+        "path": "/season-visuals/2023/drivers/danielricciardo-alphatauri.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2023Drivers/ricciardo.png"
+      },
+      "kevinmagnussen:haas": {
+        "name": "Kevin Magnussen",
+        "team": "haas",
+        "path": "/season-visuals/2023/drivers/kevinmagnussen-haas.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2023Drivers/magnussen.png"
+      },
+      "logansargeant:williams": {
+        "name": "Logan Sargeant",
+        "team": "williams",
+        "path": "/season-visuals/2023/drivers/logansargeant-williams.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2023Drivers/sargeant.png"
+      },
+      "zhouguanyu:alfa romeo": {
+        "name": "Zhou Guanyu",
+        "team": "alfa romeo",
+        "path": "/season-visuals/2023/drivers/zhouguanyu-alfaromeo.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2023Drivers/zhou.png"
+      },
+      "nyckdevries:alphatauri": {
+        "name": "Nyck De Vries",
+        "team": "alphatauri",
+        "path": "/season-visuals/2023/drivers/nyckdevries-alphatauri.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/drivers/2023Drivers/devries.png"
+      }
+    },
+    "teams": {
+      "red bull": {
+        "color": "#3671c6",
+        "path": "/season-visuals/2023/teams/red-bull-racing.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2023/red-bull-racing-logo.png",
+        "transparentPath": "/season-visuals/2023/teams/red-bull-racing-transparent.png"
+      },
+      "mercedes": {
+        "color": "#6cd3bf",
+        "path": "/season-visuals/2023/teams/mercedes.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2023/mercedes-logo.png",
+        "transparentPath": "/season-visuals/2023/teams/mercedes-transparent.png"
+      },
+      "aston martin": {
+        "color": "#358c75",
+        "path": "/season-visuals/2023/teams/aston-martin.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2023/aston-martin-logo.png",
+        "transparentPath": "/season-visuals/2023/teams/aston-martin-transparent.png"
+      },
+      "ferrari": {
+        "color": "#f91536",
+        "path": "/season-visuals/2023/teams/ferrari.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2023/ferrari-logo.png",
+        "transparentPath": "/season-visuals/2023/teams/ferrari-transparent.png"
+      },
+      "mclaren": {
+        "color": "#f58020",
+        "path": "/season-visuals/2023/teams/mclaren.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2023/mclaren-logo.png",
+        "transparentPath": "/season-visuals/2023/teams/mclaren-transparent.png"
+      },
+      "alpine": {
+        "color": "#2293d1",
+        "path": "/season-visuals/2023/teams/alpine.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2023/alpine-logo.png",
+        "transparentPath": "/season-visuals/2023/teams/alpine-transparent.png"
+      },
+      "williams": {
+        "color": "#37bedd",
+        "path": "/season-visuals/2023/teams/williams.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2023/williams-logo.png",
+        "transparentPath": "/season-visuals/2023/teams/williams-transparent.png"
+      },
+      "alphatauri": {
+        "color": "#5e8faa",
+        "path": "/season-visuals/2023/teams/alphatauri.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2023/alphatauri-logo.png",
+        "transparentPath": "/season-visuals/2023/teams/alphatauri-transparent.png"
+      },
+      "alfa romeo": {
+        "color": "#c92d4b",
+        "path": "/season-visuals/2023/teams/alfa-romeo.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2023/alfa-romeo-logo.png",
+        "transparentPath": "/season-visuals/2023/teams/alfa-romeo-transparent.png"
+      },
+      "haas": {
+        "color": "#b6babd",
+        "path": "/season-visuals/2023/teams/haas-f1-team.png",
+        "source": "https://media.formula1.com/content/dam/fom-website/teams/2023/haas-f1-team-logo.png",
+        "transparentPath": "/season-visuals/2023/teams/haas-f1-team-transparent.png"
+      }
+    }
+  },
+  "2024": {
+    "drivers": {
+      "landonorris:mclaren": {
+        "name": "Lando Norris",
+        "team": "mclaren",
+        "path": "/season-visuals/2024/drivers/landonorris-mclaren.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2024/mclaren/lannor01/2024mclarenlannor01right.webp"
+      },
+      "carlossainz:ferrari": {
+        "name": "Carlos Sainz",
+        "team": "ferrari",
+        "path": "/season-visuals/2024/drivers/carlossainz-ferrari.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2024/ferrari/carsai01/2024ferraricarsai01right.webp"
+      },
+      "oscarpiastri:mclaren": {
+        "name": "Oscar Piastri",
+        "team": "mclaren",
+        "path": "/season-visuals/2024/drivers/oscarpiastri-mclaren.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2024/mclaren/oscpia01/2024mclarenoscpia01right.webp"
+      },
+      "maxverstappen:red bull": {
+        "name": "Max Verstappen",
+        "team": "red bull",
+        "path": "/season-visuals/2024/drivers/maxverstappen-redbull.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2024/redbullracing/maxver01/2024redbullracingmaxver01right.webp"
+      },
+      "charlesleclerc:ferrari": {
+        "name": "Charles Leclerc",
+        "team": "ferrari",
+        "path": "/season-visuals/2024/drivers/charlesleclerc-ferrari.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2024/ferrari/chalec01/2024ferrarichalec01right.webp"
+      },
+      "pierregasly:alpine": {
+        "name": "Pierre Gasly",
+        "team": "alpine",
+        "path": "/season-visuals/2024/drivers/pierregasly-alpine.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2024/alpine/piegas01/2024alpinepiegas01right.webp"
+      },
+      "sergioperez:red bull": {
+        "name": "Sergio Perez",
+        "team": "red bull",
+        "path": "/season-visuals/2024/drivers/sergioperez-redbull.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2024/redbullracing/serper01/2024redbullracingserper01right.webp"
+      },
+      "georgerussell:mercedes": {
+        "name": "George Russell",
+        "team": "mercedes",
+        "path": "/season-visuals/2024/drivers/georgerussell-mercedes.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2024/mercedes/georus01/2024mercedesgeorus01right.webp"
+      },
+      "lewishamilton:mercedes": {
+        "name": "Lewis Hamilton",
+        "team": "mercedes",
+        "path": "/season-visuals/2024/drivers/lewishamilton-mercedes.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2024/mercedes/lewham01/2024mercedeslewham01right.webp"
+      },
+      "fernandoalonso:aston martin": {
+        "name": "Fernando Alonso",
+        "team": "aston martin",
+        "path": "/season-visuals/2024/drivers/fernandoalonso-astonmartin.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2024/astonmartin/feralo01/2024astonmartinferalo01right.webp"
+      },
+      "estebanocon:alpine": {
+        "name": "Esteban Ocon",
+        "team": "alpine",
+        "path": "/season-visuals/2024/drivers/estebanocon-alpine.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2024/alpine/estoco01/2024alpineestoco01right.webp"
+      },
+      "lancestroll:aston martin": {
+        "name": "Lance Stroll",
+        "team": "aston martin",
+        "path": "/season-visuals/2024/drivers/lancestroll-astonmartin.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2024/astonmartin/lanstr01/2024astonmartinlanstr01right.webp"
+      },
+      "yukitsunoda:rb": {
+        "name": "Yuki Tsunoda",
+        "team": "rb",
+        "path": "/season-visuals/2024/drivers/yukitsunoda-rb.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2024/rb/yuktsu01/2024rbyuktsu01right.webp"
+      },
+      "zhouguanyu:sauber": {
+        "name": "Zhou Guanyu",
+        "team": "sauber",
+        "path": "/season-visuals/2024/drivers/zhouguanyu-sauber.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2024/kicksauber/guazho01/2024kicksauberguazho01right.webp"
+      },
+      "danielricciardo:rb": {
+        "name": "Daniel Ricciardo",
+        "team": "rb",
+        "path": "/season-visuals/2024/drivers/danielricciardo-rb.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2024/rb/danric01/2024rbdanric01right.webp"
+      },
+      "francocolapinto:williams": {
+        "name": "Franco Colapinto",
+        "team": "williams",
+        "path": "/season-visuals/2024/drivers/francocolapinto-williams.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2024/williams/fracol01/2024williamsfracol01right.webp"
+      },
+      "alexanderalbon:williams": {
+        "name": "Alexander Albon",
+        "team": "williams",
+        "path": "/season-visuals/2024/drivers/alexanderalbon-williams.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2024/williams/alealb01/2024williamsalealb01right.webp"
+      },
+      "valtteribottas:sauber": {
+        "name": "Valtteri Bottas",
+        "team": "sauber",
+        "path": "/season-visuals/2024/drivers/valtteribottas-sauber.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2024/kicksauber/valbot01/2024kicksaubervalbot01right.webp"
+      },
+      "liamlawson:rb": {
+        "name": "Liam Lawson",
+        "team": "rb",
+        "path": "/season-visuals/2024/drivers/liamlawson-rb.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2024/rb/lialaw01/2024rblialaw01right.webp"
+      },
+      "logansargeant:williams": {
+        "name": "Logan Sargeant",
+        "team": "williams",
+        "path": "/season-visuals/2024/drivers/logansargeant-williams.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2024/williams/logsar01/2024williamslogsar01right.webp"
+      },
+      "kevinmagnussen:haas": {
+        "name": "Kevin Magnussen",
+        "team": "haas",
+        "path": "/season-visuals/2024/drivers/kevinmagnussen-haas.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2024/haas/kevmag01/2024haaskevmag01right.webp"
+      },
+      "nicohulkenberg:haas": {
+        "name": "Nico Hulkenberg",
+        "team": "haas",
+        "path": "/season-visuals/2024/drivers/nicohulkenberg-haas.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2024/haas/nichul01/2024haasnichul01right.webp"
+      },
+      "oliverbearman:haas": {
+        "name": "Oliver Bearman",
+        "team": "haas",
+        "path": "/season-visuals/2024/drivers/oliverbearman-haas.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2024/haas/olibea01/2024haasolibea01right.webp"
+      },
+      "oliverbearman:ferrari": {
+        "name": "Oliver Bearman",
+        "team": "ferrari",
+        "path": "/season-visuals/2024/drivers/oliverbearman-ferrari.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2024/ferrari/olibea01/2024ferrariolibea01right.webp"
+      }
+    },
+    "teams": {
+      "red bull": {
+        "color": "#3671c6",
+        "path": "/season-visuals/2024/teams/red-bull-racing.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_160/q_auto/common/f1/2024/redbullracing/2024redbullracinglogowhite.webp"
+      },
+      "mclaren": {
+        "color": "#ff8000",
+        "path": "/season-visuals/2024/teams/mclaren.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_160/q_auto/common/f1/2024/mclaren/2024mclarenlogowhite.webp"
+      },
+      "ferrari": {
+        "color": "#e8002d",
+        "path": "/season-visuals/2024/teams/ferrari.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_160/q_auto/common/f1/2024/ferrari/2024ferrarilogowhite.webp"
+      },
+      "mercedes": {
+        "color": "#27f4d2",
+        "path": "/season-visuals/2024/teams/mercedes.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_160/q_auto/common/f1/2024/mercedes/2024mercedeslogowhite.webp"
+      },
+      "aston martin": {
+        "color": "#229971",
+        "path": "/season-visuals/2024/teams/aston-martin.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_160/q_auto/common/f1/2024/astonmartin/2024astonmartinlogowhite.webp"
+      },
+      "alpine": {
+        "color": "#0093cc",
+        "path": "/season-visuals/2024/teams/alpine.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_160/q_auto/common/f1/2024/alpine/2024alpinelogowhite.webp"
+      },
+      "haas": {
+        "color": "#b6babd",
+        "path": "/season-visuals/2024/teams/haas.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_160/q_auto/common/f1/2024/haas/2024haaslogowhite.webp"
+      },
+      "rb": {
+        "color": "#6692ff",
+        "path": "/season-visuals/2024/teams/rb.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_160/q_auto/common/f1/2024/rb/2024rblogowhite.webp"
+      },
+      "williams": {
+        "color": "#64c4ff",
+        "path": "/season-visuals/2024/teams/williams.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_160/q_auto/common/f1/2024/williams/2024williamslogowhite.webp"
+      },
+      "sauber": {
+        "color": "#52e252",
+        "path": "/season-visuals/2024/teams/kick-sauber.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_160/q_auto/common/f1/2024/kicksauber/2024kicksauberlogowhite.webp"
+      }
+    }
+  },
+  "2025": {
+    "drivers": {
+      "charlesleclerc:ferrari": {
+        "name": "Charles Leclerc",
+        "team": "ferrari",
+        "path": "/season-visuals/2025/drivers/charlesleclerc-ferrari.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2025/ferrari/chalec01/2025ferrarichalec01right.webp"
+      },
+      "maxverstappen:red bull": {
+        "name": "Max Verstappen",
+        "team": "red bull",
+        "path": "/season-visuals/2025/drivers/maxverstappen-redbull.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2025/redbullracing/maxver01/2025redbullracingmaxver01right.webp"
+      },
+      "oscarpiastri:mclaren": {
+        "name": "Oscar Piastri",
+        "team": "mclaren",
+        "path": "/season-visuals/2025/drivers/oscarpiastri-mclaren.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2025/mclaren/oscpia01/2025mclarenoscpia01right.webp"
+      },
+      "georgerussell:mercedes": {
+        "name": "George Russell",
+        "team": "mercedes",
+        "path": "/season-visuals/2025/drivers/georgerussell-mercedes.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2025/mercedes/georus01/2025mercedesgeorus01right.webp"
+      },
+      "landonorris:mclaren": {
+        "name": "Lando Norris",
+        "team": "mclaren",
+        "path": "/season-visuals/2025/drivers/landonorris-mclaren.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2025/mclaren/lannor01/2025mclarenlannor01right.webp"
+      },
+      "fernandoalonso:aston martin": {
+        "name": "Fernando Alonso",
+        "team": "aston martin",
+        "path": "/season-visuals/2025/drivers/fernandoalonso-astonmartin.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2025/astonmartin/feralo01/2025astonmartinferalo01right.webp"
+      },
+      "kimiantonelli:mercedes": {
+        "name": "Kimi Antonelli",
+        "team": "mercedes",
+        "path": "/season-visuals/2025/drivers/kimiantonelli-mercedes.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2025/mercedes/andant01/2025mercedesandant01right.webp"
+      },
+      "lewishamilton:ferrari": {
+        "name": "Lewis Hamilton",
+        "team": "ferrari",
+        "path": "/season-visuals/2025/drivers/lewishamilton-ferrari.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2025/ferrari/lewham01/2025ferrarilewham01right.webp"
+      },
+      "alexanderalbon:williams": {
+        "name": "Alexander Albon",
+        "team": "williams",
+        "path": "/season-visuals/2025/drivers/alexanderalbon-williams.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2025/williams/alealb01/2025williamsalealb01right.webp"
+      },
+      "carlossainz:williams": {
+        "name": "Carlos Sainz",
+        "team": "williams",
+        "path": "/season-visuals/2025/drivers/carlossainz-williams.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2025/williams/carsai01/2025williamscarsai01right.webp"
+      },
+      "nicohulkenberg:sauber": {
+        "name": "Nico Hulkenberg",
+        "team": "sauber",
+        "path": "/season-visuals/2025/drivers/nicohulkenberg-sauber.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2025/kicksauber/nichul01/2025kicksaubernichul01right.webp"
+      },
+      "liamlawson:racing bulls": {
+        "name": "Liam Lawson",
+        "team": "racing bulls",
+        "path": "/season-visuals/2025/drivers/liamlawson-racingbulls.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2025/racingbulls/lialaw01/2025racingbullslialaw01right.webp"
+      },
+      "isackhadjar:racing bulls": {
+        "name": "Isack Hadjar",
+        "team": "racing bulls",
+        "path": "/season-visuals/2025/drivers/isackhadjar-racingbulls.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2025/racingbulls/isahad01/2025racingbullsisahad01right.webp"
+      },
+      "oliverbearman:haas": {
+        "name": "Oliver Bearman",
+        "team": "haas",
+        "path": "/season-visuals/2025/drivers/oliverbearman-haas.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2025/haasf1team/olibea01/2025haasf1teamolibea01right.webp"
+      },
+      "estebanocon:haas": {
+        "name": "Esteban Ocon",
+        "team": "haas",
+        "path": "/season-visuals/2025/drivers/estebanocon-haas.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2025/haasf1team/estoco01/2025haasf1teamestoco01right.webp"
+      },
+      "pierregasly:alpine": {
+        "name": "Pierre Gasly",
+        "team": "alpine",
+        "path": "/season-visuals/2025/drivers/pierregasly-alpine.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2025/alpine/piegas01/2025alpinepiegas01right.webp"
+      },
+      "lancestroll:aston martin": {
+        "name": "Lance Stroll",
+        "team": "aston martin",
+        "path": "/season-visuals/2025/drivers/lancestroll-astonmartin.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2025/astonmartin/lanstr01/2025astonmartinlanstr01right.webp"
+      },
+      "gabrielbortoleto:sauber": {
+        "name": "Gabriel Bortoleto",
+        "team": "sauber",
+        "path": "/season-visuals/2025/drivers/gabrielbortoleto-sauber.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2025/kicksauber/gabbor01/2025kicksaubergabbor01right.webp"
+      },
+      "yukitsunoda:red bull": {
+        "name": "Yuki Tsunoda",
+        "team": "red bull",
+        "path": "/season-visuals/2025/drivers/yukitsunoda-redbull.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2025/redbullracing/yuktsu01/2025redbullracingyuktsu01right.webp"
+      },
+      "francocolapinto:alpine": {
+        "name": "Franco Colapinto",
+        "team": "alpine",
+        "path": "/season-visuals/2025/drivers/francocolapinto-alpine.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2025/alpine/fracol01/2025alpinefracol01right.webp"
+      },
+      "jackdoohan:alpine": {
+        "name": "Jack Doohan",
+        "team": "alpine",
+        "path": "/season-visuals/2025/drivers/jackdoohan-alpine.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2025/alpine/jacdoo01/2025alpinejacdoo01right.webp"
+      },
+      "yukitsunoda:racing bulls": {
+        "name": "Yuki Tsunoda",
+        "team": "racing bulls",
+        "path": "/season-visuals/2025/drivers/yukitsunoda-racingbulls.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2025/racingbulls/yuktsu01/2025racingbullsyuktsu01right.webp"
+      },
+      "liamlawson:red bull": {
+        "name": "Liam Lawson",
+        "team": "red bull",
+        "path": "/season-visuals/2025/drivers/liamlawson-redbull.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2025/redbullracing/lialaw01/2025redbullracinglialaw01right.webp"
+      }
+    },
+    "teams": {
+      "mclaren": {
+        "color": "#ff8000",
+        "path": "/season-visuals/2025/teams/mclaren.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_160/q_auto/common/f1/2025/mclaren/2025mclarenlogowhite.webp"
+      },
+      "red bull": {
+        "color": "#3671c6",
+        "path": "/season-visuals/2025/teams/red-bull-racing.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_160/q_auto/common/f1/2025/redbullracing/2025redbullracinglogowhite.webp"
+      },
+      "mercedes": {
+        "color": "#27f4d2",
+        "path": "/season-visuals/2025/teams/mercedes.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_160/q_auto/common/f1/2025/mercedes/2025mercedeslogowhite.webp"
+      },
+      "ferrari": {
+        "color": "#e80020",
+        "path": "/season-visuals/2025/teams/ferrari.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_160/q_auto/common/f1/2025/ferrari/2025ferrarilogowhite.webp"
+      },
+      "williams": {
+        "color": "#64c4ff",
+        "path": "/season-visuals/2025/teams/williams.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_160/q_auto/common/f1/2025/williams/2025williamslogowhite.webp"
+      },
+      "aston martin": {
+        "color": "#229971",
+        "path": "/season-visuals/2025/teams/aston-martin.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_160/q_auto/common/f1/2025/astonmartin/2025astonmartinlogowhite.webp"
+      },
+      "sauber": {
+        "color": "#52e252",
+        "path": "/season-visuals/2025/teams/kick-sauber.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_160/q_auto/common/f1/2025/kicksauber/2025kicksauberlogowhite.webp"
+      },
+      "racing bulls": {
+        "color": "#6692ff",
+        "path": "/season-visuals/2025/teams/racing-bulls.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_160/q_auto/common/f1/2025/racingbulls/2025racingbullslogowhite.webp"
+      },
+      "haas": {
+        "color": "#b6babd",
+        "path": "/season-visuals/2025/teams/haas-f1-team.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_160/q_auto/common/f1/2025/haasf1team/2025haasf1teamlogowhite.webp"
+      },
+      "alpine": {
+        "color": "#0093cc",
+        "path": "/season-visuals/2025/teams/alpine.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_160/q_auto/common/f1/2025/alpine/2025alpinelogowhite.webp"
+      }
+    }
+  },
+  "2026": {
+    "drivers": {
+      "kimiantonelli:mercedes": {
+        "name": "Kimi Antonelli",
+        "team": "mercedes",
+        "path": "/season-visuals/2026/drivers/kimiantonelli-mercedes.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2026/mercedes/andant01/2026mercedesandant01right.webp"
+      },
+      "maxverstappen:red bull": {
+        "name": "Max Verstappen",
+        "team": "red bull",
+        "path": "/season-visuals/2026/drivers/maxverstappen-redbull.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2026/redbullracing/maxver01/2026redbullracingmaxver01right.webp"
+      },
+      "georgerussell:mercedes": {
+        "name": "George Russell",
+        "team": "mercedes",
+        "path": "/season-visuals/2026/drivers/georgerussell-mercedes.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2026/mercedes/georus01/2026mercedesgeorus01right.webp"
+      },
+      "landonorris:mclaren": {
+        "name": "Lando Norris",
+        "team": "mclaren",
+        "path": "/season-visuals/2026/drivers/landonorris-mclaren.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2026/mclaren/lannor01/2026mclarenlannor01right.webp"
+      },
+      "lewishamilton:ferrari": {
+        "name": "Lewis Hamilton",
+        "team": "ferrari",
+        "path": "/season-visuals/2026/drivers/lewishamilton-ferrari.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2026/ferrari/lewham01/2026ferrarilewham01right.webp"
+      },
+      "charlesleclerc:ferrari": {
+        "name": "Charles Leclerc",
+        "team": "ferrari",
+        "path": "/season-visuals/2026/drivers/charlesleclerc-ferrari.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2026/ferrari/chalec01/2026ferrarichalec01right.webp"
+      },
+      "isackhadjar:red bull": {
+        "name": "Isack Hadjar",
+        "team": "red bull",
+        "path": "/season-visuals/2026/drivers/isackhadjar-redbull.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2026/redbullracing/isahad01/2026redbullracingisahad01right.webp"
+      },
+      "oscarpiastri:mclaren": {
+        "name": "Oscar Piastri",
+        "team": "mclaren",
+        "path": "/season-visuals/2026/drivers/oscarpiastri-mclaren.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2026/mclaren/oscpia01/2026mclarenoscpia01right.webp"
+      },
+      "liamlawson:racing bulls": {
+        "name": "Liam Lawson",
+        "team": "racing bulls",
+        "path": "/season-visuals/2026/drivers/liamlawson-racingbulls.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2026/racingbulls/lialaw01/2026racingbullslialaw01right.webp"
+      },
+      "pierregasly:alpine": {
+        "name": "Pierre Gasly",
+        "team": "alpine",
+        "path": "/season-visuals/2026/drivers/pierregasly-alpine.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2026/alpine/piegas01/2026alpinepiegas01right.webp"
+      },
+      "arvidlindblad:racing bulls": {
+        "name": "Arvid Lindblad",
+        "team": "racing bulls",
+        "path": "/season-visuals/2026/drivers/arvidlindblad-racingbulls.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2026/racingbulls/arvlin01/2026racingbullsarvlin01right.webp"
+      },
+      "nicohulkenberg:audi": {
+        "name": "Nico Hulkenberg",
+        "team": "audi",
+        "path": "/season-visuals/2026/drivers/nicohulkenberg-audi.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2026/audi/nichul01/2026audinichul01right.webp"
+      },
+      "oliverbearman:haas": {
+        "name": "Oliver Bearman",
+        "team": "haas",
+        "path": "/season-visuals/2026/drivers/oliverbearman-haas.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2026/haas/olibea01/2026haasolibea01right.webp"
+      },
+      "gabrielbortoleto:audi": {
+        "name": "Gabriel Bortoleto",
+        "team": "audi",
+        "path": "/season-visuals/2026/drivers/gabrielbortoleto-audi.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2026/audi/gabbor01/2026audigabbor01right.webp"
+      },
+      "francocolapinto:alpine": {
+        "name": "Franco Colapinto",
+        "team": "alpine",
+        "path": "/season-visuals/2026/drivers/francocolapinto-alpine.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2026/alpine/fracol01/2026alpinefracol01right.webp"
+      },
+      "carlossainz:williams": {
+        "name": "Carlos Sainz",
+        "team": "williams",
+        "path": "/season-visuals/2026/drivers/carlossainz-williams.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2026/williams/carsai01/2026williamscarsai01right.webp"
+      },
+      "estebanocon:haas": {
+        "name": "Esteban Ocon",
+        "team": "haas",
+        "path": "/season-visuals/2026/drivers/estebanocon-haas.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2026/haas/estoco01/2026haasestoco01right.webp"
+      },
+      "alexanderalbon:williams": {
+        "name": "Alexander Albon",
+        "team": "williams",
+        "path": "/season-visuals/2026/drivers/alexanderalbon-williams.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2026/williams/alealb01/2026williamsalealb01right.webp"
+      },
+      "fernandoalonso:aston martin": {
+        "name": "Fernando Alonso",
+        "team": "aston martin",
+        "path": "/season-visuals/2026/drivers/fernandoalonso-astonmartin.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2026/astonmartin/feralo01/2026astonmartinferalo01right.webp"
+      },
+      "yukitsunoda:racing bulls": {
+        "name": "Yuki Tsunoda",
+        "team": "racing bulls",
+        "path": "/season-visuals/2026/drivers/yukitsunoda-racingbulls.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2026/racingbulls/yuktsu01/2026racingbullsyuktsu01right.webp"
+      },
+      "lancestroll:aston martin": {
+        "name": "Lance Stroll",
+        "team": "aston martin",
+        "path": "/season-visuals/2026/drivers/lancestroll-astonmartin.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2026/astonmartin/lanstr01/2026astonmartinlanstr01right.webp"
+      },
+      "sergioperez:cadillac": {
+        "name": "Sergio Perez",
+        "team": "cadillac",
+        "path": "/season-visuals/2026/drivers/sergioperez-cadillac.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2026/cadillac/serper01/2026cadillacserper01right.webp"
+      },
+      "valtteribottas:cadillac": {
+        "name": "Valtteri Bottas",
+        "team": "cadillac",
+        "path": "/season-visuals/2026/drivers/valtteribottas-cadillac.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2026/cadillac/valbot01/2026cadillacvalbot01right.webp"
+      },
+      "rafaelcamara:haas": {
+        "name": "Rafael Camara",
+        "team": "haas",
+        "path": "/season-visuals/2026/drivers/rafaelcamara-haas.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_320/q_auto/common/f1/2026/haas/rafcam01/2026haasrafcam01right.webp"
+      }
+    },
+    "teams": {
+      "mercedes": {
+        "color": "#27f4d2",
+        "path": "/season-visuals/2026/teams/mercedes.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_160/q_auto/common/f1/2026/mercedes/2026mercedeslogowhite.webp"
+      },
+      "red bull": {
+        "color": "#3671c6",
+        "path": "/season-visuals/2026/teams/red-bull-racing.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_160/q_auto/common/f1/2026/redbullracing/2026redbullracinglogowhite.webp"
+      },
+      "ferrari": {
+        "color": "#e80020",
+        "path": "/season-visuals/2026/teams/ferrari.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_160/q_auto/common/f1/2026/ferrari/2026ferrarilogowhite.webp"
+      },
+      "mclaren": {
+        "color": "#ff8000",
+        "path": "/season-visuals/2026/teams/mclaren.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_160/q_auto/common/f1/2026/mclaren/2026mclarenlogowhite.webp"
+      },
+      "racing bulls": {
+        "color": "#6692ff",
+        "path": "/season-visuals/2026/teams/racing-bulls.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_160/q_auto/common/f1/2026/racingbulls/2026racingbullslogowhite.webp"
+      },
+      "alpine": {
+        "color": "#0093cc",
+        "path": "/season-visuals/2026/teams/alpine.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_160/q_auto/common/f1/2026/alpine/2026alpinelogowhite.webp"
+      },
+      "haas": {
+        "color": "#b6babd",
+        "path": "/season-visuals/2026/teams/haas.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_160/q_auto/common/f1/2026/haas/2026haaslogowhite.webp"
+      },
+      "audi": {
+        "color": "#ff2d00",
+        "path": "/season-visuals/2026/teams/audi.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_160/q_auto/common/f1/2026/audi/2026audilogowhite.webp"
+      },
+      "williams": {
+        "color": "#64c4ff",
+        "path": "/season-visuals/2026/teams/williams.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_160/q_auto/common/f1/2026/williams/2026williamslogowhite.webp"
+      },
+      "aston martin": {
+        "color": "#229971",
+        "path": "/season-visuals/2026/teams/aston-martin.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_160/q_auto/common/f1/2026/astonmartin/2026astonmartinlogowhite.webp"
+      },
+      "cadillac": {
+        "color": "#444444",
+        "path": "/season-visuals/2026/teams/cadillac.webp",
+        "source": "https://media.formula1.com/image/upload/c_fit,w_160/q_auto/common/f1/2026/cadillac/2026cadillaclogowhite.webp"
+      }
+    }
+  }
+}

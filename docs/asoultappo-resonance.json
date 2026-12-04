@@ -1,0 +1,130 @@
+{
+  "source": "https://github.com/LEN5010/AsoulTappo",
+  "economyEndpoint": "https://len5010.top/tappo/api/economy",
+  "retrievedDate": "2026-12-04",
+  "timezone": "Asia/Shanghai",
+  "sourceFiles": {
+    "roll": "https://github.com/LEN5010/AsoulTappo/blob/main/server/app/cards.py#L25-L48",
+    "transaction": "https://github.com/LEN5010/AsoulTappo/blob/main/server/app/game.py#L441-L596",
+    "clientRates": "https://github.com/LEN5010/AsoulTappo/blob/main/client/src/resonance.ts",
+    "config": "https://github.com/LEN5010/AsoulTappo/blob/main/server/app/economy.py"
+  },
+  "note": "Production values are not in the public repository. This captures the public service response on the listed client date, rather than economy.example.json. This app bundles a fixed snapshot and never changes economy silently at runtime.",
+  "resonance": {
+    "cost": 160,
+    "rates": {
+      "legendary": 0.1,
+      "skin": 0.2,
+      "epic": 4.5,
+      "rare": 3,
+      "uncommon": 6,
+      "common": 86.2
+    },
+    "pity": {
+      "legendary": 400,
+      "skin": 200
+    },
+    "commonKindWeights": {
+      "card": 45,
+      "emote": 41.2
+    },
+    "duplicateRefund": {
+      "emote": 5,
+      "normal": 20,
+      "small": 360,
+      "dance": 360,
+      "holo": 180
+    },
+    "repeatTiers": [
+      "epic"
+    ],
+    "held": [
+      "char:乃琳Aulos",
+      "char:嘉然Aulos",
+      "char:心宜2026生日",
+      "char:贝拉Aulos"
+    ]
+  },
+  "adaptation": {
+    "currency": "Pitcoins replaces shards at 1:1. Only draw costs and card collection change; prediction income and account rewards keep their existing rules.",
+    "groups": {
+      "common": "普通",
+      "uncommon": "闪卡",
+      "rare": "稀有",
+      "epic": "史诗",
+      "skin": "珍藏",
+      "legendary": "传奇"
+    },
+    "scope": "Every outcome is an existing F1 Topps display card. No characters, skins, emotes, featured banners or extra holo versions are introduced. The source skin tier becomes the 珍藏 card group. These game groups do not represent Topps physical pack odds.",
+    "refunds": {
+      "common": {
+        "source": "duplicateRefund.normal",
+        "coins": 20
+      },
+      "uncommon": {
+        "source": "duplicateRefund.holo",
+        "coins": 180
+      },
+      "rare": {
+        "source": "duplicateRefund.small",
+        "coins": 360
+      },
+      "epic": {
+        "source": "duplicateRefund.dance",
+        "coins": 360
+      },
+      "skin": {
+        "source": "no card duplicate generated",
+        "coins": 0
+      },
+      "legendary": {
+        "source": "no card duplicate generated",
+        "coins": 0
+      }
+    },
+    "refundNote": "Prefer missing cards within every tier. Completed uncommon, rare, skin and legendary redirect their odds to common, matching source completion behavior, so their repeats are not generated. Epic keeps rolling repeats and auto-recycles them. Common repeats also auto-recycle after its set is complete. Listed refunds describe the card-type correspondence, not an extra duplicate chance.",
+    "rolls": "Source interval order: legendary, skin, epic, rare, uncommon, then common. Completed tier intervals fall back to common without moving other interval boundaries.",
+    "pity": "Independent legendary 400 / skin 200 counters, legendary priority. Hit counter resets to zero; the other advances each draw. A guarantee acts only while its tier has an unowned card. Pity saves in the draw transaction.",
+    "cost": "Single 160; ten 1600; no discount. Full upfront balance is required. Duplicate refunds are credited only when the draw transaction saves.",
+    "migration": "Keep storage key overpitted.gacha.v1 with schema version 3. Preserve all historical gross spending, credits and history. Convert v1 extras once using the former 10/20/30/40 four-tier refunds; recategorized Aqua Sonar and CMS-NOR keep their original rare and legendary conversion values. Copy v2 credits unchanged. Both newly introduced pity counters start at zero, without retrospectively calculating pity from old history."
+  },
+  "userOverride": {
+    "id": "fixed-v1",
+    "requestedDate": "2026-12-04",
+    "supersedes": "adaptation roll, refundNote, pity and high-tier refund behavior above; the captured resonance response remains unchanged.",
+    "rates": {
+      "common": 80,
+      "rare": 12,
+      "epic": 5,
+      "uncommon": 2.5,
+      "skin": 0.4,
+      "legendary": 0.1
+    },
+    "rateNote": "User-requested grade hierarchy: 普通80%, 稀有12%, 史诗5%, 闪卡2.5%, 珍藏0.4%, 传奇0.1%. Flash cards are above epic in grade; the stable uncommon identifier is retained for existing cards and saves. This fixed game rule is not a claim about the source service or physical Topps pack odds.",
+    "selection": "Choose a tier using the fixed highest-grade-first intervals legendary[0,0.001), skin[0.001,0.005), uncommon/flash[0.005,0.03), epic[0.03,0.08), rare[0.08,0.20), common[0.20,1), then choose uniformly from every card in that tier. Owned and unowned faces have equal chance; completing a tier never removes or redistributes its probability. A missing tier is a configuration error and aborts the unsaved transaction.",
+    "pity": "Independent legendary400/skin200 hard-pity counters always remain active, including after a tier is complete. Legendary takes priority. A hit resets only its corresponding counter; every other draw increments the other counter. Pity may override the base tier probabilities on a guarantee draw.",
+    "refunds": {
+      "common": 20,
+      "uncommon": 180,
+      "rare": 360,
+      "epic": 360,
+      "skin": 360,
+      "legendary": 360
+    },
+    "refundSource": {
+      "verifiedCardAmounts": "Captured resonance duplicateRefund normal20/holo180/small360/dance360.",
+      "highTierCode": "https://github.com/LEN5010/AsoulTappo/blob/main/server/app/game.py#L555-L567",
+      "highTierFinding": "duplicate_shards returns zero for non-card source items, including character and skin items. The source has no direct legendary/skin card duplicate refund to copy.",
+      "highTierAdaptation": "All outcomes in this application are F1 display cards, including the two high groups. Their duplicate refund is explicitly adapted to360 Pitcoins, matching the rare/epic card refund. It is not an official source legendary/skin refund."
+    },
+    "history": "Keep schema version3 and the existing storage key. New batches carry economy fixed-v1; old resonance-v1 and earlier batches remain readable at their recorded costs and credits. Never recalculate or reset past credits, spending, collection, totalDraws or pity when this override is installed.",
+    "gradeOrder": [
+      "common",
+      "rare",
+      "epic",
+      "uncommon",
+      "skin",
+      "legendary"
+    ]
+  }
+}

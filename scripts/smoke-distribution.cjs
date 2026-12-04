@@ -1,0 +1,161 @@
+// Audit and exercise the exact player ASAR. Use the file-backed smoke-desktop launcher.
+const { app } = require('electron');
+const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
+const { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } = require('node:fs');
+const { join, relative, resolve } = require('node:path');
+const metadata = JSON.parse(readFileSync('package.json', 'utf8'));
+const argument = name => { const n = process.argv.indexOf(name); return n < 0 ? null : process.argv[n + 1]; };
+const target = resolve(argument('--target') || resolve('..', `OverPitted-${metadata.version}-Windows-x64`, 'OverPitted'));
+const archive = join(target, 'resources', 'app.asar');
+const out = resolve('.cache/distribution-smoke');
+mkdirSync(out, { recursive: true });
+app.setPath('userData', join(out, 'profile'));
+app.commandLine.appendSwitch('force-prefers-reduced-motion', 'reduce');
+const report = { target, archive, checks: [], rendererErrors: [] };
+const watchdog = setTimeout(() => finish(1, 'Distribution check timed out'), 120000);
+function finish(code, error) {
+  clearTimeout(watchdog);
+  writeFileSync(join(out, 'result.json'), JSON.stringify({ ...report, passed: code === 0, error }, null, 2));
+  app.exit(code);
+}
+function files(root) {
+  const result = [];
+  for (const name of readdirSync(root)) {
+    const path = join(root, name);
+    if (!name.endsWith('.asar') && statSync(path).isDirectory()) result.push(...files(path));
+    else result.push(path);
+  }
+  return result;
+}
+function audit() {
+  assert.ok(existsSync(archive), 'player app.asar exists');
+  const outer = files(target).map(p => relative(target, p).replaceAll('\\', '/'));
+  assert.deepEqual([...outer].sort(), [
+    'LICENSE','LICENSES.chromium.html','OverPitted.exe','README.md','THIRD_PARTY_NOTICES.md','THIRD_PARTY_LICENSES.txt',
+    'chrome_100_percent.pak','chrome_200_percent.pak','d3dcompiler_47.dll','dxcompiler.dll',
+    'electron_wer.dll','ffmpeg.dll','icudtl.dat','locales/en-US.pak','locales/zh-CN.pak',
+    'resources.pak','resources/app.asar','snapshot_blob.bin','v8_context_snapshot.bin',
+    'vk_swiftshader.dll','vk_swiftshader_icd.json','vulkan-1.dll',
+  ].sort(), 'portable folder contains exactly the required runtime, player ASAR and legal notices');
+  const badPath = /(?:^|\/)(?:server|src|scripts|tests?|docs?|\.cache|\.git|node_modules|app\.asar\.unpacked|default_app\.asar)(?:\/|$)|(?:^|\/)(?:\.env(?:\.|$)|.*\.(?:md|map|db|sqlite\d?|key|pem|pfx|tmp|log)$)|(?:Admin(?:Page|Users|RedeemCodes)|smoke-|probe-)/i;
+  const userDocuments = ['README.md', 'THIRD_PARTY_NOTICES.md'];
+  assert.deepEqual(outer.filter(p => !userDocuments.includes(p) && badPath.test(p)), [], 'outer runtime contains no development, server, admin, secret or user-state files');
+  for (const [packaged, source] of [['README.md', 'docs/USER_GUIDE.md'], ['THIRD_PARTY_NOTICES.md', 'public/THIRD_PARTY_NOTICES.md']]) {
+    assert.equal(readFileSync(join(target, packaged), 'utf8'), readFileSync(source, 'utf8'), `${packaged} matches the current user document`);
+    assert.match(readFileSync(join(target, packaged), 'utf8'), /LEN5010\/AsoulTappo/);
+  }
+  assert.ok(readFileSync(join(target, 'THIRD_PARTY_LICENSES.txt'), 'utf8').includes(readFileSync('public/third-party/FastF1-LICENSE.txt', 'utf8')), 'FastF1 MIT license is preserved in full');
+  assert.ok(outer.some(p => /LICENSES\.chromium\.html$/i.test(p)), 'Chromium legal notices are preserved');
+  assert.ok(outer.some(p => /(?:^|\/)LICENSE(?:\.txt)?$/i.test(p)), 'Electron license is preserved');
+  const inner = files(archive).map(p => relative(archive, p).replaceAll('\\', '/'));
+  assert.deepEqual(readdirSync(archive).sort(), ['dist', 'main.cjs', 'package.json', 'preload.cjs']);
+  assert.deepEqual(inner.filter(p => badPath.test(p)), [], 'ASAR contains no development, server, admin, secret or user-state files');
+  const bundledPackage = JSON.parse(readFileSync(join(archive, 'package.json'), 'utf8'));
+  assert.equal(bundledPackage.main, 'main.cjs');
+  assert.equal(bundledPackage.version, metadata.version);
+  assert.deepEqual(Object.keys(bundledPackage).sort(), ['main', 'name', 'productName', 'version']);
+  const scripts = inner.filter(p => /\.(?:cjs|js|html|json|css)$/i.test(p));
+  const forbiddenCode = /Admin(?:Page|Users|RedeemCodes)|\/admin\/(?:rounds|users|redeem-codes)|RACE CONTROL\s*·\s*ADMIN|后台管理|createGameServer|ADMIN_API_KEY|BEGIN (?:RSA |EC )?PRIVATE KEY/;
+  const localPaths = [resolve('.'), resolve('.').replaceAll('\\', '/'), JSON.stringify(resolve('.')).slice(1, -1)];
+  for (const path of scripts) {
+    const text = readFileSync(join(archive, path), 'utf8');
+    assert.equal(forbiddenCode.test(text) || localPaths.some(local => text.includes(local)), false, 'player bundle excludes backend/admin code and local build paths: ' + path);
+  }
+  const sourceAssets = JSON.parse(readFileSync('src/data/topps-cards.json', 'utf8'));
+  for (const card of sourceAssets) {
+    const source = readFileSync(join('public', card.image));
+    const deployed = readFileSync(join(archive, 'dist', card.image));
+    assert.equal(createHash('sha256').update(deployed).digest('hex'), createHash('sha256').update(source).digest('hex'), 'deployed real face is unchanged: ' + card.id);
+  }
+  report.clientConfig = JSON.parse(readFileSync(join(archive, 'dist', 'client-config.json'), 'utf8'));
+  report.onlineConfigured = !!report.clientConfig.serverUrl;
+  report.files = { outer, asar: inner };
+  report.checks.push({ audit: 'outer runtime and ASAR allowlist, legal notices, no admin/server/development code or local paths', runtimeFiles: outer.length, asarFiles: inner.length, unchangedFaces: sourceAssets.length });
+}
+app.on('browser-window-created', (_event, win) => {
+  win.show = () => win.showInactive();
+  win.webContents.setAudioMuted(true);
+  win.webContents.on('render-process-gone', (_event, details) => report.rendererErrors.push(details));
+  win.webContents.on('console-message', (_event, details) => {
+    if (/Uncaught|Unhandled.*Error|Unhandled Promise Rejection/i.test(details.message)) report.rendererErrors.push(details.message);
+  });
+  const js = code => win.webContents.executeJavaScript(code, true);
+  const delay = ms => new Promise(r => setTimeout(r, ms));
+  const wait = async condition => {
+    for (let n = 0; n < 140; n++) { if (await js(condition)) return; await delay(75); }
+    throw Error('UI condition timed out: ' + condition);
+  };
+  const click = selector => js(`document.querySelector(${JSON.stringify(selector)}).click()`);
+  const ready = () => wait("!!document.querySelector('.side nav')&&!document.querySelector('.main').inert");
+  let started = false;
+  win.webContents.on('did-finish-load', async () => {
+    if (started) return;
+    started = true;
+    try {
+      await ready();
+      assert.equal(await js("!!window.ovp&&window.isSecureContext&&!!navigator.locks"), true, 'ASAR preload and secure Web Locks are available');
+      const nav = await js("[...document.querySelectorAll('.side nav button')].map(e=>e.getAttribute('aria-label'))");
+      assert.deepEqual(nav, ['新闻', '日程', '数据', '介绍', '直播', '实时', '预测', '抽卡', '排名', '设置']);
+      assert.equal(await js("new URL(document.querySelector('.logo img').src).pathname"), '/branding/overpitted-tire.svg');
+      await wait("!!document.querySelector('.logo img')?.naturalWidth");
+      for (const [label, condition] of [
+        ['新闻', "!!document.querySelector('.news-page')"],
+        ['日程', "document.querySelectorAll('.race').length>0"],
+        ['数据', "document.querySelector('h1')?.textContent==='数据'"],
+        ['介绍', "!!document.querySelector('.card.driver')"],
+        ['直播', "document.querySelectorAll('video').length===2"],
+        ['预测', "document.querySelector('h1')?.textContent==='胡闹预测'"],
+        ['抽卡', "!!document.querySelector('.fan-card img')?.naturalWidth"],
+        ['排名', "document.querySelector('h1')?.textContent==='胡闹预测排行榜'"],
+        ['设置', "!!document.querySelector('[data-testid=settings-account]')"],
+      ]) {
+        await click(`nav button[aria-label="${label}"]`);
+        await wait(condition);
+        assert.equal(await js("!!document.querySelector('nav button[aria-label=管理],.admin-page')"), false);
+        assert.deepEqual(report.rendererErrors, []);
+        report.checks.push({ page: label, loaded: true });
+      }
+      writeFileSync(join(out, 'settings.jpg'), (await win.webContents.capturePage()).toJPEG(78));
+      await win.loadURL('ovp://app/?page=admin');
+      await ready();
+      assert.equal(await js("document.querySelector('h1')?.textContent"), '新闻', 'administration deep link falls back to news');
+      const denied = await js("Promise.all(['/assets/AdminPage.js','/admin/rounds','/api/admin/users'].map(async path=>({path,status:(await fetch(path)).status})))");
+      assert.ok(denied.every(r => r.status === 404), 'administration assets and endpoints are unavailable');
+      report.checks.push({ rejectedAdminDeepLink: true, denied });
+      await js("localStorage.removeItem('overpitted.gacha.v1');localStorage.setItem('overpitted.pitcoins.v1',JSON.stringify({coins:5000}));localStorage.setItem('overpitted.coins','5000')");
+      await win.loadURL('ovp://app/?page=gacha');
+      await ready();
+      await wait("!!document.querySelector('[data-testid=gacha-draw-one]')");
+      await click('[data-testid=gacha-collection]');
+      const count = JSON.parse(readFileSync('src/data/topps-cards.json', 'utf8')).length;
+      await wait(`document.querySelectorAll('.album-card').length===${count}`);
+      const broken = await js("Promise.all([...document.querySelectorAll('.album-card img')].map(async e=>{const i=new Image();i.src=e.src;try{await i.decode();return null}catch{return e.src}})).then(a=>a.filter(Boolean))");
+      assert.deepEqual(broken, [], 'every deployed card face decodes from ASAR');
+      writeFileSync(join(out, 'collection.jpg'), (await win.webContents.capturePage()).toJPEG(78));
+      await click('.page-tabs [role=tab]:first-child');
+      await js('void (Math.random=()=>.9)');
+      await click('[data-testid=gacha-draw-one]');
+      await wait("document.querySelector('dialog')?.dataset.phase==='ready'");
+      await click('[data-testid=gacha-reveal-all]');
+      await wait("document.querySelectorAll('.reveal-card.settled').length===1");
+      const save = await js("JSON.parse(localStorage.getItem('overpitted.gacha.v1'))");
+      assert.equal(save.totalDraws, 1);
+      assert.equal(save.localSpent, 160);
+      assert.equal(save.history[0].economy, 'fixed-v1');
+      await win.loadURL('ovp://app/?page=gacha');
+      await ready();
+      assert.deepEqual(await js("JSON.parse(localStorage.getItem('overpitted.gacha.v1'))"), save, 'player ASAR retains collection and spending after reload');
+      report.checks.push({ gacha: 'all real faces decode and a secure draw persists after reload', cards: count });
+      assert.equal(resolve(process.env.OVP_CACHE_DIR), resolve(app.getPath('userData'), 'cache'), 'network cache resolves inside the isolated user profile');
+      assert.equal(existsSync(join(target, '.cache')), false, 'running the player ASAR never creates a cache in the published folder');
+      report.cache = { path: process.env.OVP_CACHE_DIR, userData: app.getPath('userData'), targetCacheAbsent: true };
+      assert.deepEqual(report.rendererErrors, []);
+      finish(0);
+    } catch (error) {
+      try { writeFileSync(join(out, 'failure.jpg'), (await win.webContents.capturePage()).toJPEG(78)); } catch {}
+      finish(1, String(error.stack || error));
+    }
+  });
+});
+try { audit(); require(join(archive, 'main.cjs')); } catch (error) { finish(1, String(error.stack || error)); }

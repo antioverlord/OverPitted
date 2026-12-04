@@ -1,0 +1,23 @@
+[Unit]
+Description=OverPitted 在线预测服务器
+After=network.target
+
+[Service]
+Type=simple
+User=overpitted
+Group=overpitted
+WorkingDirectory=/opt/overpitted
+ExecStart=/usr/bin/node server/start.mjs
+Environment=OVP_PORT=5185
+Environment=OVP_HOST=127.0.0.1
+Environment=OVP_DATA_DIR=/var/lib/overpitted
+Environment=OVP_CACHE_DIR=/var/lib/overpitted/cache
+Environment=NODE_ENV=production
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,78 @@
+{
+  "name": "overpitted",
+  "private": true,
+  "version": "1.1.3",
+  "type": "module",
+  "packageManager": "pnpm@12.16.1",
+  "description": "F1 赛历、赛果、预测、直播、实时计时与 Topps 数字卡片收藏桌面面板",
+  "main": "electron/main.mjs",
+  "scripts": {
+    "dev": "vite",
+    "server": "node server/start.mjs",
+    "server:public": "node scripts/start-public.mjs",
+    "client:server": "node scripts/configure-client.mjs",
+    "client:verify": "node scripts/verify-public.mjs",
+    "test:multiplayer": "node --test scripts/multiplayer.test.mjs",
+    "test:gacha": "node --test scripts/gacha.test.mjs",
+    "test:server-assets": "node --test scripts/player-economy.test.mjs scripts/prediction-media.test.mjs scripts/player-economy-client.test.mjs",
+    "sync:server-game": "node scripts/sync-server-game.mjs",
+    "test:redeem": "node --test scripts/redeem.test.mjs scripts/redeem-client.test.mjs",
+    "build": "vue-tsc --noEmit && vite build",
+    "build:desktop": "vue-tsc --noEmit && vite build --mode desktop",
+    "preview": "vite preview",
+    "typecheck": "vue-tsc --noEmit",
+    "sync": "node scripts/sync.mjs",
+    "sync:predict": "node scripts/sync-predict.mjs",
+    "sync:schedules": "node scripts/sync-schedules.mjs",
+    "sync:portraits": "node scripts/sync-driver-portraits.mjs",
+    "sync:season-visuals": "node scripts/sync-season-visuals.mjs",
+    "start": "electron .",
+    "pack:win": "pnpm build:desktop && node scripts/distribute-win.mjs",
+    "pack:server": "pnpm build && node scripts/pack-server.mjs",
+    "dist:win": "pnpm pack:win"
+  },
+  "dependencies": {
+    "@fontsource/noto-sans-sc": "^5.3.1",
+    "cheerio": "^1.2.0",
+    "hls.js": "^1.7.4",
+    "mpegts.js": "^1.8.2",
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.0",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "typescript": "~5.9.0",
+    "vite": "^7.0.0",
+    "vue-tsc": "^3.0.0"
+  },
+  "build": {
+    "appId": "top.overpitted.desktop",
+    "productName": "OverPitted",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "plugins/f1-fetch.mjs",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "public/branding/overpitted-icon.ico"
+    },
+    "portable": {
+      "artifactName": "OverPitted.exe"
+    }
+  }
+}

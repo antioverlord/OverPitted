@@ -1,0 +1,16 @@
+node_modules/
+server-data/
+dist/
+dist-desktop/
+.cache/
+shot/
+*.local
+.DS_Store
+release/
+PROJECT_CONTEXT.md
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+

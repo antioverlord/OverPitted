@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>probe</title>
+    <style>
+      html, body, iframe { height: 100%; margin: 0; border: 0; display: block; width: 100%; }
+    </style>
+  </head>
+  <body>
+    <iframe id="f" src="/"></iframe>
+    <script>
+      // 截图/自动化用：?page=2 点侧边栏第 2 项；?race=china 选一站；?open=Verstappen 打开详情；?scale=1.5 设缩放。
+      const q = new URLSearchParams(location.search);
+      const f = document.getElementById("f");
+      f.addEventListener("load", () => {
+        const doc = f.contentWindow.document;
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        if (q.has("scale")) {
+          const cur = f.contentWindow.localStorage.getItem("overpitted.scale");
+          if (cur !== q.get("scale")) {
+            f.contentWindow.localStorage.setItem("overpitted.scale", q.get("scale"));
+            f.contentWindow.location.reload();
+            return;
+          }
+        }
+        setTimeout(async () => {
+          if (q.has("page")) {
+            doc.querySelectorAll("nav button")[Number(q.get("page")) - 1]?.click();
+            await wait(900);
+          }
+          if (q.has("click")) {
+            for (const word of q.get("click").split(",")) {
+              const btns = [...doc.querySelectorAll("button")];
+              btns.find((b) => (b.textContent ?? "").trim().includes(word))?.click();
+              await wait(600);
+            }
+          }
+          if (q.has("race")) {
+            const label = q.get("race");
+            const chips = [...doc.querySelectorAll(".picker .ui-chip")];
+            chips.find((c) => c.textContent?.toLowerCase().includes(label))?.click();
+            await wait(400);
+          }
+          if (q.has("open")) {
+            const cards = [...doc.querySelectorAll(".card")];
+            const hit = cards.find((c) => c.textContent?.toLowerCase().includes(q.get("open").toLowerCase()));
+            hit?.click();
+          }
+          if (q.has("full")) {
+            doc.querySelector(".topbar button[title='全屏']")?.click();
+          }
+          if (q.has("zoom")) {
+            const title = q.get("zoom") === "b" ? "放大数据流" : "放大主画面";
+            doc.querySelector(`button[title='${title}']`)?.click();
+          }
+        }, 2000);
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,43 @@
+{
+  "reference": "Pic/F1_tire_Pirelli_PZero_Pink.svg.webp",
+  "referenceSha256": "bcf8c5be1fc3d8c6a5f9a89432bd1d3512c0fdc772ef5b91e5e62296fa7ebea1",
+  "font": "src/assets/fonts/Formula1-Black.woff2",
+  "fontSha256": "e23a153f69bef86749c4cf6b71f7f8429fb8d8e3258b8c6b6aa8bd5b96045851",
+  "palette": {
+    "tyre": "#333333",
+    "sidewall": "#ffb3c3",
+    "rim": "#a8a8a8",
+    "spokes": "#7f7f7f"
+  },
+  "icoSizes": [
+    16,
+    24,
+    32,
+    48,
+    64,
+    128,
+    256
+  ],
+  "transparentOutsideAndWheelOpenings": true,
+  "rasterizer": "sharp 0.35.5 / SVG path outlines",
+  "fontTools": "4.69.1",
+  "pillow": "13.0.0",
+  "outputs": {
+    "overpitted-icon.ico": {
+      "sha256": "c057e659c2b9e0e6a9cc5583cdeeffc738839dd9788852cdc8531a9585c45f40",
+      "bytes": 75929
+    },
+    "overpitted-icon.png": {
+      "sha256": "73bc8fc1cbf890c0d8213b8a500e0382480fcb02885ce3588fd7d529b05f47f0",
+      "bytes": 90733
+    },
+    "overpitted-tire.png": {
+      "sha256": "7f52ad53aafcc31713801d725996006c29ee92ca72609b818eb97ee15bc2f02c",
+      "bytes": 80170
+    },
+    "overpitted-tire.svg": {
+      "sha256": "21f2f24e70633f2ad1ec4e6e3a514e381ed42c58454260d41e3470389a6d5ee7",
+      "bytes": 5844
+    }
+  }
+}

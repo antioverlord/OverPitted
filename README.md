@@ -2,11 +2,13 @@
 
 面向 F1 爱好者的桌面面板，把新闻、比赛日程、历史数据、直播、实时计时、赛事预测和数字卡片收藏放在一起。提供 Windows x64 免安装客户端，也可自行部署网页与在线服务。
 
+当前版本：**1.1.4**，更新内容见 [更新日志](CHANGELOG.md)。
+
 [下载客户端](https://github.com/antioverlord/OverPitted/releases) · [使用指南](docs/USER_GUIDE.md) · [部署说明](docs/ubuntu-deploy.md) · [第三方声明](public/THIRD_PARTY_NOTICES.md)
 
 ![OverPitted 日程与比赛时间](docs/screenshots/schedule.jpg)
 
-界面截图来自当前 1.1.3 Windows 客户端；[查看全部截图](docs/screenshots/README.md)。
+界面截图拍摄于 1.1.3 Windows 客户端；[查看全部截图](docs/screenshots/README.md)。
 
 ## 主要功能
 

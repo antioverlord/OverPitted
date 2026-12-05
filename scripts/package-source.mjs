@@ -11,7 +11,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const slash = value => value.replaceAll('\\', '/');
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const ROOT_FILES = Object.freeze([
-  '.gitignore', 'README.md', 'index.html', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml',
+  '.gitignore', 'README.md', 'CHANGELOG.md', 'index.html', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml',
   'tsconfig.json', 'vite.config.ts', 'open-admin.cmd', 'start-public.cmd', 'start-server.cmd',
 ]);
 const SOURCE_DIRECTORIES = Object.freeze(['src', 'electron', 'plugins', 'public', 'server', 'scripts']);

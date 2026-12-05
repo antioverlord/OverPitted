@@ -23,7 +23,7 @@ mkdirSync(out, { recursive: true });
 const profile = mkdtempSync(join(out, 'profile-'));
 app.setPath('userData', profile);
 const began = performance.now();
-const report = { target, archive, profile, reduced, checks: [], rendererErrors: [], requestedPageChunks: [] };
+const report = { target, archive, profile, reduced, checks: [], rendererErrors: [], requestedPageChunks: [], backgroundRequests: [] };
 const delay = ms => new Promise(resolveDelay => setTimeout(resolveDelay, ms));
 let finished = false;
 const watchdog = setTimeout(() => finish(1, 'Startup check timed out'), 90000);
@@ -55,6 +55,7 @@ app.on('browser-window-created', (_event, win) => {
   // The app observes media-query changes; show() waits for the preference below.
   // Keep the debugger attached so settings/gacha deep links retain the same mode.
   const pageChunks = new Set();
+  const backgroundSamples = [];
   const recordChunk = url => {
     const match = /\/([A-Za-z]+Page)-[^/]+\.js(?:[?#]|$)/.exec(url);
     if (!match || pageChunks.has(match[1])) return;
@@ -63,6 +64,14 @@ app.on('browser-window-created', (_event, win) => {
   };
   win.webContents.session.webRequest.onBeforeRequest((details, callback) => {
     recordChunk(details.url);
+    const url = new URL(details.url);
+    if (url.protocol === 'ovp:' && ['/f1/data', '/f1/season'].includes(url.pathname)) {
+      const sample = { path: url.pathname + url.search, atMs: Math.round(performance.now() - began) };
+      report.backgroundRequests.push(sample);
+      backgroundSamples.push(win.webContents.executeJavaScript(interactive).then(value => {
+        sample.interactive = value;
+      }).catch(error => { sample.error = String(error); }));
+    }
     callback({});
   });
   win.webContents.on('render-process-gone', (_event, details) => report.rendererErrors.push(details));
@@ -77,15 +86,25 @@ app.on('browser-window-created', (_event, win) => {
     const shutter = document.querySelector('.shutter');
     const title = shutter?.querySelector('.title b');
     const box = title?.getBoundingClientRect();
+    const logo = shutter?.querySelector('.startup-logo');
+    const logoBox = logo?.getBoundingClientRect();
+    const panel = shutter?.closest('.panel');
+    const letters = [...(title?.querySelectorAll('i') ?? [])];
     const main = document.querySelector('.main');
     const side = document.querySelector('.side');
     return {
-      brand: title?.textContent,
+      brand: title?.getAttribute('aria-label') ?? title?.textContent,
+      logoReady: !!logo && logo.complete && logo.naturalWidth > 0,
+      logoFits: !!logoBox && logoBox.left >= 0 && logoBox.right <= innerWidth && logoBox.top >= 0 && logoBox.bottom <= innerHeight,
+      lettersVisible: letters.map(letter => letter.textContent).join('') === 'verPitted' && letters.every(letter => getComputedStyle(letter).opacity === '1'),
+      logoReplacesO: title?.firstElementChild === logo && !!logoBox && !!box && Math.abs((logoBox.top + logoBox.bottom - box.top - box.bottom) / 2) < 2,
+      lettersStatic: letters.length > 0 && letters.every(letter => getComputedStyle(letter).animationName === 'none'),
+      panelOpacity: panel && getComputedStyle(panel).opacity,
       visible: !!shutter && getComputedStyle(shutter).visibility === 'visible',
       opening: !!shutter?.classList.contains('opening'),
       inert: main?.inert,
       sideInert: side?.inert,
-      fits: !!box && box.left >= 0 && box.right <= innerWidth,
+      fits: !!box && box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight,
       page: document.querySelector('h1')?.textContent,
       selected: document.querySelector('.side nav button[aria-current="page"]')?.getAttribute('aria-label'),
       reduced: matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -142,13 +161,23 @@ app.on('browser-window-created', (_event, win) => {
       assert.equal(hidden.sideInert, true);
       assert.equal(hidden.brand, 'OverPitted');
       assert.equal(hidden.fits, true);
+      assert.equal(hidden.logoReady, true, 'the startup logo has decoded');
+      assert.equal(hidden.logoReplacesO, true, 'the tire replaces the first O on the same line');
+      assert.equal(hidden.logoFits, true, 'the startup logo is not clipped');
+      assert.equal(hidden.lettersVisible, true, 'every brand letter is fully visible');
+      assert.equal(hidden.lettersStatic, true, 'the brand does not wait for staggered letter animation');
+      assert.equal(hidden.panelOpacity, '1', 'the desktop panel does not fade in over the brand');
       assert.equal(hidden.reduced, reduced, 'requested motion mode is effective');
+      assert.deepEqual(report.backgroundRequests, [], 'F1 data and season synchronization must not start behind the startup cover');
       report.hiddenState = hidden;
-      report.checks.push('brand covers the inert interface throughout the delayed show');
+      report.checks.push('decoded logo and complete static brand cover the inert interface throughout the delayed show');
 
       const shownAt = performance.now();
       win.showInactive();
       assert.equal(win.isVisible(), true);
+      writeFileSync(join(out, 'startup-brand.jpg'), (await win.webContents.capturePage()).toJPEG(85));
+      report.brandCapture = 'startup-brand.jpg';
+      report.timingNote = 'This visual smoke includes screenshot capture; use the separate startup benchmark for timing.';
       // News may be offline; its actual page and navigation must still be usable.
       await ready('news', 1000);
       report.enteredAfterShowMs = Math.round(performance.now() - shownAt);
@@ -161,6 +190,12 @@ app.on('browser-window-created', (_event, win) => {
       cleanRenderer();
       report.startupPageChunks = [...pageChunks];
       report.checks.push('news is interactive within 1000 ms without loading live, data, profile or settings chunks');
+      const backgroundDeadline = performance.now() + 3000;
+      while (!report.backgroundRequests.some(request => request.path === '/f1/data') && performance.now() < backgroundDeadline) await delay(20);
+      assert.ok(report.backgroundRequests.some(request => request.path === '/f1/data'), 'background F1 synchronization starts after startup');
+      await Promise.all(backgroundSamples);
+      assert.ok(report.backgroundRequests.every(request => request.interactive === true), 'F1 synchronization requests begin with an interactive interface');
+      report.checks.push('F1 data and season synchronization wait until the first page is interactive');
 
       // Cold navigation must load the corresponding actual bundled chunk.
       for (const page of ['data', 'profile', 'settings', 'live']) {

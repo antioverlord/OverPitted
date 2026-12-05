@@ -37,7 +37,11 @@ test('HTML cache follows an override assigned after module import without writin
     const first = await fetchCircuit(2026, 'cache-regression-circuit');
     assert.equal(first.length, '5.678'); assert.equal(first.laps, '55');
     assert.equal(readFileSync(join(firstRoot, 'f1', name), 'utf8'), '<main>Circuit Length 5.678 km Number of Laps 55</main>');
+    let otherWorkRan = false;
+    const otherWork = new Promise(resolve => setImmediate(() => { otherWorkRan = true; resolve(); }));
     assert.deepEqual(await fetchCircuit(2026, 'cache-regression-circuit'), first);
+    assert.equal(otherWorkRan, true, 'a cache hit yields to queued main-process work before parsing completes');
+    await otherWork;
     assert.equal(fetches, 1, 'the override cache is also used for reads');
     assert.equal(existsSync(join(process.cwd(), '.cache')), false, 'release cwd must not receive a cache directory');
 

@@ -4,7 +4,9 @@
  */
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { setImmediate as yieldToEventLoop } from "node:timers/promises";
 import { load } from "cheerio";
 import { colorForTeam } from "./team-colors.mjs";
 import { CIRCUIT_PHOTOS } from "./circuit-photos.mjs";
@@ -98,7 +100,13 @@ function cachePath(url) {
 async function getHtml(url, { cache = true, retries = 2 } = {}) {
   if (cache) {
     const p = cachePath(url);
-    if (existsSync(p)) return readFileSync(p, "utf8");
+    if (existsSync(p)) {
+      const html = await readFile(p, "utf8");
+      // A warm cache can contain hundreds of pages. Let window IPC and local
+      // resource requests run before the caller synchronously parses each page.
+      await yieldToEventLoop();
+      return html;
+    }
   }
   let lastErr;
   for (let i = 0; i <= retries; i++) {
@@ -113,6 +121,7 @@ async function getHtml(url, { cache = true, retries = 2 } = {}) {
         mkdirSync(cacheDir(), { recursive: true });
         writeFileSync(cachePath(url), html);
       }
+      await yieldToEventLoop();
       return html;
     } catch (e) {
       lastErr = e;

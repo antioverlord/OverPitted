@@ -91,7 +91,10 @@ defineExpose({ hold, cover, reveal, rewind });
     <div ref="under" class="band under"></div>
     <div ref="over" class="band over">
       <span :key="take" class="title">
-        <b><i v-for="(c, n) in [...title]" :key="n" :style="{ '--n': n }">{{ c }}</i></b>
+        <b :aria-label="opening ? title : undefined">
+          <img v-if="opening" class="startup-logo" src="/branding/overpitted-tire.svg?v=1.1.3" alt="" width="96" height="96" />
+          <i v-for="(c, n) in [...(opening ? title.slice(1) : title)]" :key="n" :style="{ '--n': n }">{{ c }}</i>
+        </b>
         <small v-if="label">{{ label }}</small>
       </span>
     </div>
@@ -120,7 +123,17 @@ defineExpose({ hold, cover, reveal, rewind });
   left: 50%;
 }
 .opening .title b {
+  align-items: center;
   font-size: clamp(32px, 8cqw, 112px);
+}
+.opening .title i {
+  animation: none;
+}
+.startup-logo {
+  width: .9em;
+  height: .9em;
+  flex-shrink: 0;
+  margin-right: .02em;
 }
 .band {
   position: absolute;

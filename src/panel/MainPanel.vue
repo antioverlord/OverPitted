@@ -13,7 +13,7 @@ import { availableCoins } from "../stores/gacha";
 import { online, refreshOnline } from '../stores/multiplayer';
 import { playPageTurn, preloadPageTurnSound } from '../ui/page-turn-sound';
 
-const emit = defineEmits<{ minimize: [] }>();
+const emit = defineEmits<{ minimize: []; ready: [] }>();
 // Only the requested page loads during startup. Shared stores still initialize before interaction.
 const pageLoaders = {
   news: () => import("../pages/NewsPage.vue"),
@@ -214,6 +214,8 @@ onMounted(async () => {
   settleAll();
   turning.value = true;
   try {
+    // Fetch the initial page while the native window is preparing its first frame.
+    void loadPage(ui.page);
     await window.ovp?.whenVisible?.();
     if (!alive) return;
     shutter.value?.hold();
@@ -222,7 +224,10 @@ onMounted(async () => {
     opening.value = false;
     turning.value = false;
   }
-  if (alive) lightUp();
+  if (alive) {
+    lightUp();
+    emit('ready');
+  }
 });
 onBeforeUnmount(() => {
   alive = false;

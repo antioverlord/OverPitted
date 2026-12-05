@@ -1,23 +1,29 @@
 <script setup lang="ts">
-import { onMounted } from "vue";
 import MainPanel from "./panel/MainPanel.vue";
 import { closePanel, isDesktop, openPanel, ui } from "./stores/ui";
 import { boot } from "./stores/f1";
 import { refreshOnline } from './stores/multiplayer';
+import { initSeason } from './stores/season';
 
-// 启动时先试本地实时接口（dev），失败就用随包快照，然后探一次官网。
-onMounted(() => {
-  void boot();
-  void refreshOnline().catch(() => { /* Prediction pages show connection state and retry automatically. */ });
-});
+// Cached HTML parsing can be expensive. Start background updates after the first page is usable.
+let syncStarted = false;
+function startBackgroundSync() {
+  if (syncStarted) return;
+  syncStarted = true;
+  setTimeout(() => {
+    if (ui.page !== 'admin') void initSeason();
+    void boot();
+    void refreshOnline().catch(() => { /* Prediction pages show connection state and retry automatically. */ });
+  }, 0);
+}
 </script>
 
 <template>
   <div class="desk">
     <div v-if="!isDesktop" class="wall" aria-hidden="true"></div>
 
-    <Transition name="panel" appear>
-      <MainPanel v-if="ui.panelOpen" @minimize="closePanel" />
+    <Transition name="panel" :appear="!isDesktop">
+      <MainPanel v-if="ui.panelOpen" @minimize="closePanel" @ready="startBackgroundSync" />
     </Transition>
 
     <button v-if="!ui.panelOpen && !isDesktop" type="button" class="relaunch ui-btn primary large" @click="openPanel()">

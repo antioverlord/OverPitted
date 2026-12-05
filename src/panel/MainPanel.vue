@@ -1,12 +1,6 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { NAV, type PageId } from "../pages/pages";
-import SchedulePage from "../pages/SchedulePage.vue";
-import DataPage from "../pages/DataPage.vue";
-import PredictPage from "../pages/PredictPage.vue";
-import RankPage from "../pages/RankPage.vue";
-import ProfilePage from "../pages/ProfilePage.vue";
-import SettingsPage from "../pages/SettingsPage.vue";
 import PageShutter from "./PageShutter.vue";
 import Icon from "../ui/Icon.vue";
 import { EASE_OUT, nextFrame, rise } from "../ui/motion";
@@ -20,13 +14,32 @@ import { online, refreshOnline } from '../stores/multiplayer';
 import { playPageTurn, preloadPageTurnSound } from '../ui/page-turn-sound';
 
 const emit = defineEmits<{ minimize: [] }>();
-// HLS/FLV 播放器只在进入直播页时加载，避免拖慢软件启动。
-const LivePage = defineAsyncComponent(() => import("../pages/LivePage.vue"));
-const NewsPage = defineAsyncComponent(() => import("../pages/NewsPage.vue"));
-const TimingPage = defineAsyncComponent(() => import("../pages/TimingPage.vue"));
-// The desktop build discards this import and the entire administration dependency graph.
-const AdminPage = __OVP_DESKTOP__ ? null : defineAsyncComponent(() => import("../pages/AdminPage.vue"));
-const GachaPage = defineAsyncComponent(() => import("../pages/GachaPage.vue"));
+// Only the requested page loads during startup. Shared stores still initialize before interaction.
+const pageLoaders = {
+  news: () => import("../pages/NewsPage.vue"),
+  schedule: () => import("../pages/SchedulePage.vue"),
+  data: () => import("../pages/DataPage.vue"),
+  profile: () => import("../pages/ProfilePage.vue"),
+  live: () => import("../pages/LivePage.vue"),
+  timing: () => import("../pages/TimingPage.vue"),
+  predict: () => import("../pages/PredictPage.vue"),
+  gacha: () => import("../pages/GachaPage.vue"),
+  rank: () => import("../pages/RankPage.vue"),
+  settings: () => import("../pages/SettingsPage.vue"),
+  // The desktop build discards the entire administration dependency graph.
+  admin: __OVP_DESKTOP__ ? null : () => import("../pages/AdminPage.vue"),
+};
+const NewsPage = defineAsyncComponent(pageLoaders.news);
+const SchedulePage = defineAsyncComponent(pageLoaders.schedule);
+const DataPage = defineAsyncComponent(pageLoaders.data);
+const ProfilePage = defineAsyncComponent(pageLoaders.profile);
+const LivePage = defineAsyncComponent(pageLoaders.live);
+const TimingPage = defineAsyncComponent(pageLoaders.timing);
+const PredictPage = defineAsyncComponent(pageLoaders.predict);
+const GachaPage = defineAsyncComponent(pageLoaders.gacha);
+const RankPage = defineAsyncComponent(pageLoaders.rank);
+const SettingsPage = defineAsyncComponent(pageLoaders.settings);
+const AdminPage = pageLoaders.admin && defineAsyncComponent(pageLoaders.admin);
 
 // ---- 大小与位置：窗口化时 1180×780 以内，全屏时铺满视口。
 const size = computed(() =>
@@ -74,7 +87,8 @@ function up(e: PointerEvent) {
 }
 
 // ---- 换页
-const shown = ref<PageId>(ui.page);
+const shown = ref<PageId | null>(null);
+const pageLoadFailed = ref(false);
 const nextNav = computed(() => NAV.find((n) => n.id === ui.page) ?? NAV[0]!);
 const shutter = ref<InstanceType<typeof PageShutter>>();
 const body = ref<HTMLElement>();
@@ -86,14 +100,31 @@ const turning = ref(false);
 const timingExpanded = ref(false);
 let alive = true;
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const OPEN_TIMING = { dwell: 1200, rise: 150 };
+const OPEN_TIMING = { dwell: 0, rise: 0 };
 const TURN_TIMING = { dwell: 50, rise: 80 };
+
+async function loadPage(target: PageId): Promise<boolean> {
+  const loader = pageLoaders[target];
+  if (!loader) return false;
+  try {
+    await loader();
+    return true;
+  } catch {
+    return false;
+  }
+}
+const reloadPage = () => location.reload();
 
 async function settle(opening = false) {
   const { dwell, rise: riseDelay } = opening ? OPEN_TIMING : TURN_TIMING;
   while (alive) {
+    const target = ui.page;
+    const loaded = await loadPage(target);
+    if (!alive) return;
+    if (target !== ui.page) continue;
     const covered = performance.now();
-    shown.value = ui.page;
+    pageLoadFailed.value = !loaded;
+    shown.value = target;
     await nextTick();
     await nextFrame();
     if (!alive) return;
@@ -110,7 +141,12 @@ async function turnPage() {
   }
   if (ui.page === shown.value) return;
   if (reducedMotion.value) {
-    shown.value = ui.page;
+    const target = ui.page;
+    const loaded = await loadPage(target);
+    if (alive && target === ui.page) {
+      pageLoadFailed.value = !loaded;
+      shown.value = target;
+    }
     return;
   }
   turning.value = true;
@@ -259,7 +295,12 @@ const winClose = () => (window.ovp ? window.ovp.close() : closePanel());
         </div>
 
         <main ref="body" class="body">
-          <NewsPage v-if="shown === 'news'" />
+          <div v-if="pageLoadFailed" class="page-load-error" role="alert">
+            <h2>页面加载失败</h2>
+            <p>请重新加载，或从侧栏打开其他页面。</p>
+            <button type="button" class="ui-btn primary" @click="reloadPage">重新加载</button>
+          </div>
+          <NewsPage v-else-if="shown === 'news'" />
           <SchedulePage v-else-if="shown === 'schedule'" />
           <LivePage v-else-if="shown === 'live'" />
           <TimingPage v-else-if="shown === 'timing'" v-model:expanded="timingExpanded" :active="ui.page === 'timing' && !opening && !turning" />
@@ -269,7 +310,7 @@ const winClose = () => (window.ovp ? window.ovp.close() : closePanel());
           <RankPage v-else-if="shown === 'rank'" />
           <AdminPage v-else-if="shown === 'admin' && !isDesktop" />
           <ProfilePage v-else-if="shown === 'profile'" />
-          <SettingsPage v-else />
+          <SettingsPage v-else-if="shown === 'settings'" />
         </main>
       </div>
 
@@ -451,6 +492,18 @@ const winClose = () => (window.ovp ? window.ovp.close() : closePanel());
   overflow: hidden;
   margin-left: var(--side-w);
 }
+.page-load-error {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+}
+.page-load-error h2 { font-size: 20px; }
+.page-load-error p { color: var(--ink-2); }
 .panel-overlay {
   position: absolute;
   inset: 0;

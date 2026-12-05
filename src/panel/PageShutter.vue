@@ -10,7 +10,7 @@ defineProps<{ title: string; label: string; opening?: boolean }>();
 const LEFT = "translateX(-112%)";
 const HOME = "translateX(0)";
 const RIGHT = "translateX(112%)";
-const OPEN = { revealMs: 420, lagMs: 44 };
+const OPEN = { revealMs: 180, lagMs: 0 };
 const TURN = { revealMs: 420, lagMs: 44 };
 const COVER_MS = 420;
 

@@ -17,7 +17,7 @@ const ROOT_FILES = Object.freeze([
 const SOURCE_DIRECTORIES = Object.freeze(['src', 'electron', 'plugins', 'public', 'server', 'scripts']);
 // Only reviewed, general documentation is published. Local deployment notes are replaced below.
 const DOC_FILES = Object.freeze([
-  'USER_GUIDE.md', 'asoultappo-resonance.json', 'card-effects.md', 'multiplayer.md', 'redeem-codes.md', 'server-assets.md',
+  'USER_GUIDE.md', 'asoultappo-resonance.json', 'card-effects.md', 'multiplayer.md', 'redeem-codes.md', 'server-assets.md', 'startup-and-rust.md',
   'screenshots/README.md', 'screenshots/schedule.jpg', 'screenshots/data.jpg', 'screenshots/profile.jpg',
   'screenshots/live.jpg', 'screenshots/predict.jpg', 'screenshots/gacha.jpg', 'screenshots/collection.jpg', 'screenshots/settings.jpg',
 ]);

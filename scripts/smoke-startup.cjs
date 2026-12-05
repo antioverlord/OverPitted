@@ -1,84 +1,228 @@
-// 检查实际打包程序：即使窗口延迟显示，品牌仍完整停留，之后进入新闻。
-const { app } = require("electron");
-const assert = require("node:assert/strict");
-const { mkdirSync, writeFileSync } = require("node:fs");
-const { resolve } = require("node:path");
-const reduced = process.argv.includes("--reduced-motion");
-const out = resolve(".cache/startup-smoke", reduced ? "reduced" : "normal");
+// Run the actual portable ASAR normally and again with --reduced-motion.
+// Example: electron scripts/smoke-startup.cjs --target <portable-directory>
+const { app } = require('electron');
+const assert = require('node:assert/strict');
+const { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } = require('node:fs');
+const { join, resolve } = require('node:path');
+
+const root = resolve(__dirname, '..');
+const metadata = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+const argument = name => {
+  const index = process.argv.indexOf(name);
+  if (index < 0) return undefined;
+  const value = process.argv[index + 1];
+  assert.ok(value && !value.startsWith('--'), `${name} requires a value`);
+  return value;
+};
+const reduced = process.argv.includes('--reduced-motion');
+const target = resolve(argument('--target') || join(root, '..', `OverPitted-${metadata.version}-Windows-x64`, 'OverPitted'));
+const archive = join(target, 'resources', 'app.asar');
+const out = join(root, '.cache', 'startup-smoke', reduced ? 'reduced' : 'normal');
 mkdirSync(out, { recursive: true });
-app.setPath("userData", resolve(out, "profile"));
-if (reduced) app.commandLine.appendSwitch("force-prefers-reduced-motion", "reduce");
+// Each run gets an empty profile without altering real accounts or balances.
+const profile = mkdtempSync(join(out, 'profile-'));
+app.setPath('userData', profile);
 const began = performance.now();
-const report = { reduced, checks: [] };
-const delay = (ms) => new Promise((r) => setTimeout(r, ms));
-const watchdog = setTimeout(() => finish(1, "Startup test timed out"), 30000);
+const report = { target, archive, profile, reduced, checks: [], rendererErrors: [], requestedPageChunks: [] };
+const delay = ms => new Promise(resolveDelay => setTimeout(resolveDelay, ms));
+let finished = false;
+const watchdog = setTimeout(() => finish(1, 'Startup check timed out'), 90000);
 function finish(code, error) {
+  if (finished) return;
+  finished = true;
   clearTimeout(watchdog);
-  writeFileSync(resolve(out, "result.json"), JSON.stringify({ ...report, passed: code === 0, error }, null, 2));
+  writeFileSync(join(out, 'result.json'), JSON.stringify({ ...report, passed: code === 0, error }, null, 2));
   app.exit(code);
 }
-app.on("browser-window-created", (_event, win) => {
-  let liveRequested = false;
+
+let mainWindowSeen = false;
+app.on('browser-window-created', (_event, win) => {
+  if (mainWindowSeen) return;
+  mainWindowSeen = true;
+  win.webContents.setAudioMuted(true);
+  // Chromium treats force-prefers-reduced-motion as a presence flag. CDP can
+  // explicitly select either mode and retains it across this window's deep links.
+  const motionMedia = reduced ? 'reduce' : 'no-preference';
+  const mediaReady = (async () => {
+    win.webContents.debugger.attach('1.3');
+    await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value: motionMedia }],
+    });
+    report.motionMedia = motionMedia;
+  })();
+  void mediaReady.catch(error => finish(1, String(error.stack || error)));
+  // Initial navigation must start before awaiting CDP, which may need its renderer.
+  // The app observes media-query changes; show() waits for the preference below.
+  // Keep the debugger attached so settings/gacha deep links retain the same mode.
+  const pageChunks = new Set();
+  const recordChunk = url => {
+    const match = /\/([A-Za-z]+Page)-[^/]+\.js(?:[?#]|$)/.exec(url);
+    if (!match || pageChunks.has(match[1])) return;
+    pageChunks.add(match[1]);
+    report.requestedPageChunks.push({ page: match[1], atMs: Math.round(performance.now() - began) });
+  };
   win.webContents.session.webRequest.onBeforeRequest((details, callback) => {
-    if (/LivePage-.*\.js/.test(details.url)) liveRequested = true;
+    recordChunk(details.url);
     callback({});
   });
-  const js = (code) => win.webContents.executeJavaScript(code);
+  win.webContents.on('render-process-gone', (_event, details) => report.rendererErrors.push(details));
+  win.webContents.on('console-message', (_event, details) => {
+    if (/Uncaught|Unhandled.*Error|Unhandled Promise Rejection|Failed to fetch dynamically imported module|Failed to load module script/i.test(details.message)) {
+      report.rendererErrors.push(details.message);
+    }
+  });
+
+  const js = code => win.webContents.executeJavaScript(code);
   const state = () => js(`(() => {
     const shutter = document.querySelector('.shutter');
     const title = shutter?.querySelector('.title b');
     const box = title?.getBoundingClientRect();
+    const main = document.querySelector('.main');
+    const side = document.querySelector('.side');
     return {
       brand: title?.textContent,
       visible: !!shutter && getComputedStyle(shutter).visibility === 'visible',
-      opening: shutter?.classList.contains('opening'),
-      inert: document.querySelector('.main')?.inert,
+      opening: !!shutter?.classList.contains('opening'),
+      inert: main?.inert,
+      sideInert: side?.inert,
       fits: !!box && box.left >= 0 && box.right <= innerWidth,
-      page: document.querySelector('h1')?.textContent
+      page: document.querySelector('h1')?.textContent,
+      selected: document.querySelector('.side nav button[aria-current="page"]')?.getAttribute('aria-label'),
+      reduced: matchMedia('(prefers-reduced-motion: reduce)').matches
     };
   })()`);
-  win.show = async () => {
-    try {
+  const wait = async (condition, label, timeout = 10000) => {
+    const deadline = performance.now() + timeout;
+    while (performance.now() <= deadline) {
+      if (await js(condition)) return;
+      await delay(20);
+    }
+    throw new Error(`${label} timed out after ${timeout} ms; state=${JSON.stringify(await state())}`);
+  };
+  const interactive = `(() => {
+    const main = document.querySelector('.main'), side = document.querySelector('.side');
+    const shutter = document.querySelector('.shutter');
+    return !!main && !!side && !!shutter && !main.inert && !side.inert
+      && !shutter.classList.contains('opening') && getComputedStyle(shutter).visibility === 'hidden';
+  })()`;
+  const pages = {
+    news: { label: '新闻', chunk: 'NewsPage', ready: "!!document.querySelector('.news-page')" },
+    data: { label: '数据', chunk: 'DataPage', ready: "document.querySelector('h1')?.textContent === '数据'" },
+    profile: { label: '介绍', chunk: 'ProfilePage', ready: "!!document.querySelector('.card.driver')" },
+    settings: { label: '设置', chunk: 'SettingsPage', ready: "!!document.querySelector('[data-testid=settings-account]') && document.querySelectorAll('.theme').length > 0" },
+    live: { label: '直播', chunk: 'LivePage', ready: "document.querySelectorAll('video').length === 2" },
+    gacha: { label: '抽卡', chunk: 'GachaPage', ready: "!!document.querySelector('.gacha-page [data-testid=gacha-draw-one]') && !!document.querySelector('[data-testid=gacha-draw-ten]')" },
+  };
+  const selected = page => `document.querySelector('.side nav button[aria-current="page"]')?.getAttribute('aria-label') === ${JSON.stringify(pages[page].label)}`;
+  const ready = (page, timeout) => wait(`${interactive} && (${pages[page].ready}) && (${selected(page)})`, `${page} becomes interactive`, timeout);
+  const click = page => js(`(() => {
+    const button = document.querySelector(${JSON.stringify(`.side nav button[aria-label="${pages[page].label}"]`)});
+    if (!button || button.closest('[inert]')) throw new Error('Navigation is unavailable');
+    button.click();
+  })()`);
+  const collectResourceChunks = async () => {
+    for (const url of await js("performance.getEntriesByType('resource').map(entry => entry.name)")) recordChunk(url);
+  };
+  const cleanRenderer = () => assert.deepEqual(report.rendererErrors, [], 'no uncaught renderer or page chunk error');
+
+  let started = false;
+  win.show = () => {
+    if (started) return;
+    started = true;
+    void (async () => {
       report.readyMs = Math.round(performance.now() - began);
-      // 模拟系统繁忙，窗口比渲染器晚 1.8 秒显示。
+      await mediaReady;
+      // Simulate a busy system: rendering finishes before the real window is shown.
       await delay(1800);
       const hidden = await state();
+      assert.equal(win.isVisible(), false, 'window is still hidden during the imposed delay');
       assert.equal(hidden.opening, true);
-      assert.equal(hidden.brand, "OverPitted");
-      report.checks.push("brand remains pending while window is hidden");
-      win.showInactive();
+      assert.equal(hidden.visible, true);
+      assert.equal(hidden.inert, true);
+      assert.equal(hidden.sideInert, true);
+      assert.equal(hidden.brand, 'OverPitted');
+      assert.equal(hidden.fits, true);
+      assert.equal(hidden.reduced, reduced, 'requested motion mode is effective');
+      report.hiddenState = hidden;
+      report.checks.push('brand covers the inert interface throughout the delayed show');
+
       const shownAt = performance.now();
-      await delay(750);
-      const visible = await state();
-      assert.equal(visible.visible, true);
-      assert.equal(visible.brand, "OverPitted");
-      assert.equal(visible.inert, true);
-      assert.equal(visible.fits, true);
-      assert.equal(liveRequested, false);
-      writeFileSync(resolve(out, "brand.png"), (await win.webContents.capturePage()).toPNG());
-      await delay(Math.max(0, 1050 - (performance.now() - shownAt)));
-      assert.equal((await state()).opening, true);
-      report.checks.push("brand remains visible for over one second after window shows");
-      for (let i = 0; i < 50 && (await state()).opening; i++) await delay(100);
-      const entered = await state();
-      assert.equal(entered.opening, false);
-      assert.equal(entered.visible, false);
-      assert.equal(entered.inert, false);
-      assert.equal(entered.page, "新闻");
+      win.showInactive();
+      assert.equal(win.isVisible(), true);
+      // News may be offline; its actual page and navigation must still be usable.
+      await ready('news', 1000);
       report.enteredAfterShowMs = Math.round(performance.now() - shownAt);
-      report.checks.push("news becomes interactive after brand reveal");
-      await js("document.querySelector('nav button[aria-label=直播]').click()");
-      for (let i = 0; i < 50; i++) {
-        if (await js("document.querySelectorAll('video').length === 2 && getComputedStyle(document.querySelector('.shutter')).visibility === 'hidden'")) break;
-        await delay(100);
+      assert.ok(performance.now() - shownAt <= 1000, 'news becomes interactive within 1000 ms after show');
+      await collectResourceChunks();
+      assert.ok(pageChunks.has('NewsPage'), 'startup loads the real news page chunk');
+      for (const page of ['live', 'data', 'profile', 'settings']) {
+        assert.equal(pageChunks.has(pages[page].chunk), false, `${pages[page].chunk} is not requested during startup`);
       }
-      assert.equal(await js("document.querySelectorAll('video').length"), 2);
-      assert.equal(liveRequested, true);
-      report.checks.push("live player chunk loads successfully on navigation");
+      cleanRenderer();
+      report.startupPageChunks = [...pageChunks];
+      report.checks.push('news is interactive within 1000 ms without loading live, data, profile or settings chunks');
+
+      // Cold navigation must load the corresponding actual bundled chunk.
+      for (const page of ['data', 'profile', 'settings', 'live']) {
+        await click(page);
+        await ready(page);
+        await collectResourceChunks();
+        assert.ok(pageChunks.has(pages[page].chunk), `${pages[page].chunk} loads when selected`);
+        cleanRenderer();
+        report.checks.push(`${page} lazy page loads and becomes interactive`);
+      }
+
+      // Multiple selections during a cover/reveal must settle on the last one.
+      for (const page of ['data', 'profile', 'settings', 'live', 'news']) {
+        await click(page);
+        await delay(60);
+      }
+      await ready('news');
+      // Interrupt the reveal phase as well as the initial cover phase.
+      if (!reduced) {
+        await click('data');
+        await wait(`(${pages.data.ready}) && getComputedStyle(document.querySelector('.shutter')).visibility === 'visible'`, 'data renders behind the transition');
+        await delay(100);
+        for (const page of ['profile', 'settings', 'gacha']) {
+          await click(page);
+          await delay(45);
+        }
+        await ready('gacha');
+      }
+      cleanRenderer();
+      report.checks.push('rapid navigation settles on the final page without a stuck shutter or inert interface');
+
+      for (const page of ['settings', 'gacha']) {
+        await win.loadURL(`ovp://app/?page=${page}`);
+        await ready(page);
+        assert.equal(await js("new URLSearchParams(location.search).get('page')"), page);
+        assert.equal((await state()).reduced, reduced);
+        // Real navigation must still work after initialization through a deep link.
+        await click('news');
+        await ready('news');
+        cleanRenderer();
+        report.checks.push(`${page} deep link initializes and subsequent navigation remains interactive`);
+      }
+      await collectResourceChunks();
+      cleanRenderer();
       finish(0);
-    } catch (e) {
-      finish(1, String(e.stack || e));
-    }
+    })().catch(async error => {
+      try {
+        report.failureState = await state();
+        writeFileSync(join(out, 'failure.jpg'), (await win.webContents.capturePage()).toJPEG(78));
+      } catch { /* Preserve the original failure if the renderer has stopped. */ }
+      finish(1, String(error.stack || error));
+    });
   };
 });
-require("../release/OverPitted/resources/app/main.cjs");
+
+try {
+  assert.ok(existsSync(archive), `Portable ASAR not found: ${archive}`);
+  const packaged = JSON.parse(readFileSync(join(archive, 'package.json'), 'utf8'));
+  report.version = packaged.version;
+  assert.equal(packaged.version, metadata.version, 'test the current project version');
+  assert.equal(packaged.main, 'main.cjs');
+  require(join(archive, 'main.cjs'));
+} catch (error) {
+  finish(1, String(error.stack || error));
+}

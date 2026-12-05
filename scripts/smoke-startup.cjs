@@ -179,9 +179,9 @@ app.on('browser-window-created', (_event, win) => {
       report.brandCapture = 'startup-brand.jpg';
       report.timingNote = 'This visual smoke includes screenshot capture; use the separate startup benchmark for timing.';
       // News may be offline; its actual page and navigation must still be usable.
-      await ready('news', 1000);
+      await ready('news', 1500);
       report.enteredAfterShowMs = Math.round(performance.now() - shownAt);
-      assert.ok(performance.now() - shownAt <= 1000, 'news becomes interactive within 1000 ms after show');
+      assert.ok(performance.now() - shownAt <= 1500, 'news becomes interactive within 1500 ms after the requested brand dwell');
       await collectResourceChunks();
       assert.ok(pageChunks.has('NewsPage'), 'startup loads the real news page chunk');
       for (const page of ['live', 'data', 'profile', 'settings']) {
@@ -189,7 +189,7 @@ app.on('browser-window-created', (_event, win) => {
       }
       cleanRenderer();
       report.startupPageChunks = [...pageChunks];
-      report.checks.push('news is interactive within 1000 ms without loading live, data, profile or settings chunks');
+      report.checks.push('news is interactive within 1500 ms without loading live, data, profile or settings chunks');
       const backgroundDeadline = performance.now() + 3000;
       while (!report.backgroundRequests.some(request => request.path === '/f1/data') && performance.now() < backgroundDeadline) await delay(20);
       assert.ok(report.backgroundRequests.some(request => request.path === '/f1/data'), 'background F1 synchronization starts after startup');

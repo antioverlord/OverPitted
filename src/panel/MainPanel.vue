@@ -100,7 +100,7 @@ const turning = ref(false);
 const timingExpanded = ref(false);
 let alive = true;
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const OPEN_TIMING = { dwell: 0, rise: 0 };
+const OPEN_TIMING = { dwell: 700, rise: 0 };
 const TURN_TIMING = { dwell: 50, rise: 80 };
 
 async function loadPage(target: PageId): Promise<boolean> {

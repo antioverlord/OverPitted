@@ -456,24 +456,12 @@ async function qualitySelection() {
 }
 
 async function danmakuPlayback() {
-  await reload({version:4,...defaults,libraryOpen:false,layout:'split',volumes:{a:37,b:64},danmaku:{enabled:false,source:'b',offset:0}});
+  // Timing assertions require spare tracks; compact/reduced-motion admission
+  // deliberately drops screen comments when every complete row is occupied.
+  win.setContentSize(1280,860);
+  await reload({version:4,...defaults,libraryOpen:false,layout:'split',volumes:{a:37,b:64},danmaku:{enabled:false,source:'b',offset:0,area:100}});
   await fixture();
-  await js(`(() => {
-    const original=window.fetch; window.liveTestRestoreFetch=()=>{window.fetch=original;}; window.liveTestChat=[];
-    window.fetch=(input,...args)=>{
-      const url=new URL(String(input),location.href);
-      if(url.pathname!=='/f1/danmaku') return original(input,...args);
-      const stream={url:url.searchParams.get('url'),aborted:false,send:null};
-      const body=new ReadableStream({start(controller){
-        stream.send=message=>controller.enqueue(new TextEncoder().encode('data: '+JSON.stringify(message)+'\\n\\n'));
-        args[0]?.signal?.addEventListener('abort',()=>{stream.aborted=true;controller.error(new DOMException('Aborted','AbortError'));},{once:true});
-      }});
-      window.liveTestChat.push(stream);
-      stream.send({type:'status',state:'connected'});
-      return Promise.resolve(new Response(body,{headers:{'Content-Type':'text/event-stream'}}));
-    };
-    window.liveTestSendChat=(text,id=text)=>window.liveTestChat.at(-1).send({type:'message',id,text,user:'测试观众',color:'#ffffff',timestamp:Date.now()+20});
-  })()`);
+  await chatFixture();
   try {
     await click('.danmaku-button');
     await click('.danmaku-switch input');
@@ -482,10 +470,11 @@ async function danmakuPlayback() {
     await wait("document.querySelector('.danmaku-layer').textContent.includes('正在比赛')");
     await click(card('b')+' .playback-button');
     await wait("document.querySelector('.danmaku-layer').classList.contains('paused')");
+    const pausedX=await js("document.querySelector('.danmaku-message').getBoundingClientRect().x");
     await js("window.liveTestSendChat('暂停后应等待')");
     await delay(1100);
     assert.equal(await js("document.querySelector('.danmaku-layer').textContent.includes('暂停后应等待')"),false,'incoming comments wait while followed video is paused');
-    assert.equal(await js("getComputedStyle(document.querySelector('.danmaku-message')).animationPlayState"),'paused');
+    assert.ok(Math.abs(await js("document.querySelector('.danmaku-message').getBoundingClientRect().x")-pausedX)<1,'native pause freezes actual comment position');
     await click(card('b')+' .playback-button');
     await wait("document.querySelector('.danmaku-layer').textContent.includes('暂停后应等待')");
     await change('.danmaku-settings input[type=number]',3);
@@ -506,8 +495,166 @@ async function danmakuPlayback() {
     await click('.danmaku-switch input');
     await wait("window.liveTestChat[1].aborted && !document.querySelector('.danmaku-layer')");
     assert.equal(await js("document.querySelector('.comment-log') === null"),true,'disabling clears recent comment history');
-    checks.push('SSE comments follow selected media; native pause freezes animation and new delivery; resume and delay calibration work; source switch and disable abort old connection and clear comments; text stays escaped');
+    checks.push('SSE comments follow selected media; native pause freezes position and new delivery; resume and delay calibration work; source switch and disable abort old connection and clear comments; text stays escaped');
   } finally { await js('window.liveTestRestoreFetch?.(); delete window.liveTestRestoreFetch'); }
+}
+async function chatFixture() {
+  await js(`(() => {
+    const original=window.fetch; window.liveTestRestoreFetch=()=>{window.fetch=original;}; window.liveTestChat=[];
+    window.fetch=(input,...args)=>{
+      const url=new URL(String(input),location.href);
+      if(url.pathname!=='/f1/danmaku') return original(input,...args);
+      const stream={url:url.searchParams.get('url'),aborted:false,send:null};
+      const body=new ReadableStream({start(controller){
+        stream.send=message=>controller.enqueue(new TextEncoder().encode('data: '+JSON.stringify(message)+'\\n\\n'));
+        args[0]?.signal?.addEventListener('abort',()=>{stream.aborted=true;controller.error(new DOMException('Aborted','AbortError'));},{once:true});
+      }});
+      window.liveTestChat.push(stream);
+      stream.send({type:'status',state:'connected'});
+      return Promise.resolve(new Response(body,{headers:{'Content-Type':'text/event-stream'}}));
+    };
+    window.liveTestSendChat=(text,id=text)=>window.liveTestChat.at(-1).send({type:'message',id,text,user:'测试观众',color:'#ffffff',timestamp:Date.now()+20});
+  })()`);
+}
+const danmakuLabels={area:'弹幕显示区域',fontSize:'弹幕字体大小',speed:'弹幕速度',opacity:'弹幕不透明度'};
+const displayDefaults={area:50,fontSize:24,speed:1,opacity:100};
+const danmakuInput=field=>`input[aria-label="${danmakuLabels[field]}"]`;
+async function displayValues() {
+  return js(`Object.fromEntries(Object.entries(${JSON.stringify(danmakuLabels)}).map(([field,label])=>{const input=document.querySelector('input[aria-label="'+label+'"]');if(!input||input.type!=='range')throw Error('Missing display range '+label);return[field,Number(input.value)];}))`);
+}
+async function setDisplay(values) { for(const[field,value]of Object.entries(values))await change(danmakuInput(field),value); }
+async function danmakuPreferences() {
+  const base={version:4,...defaults,libraryOpen:false,layout:'solo-a',volumes:{a:37,b:64},danmaku:{enabled:false,source:'a',offset:2}};
+  await reload(base);await click('.danmaku-button');
+  assert.deepEqual(await displayValues(),displayDefaults,'old version4 settings without display fields get defaults');
+  const preferred={area:75,fontSize:32,speed:1.5,opacity:60};
+  await setDisplay(preferred);
+  const outputs=await js("[...document.querySelectorAll('.danmaku-settings output')].map(el=>el.textContent.trim())");
+  for(const value of ['75%','32px','1.5x','60%'])assert.ok(outputs.some(text=>text.replaceAll(' ','').replace('×','x').replace('顶部','')===value),'visible display output '+value);
+  const saved=await js("JSON.parse(localStorage.getItem('overpitted.live'))");
+  assert.equal(saved.version,4);for(const[field,value]of Object.entries(preferred))assert.equal(saved.danmaku[field],value);
+  await reload();await click('.danmaku-button');assert.deepEqual(await displayValues(),preferred,'all four display values survive reload');
+  await click('[aria-label="恢复弹幕显示默认设置"]');assert.deepEqual(await displayValues(),displayDefaults);
+  assert.equal(await js("document.querySelector('.danmaku-settings select').value"),'a');
+  assert.equal(await js("document.querySelector('.danmaku-settings input[type=number]').value"),'2');
+  assert.equal(await js("document.querySelector('.danmaku-switch input').checked"),false,'display reset preserves enable/source/offset');
+  for(const[stored,expected,label]of [
+    [{area:900,fontSize:-50,speed:9,opacity:-1},{area:100,fontSize:14,speed:2,opacity:10},'range clamp'],
+    [{area:65,fontSize:31.7,speed:1.13,opacity:66},{area:75,fontSize:32,speed:1.25,opacity:70},'step quantization'],
+    [{area:'75',fontSize:null,speed:'2',opacity:{}},displayDefaults,'invalid types'],
+  ]){await reload({...base,danmaku:{...base.danmaku,...stored}});await click('.danmaku-button');assert.deepEqual(await displayValues(),expected,label);}
+  for(const[width,height]of [[1280,860],[1024,700]]){
+    win.setContentSize(width,height);await delay(120);
+    const controls=await js(`Object.values(${JSON.stringify(danmakuLabels)}).map(label=>{const input=document.querySelector('input[aria-label="'+label+'"]'),r=input.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return{label,x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,visible:hit===input};})`);
+    measurements.push({label:'danmaku settings layout',width,height,controls});
+    assert.ok(controls.every(r=>r.visible&&r.width>0&&r.x>=0&&r.y>=0&&r.right<=width&&r.bottom<=height),'display sliders fit '+width+'px');
+    await shot('danmaku-settings-'+width);
+  }
+  win.setContentSize(1280,860);await delay(100);
+  checks.push('four labeled display ranges and units update; version4 legacy defaults, persistence, display-only reset, clamping, step rounding and invalid-type fallback work at1280/1024px');
+}
+async function assertDanmakuRegion(label,area,expectRows=true) {
+  const geometry=await js(`(()=>{const layer=document.querySelector('.danmaku-layer'),screen=document.querySelector('.screens'),r=layer.getBoundingClientRect(),s=screen.getBoundingClientRect();return{layer:{x:r.x,y:r.y,width:r.width,height:r.height},screen:{x:s.x,y:s.y,width:s.width,height:s.height},rows:[...layer.querySelectorAll('.danmaku-message')].filter(el=>{const style=getComputedStyle(el);return style.visibility!=='hidden'&&style.display!=='none'}).map(el=>{const q=el.getBoundingClientRect();return{text:el.textContent,top:q.y,bottom:q.bottom,font:getComputedStyle(el).fontSize}})};})()`);
+  measurements.push({label,...geometry});
+  assert.ok(Math.abs(geometry.layer.height-geometry.screen.height*area/100)<=1,label+': layer area matches percent');
+  assert.ok(Math.abs(geometry.layer.y-geometry.screen.y)<=1,label+': region begins at picture top');
+  if(expectRows)assert.ok(geometry.rows.length>0,label+': at least one complete row remains visible');
+  else assert.equal(geometry.rows.length,0,label+': insufficient height hides whole rows');
+  assert.ok(geometry.rows.every(row=>row.top>=geometry.layer.y-1&&row.bottom<=geometry.layer.y+geometry.layer.height+1),label+': no clipped rows outside selected area');
+}
+async function miniSettingsAccessibility() {
+  win.setContentSize(380,240);await delay(150);
+  await click('.danmaku-button');
+  const selectors=[...Object.keys(danmakuLabels).map(danmakuInput),'.danmaku-switch input','.danmaku-settings select','.danmaku-settings input[type=number]','[aria-label="恢复弹幕显示默认设置"]'];
+  for(const selector of selectors){
+    await js(`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({block:'center',inline:'nearest'})`);await delay(50);
+    const state=await js(`(()=>{const input=document.querySelector(${JSON.stringify(selector)}),r=input.getBoundingClientRect(),toolbar=document.querySelector('.toolbar'),t=toolbar.getBoundingClientRect(),dock=document.querySelector('.control-dock').getBoundingClientRect();return{selector:${JSON.stringify(selector)},x:r.x,y:r.y,right:r.right,bottom:r.bottom,hit:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===input,scrollTop:toolbar.scrollTop,toolbarBottom:t.bottom,dockTop:dock.top,width:innerWidth,height:innerHeight}})()`);
+    measurements.push({label:'minimum mini settings accessibility',...state});
+    assert.ok(state.hit&&state.x>=0&&state.y>=0&&state.right<=state.width&&state.bottom<=state.height,'minimum mini control reachable: '+selector);
+    assert.ok(state.toolbarBottom<=state.dockTop+1,'minimum mini toolbar never overlaps audio dock');
+    if(selector===danmakuInput('opacity'))await shot('danmaku-settings-mini-380');
+  }
+  await js("document.querySelector('.toolbar').scrollTop=0");await click('.danmaku-button');
+  await assertDanmakuRegion('minimum mini25% omits incomplete40px rows',25,false);
+  win.setContentSize(720,440);await delay(120);
+}
+async function danmakuBackground() {
+  // A hidden BrowserWindow uses focus emulation for trusted pointer input.
+  // Override only Page Visibility's public readings for this lifecycle case;
+  // media, timeline clock and the local SSE reader keep running normally.
+  await js(`(()=>{window.liveTestHidden=false;Object.defineProperty(document,'hidden',{configurable:true,get:()=>window.liveTestHidden});Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>window.liveTestHidden?'hidden':'visible'});window.liveTestVisibility=hidden=>{window.liveTestHidden=hidden;document.dispatchEvent(new Event('visibilitychange'));};})()`);
+  try{
+    await click(card('b')+' .playback-button');
+    await wait("!document.querySelector('.danmaku-layer').classList.contains('paused')");
+    await js("window.liveTestSendChat('切后台前可见')");
+    await wait("document.querySelector('.danmaku-layer').textContent.includes('切后台前可见')");
+    await js("window.liveTestVisibility(true);window.liveTestSendChat('后台消息已消费')");
+    await wait("document.querySelector('.comment-log').textContent.includes('后台消息已消费')");
+    assert.equal(await js("document.querySelectorAll('.danmaku-message').length"),0,'background clears stale screen comments and consumes new messages without displaying');
+    await js('window.liveTestVisibility(false)');await delay(350);
+    assert.equal(await js("document.querySelectorAll('.danmaku-message').length"),0,'foreground does not replay old screen positions or background messages');
+    await js("window.liveTestSendChat('回前台新消息')");
+    await wait("document.querySelector('.danmaku-layer').textContent.includes('回前台新消息')");
+    assert.equal(await js('window.liveTestChat.length'),1,'visibility lifecycle retains SSE connection');
+    checks.push('Page Visibility lifecycle clears old screen positions; background messages are consumed without displaying or replaying; foreground resumes fresh messages without SSE reconnect');
+  }finally{await js("delete document.hidden;delete document.visibilityState;delete window.liveTestVisibility;delete window.liveTestHidden;document.dispatchEvent(new Event('visibilitychange'))");}
+}
+async function danmakuDisplayPlayback() {
+  await reload({version:4,...defaults,libraryOpen:false,layout:'solo-a',volumes:{a:37,b:64},danmaku:{enabled:false,source:'b',offset:0,...displayDefaults,area:100}});
+  await fixture();await chatFixture();
+  if(!win.webContents.debugger.isAttached())win.webContents.debugger.attach('1.3');
+  await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
+  const position=()=>js("({x:window.liveTestSettingsMessage.getBoundingClientRect().x,time:performance.now(),connected:window.liveTestSettingsMessage.isConnected})");
+  try {
+    await click('.danmaku-button');
+    await click('.danmaku-switch input');
+    await wait('window.liveTestChat.length===1');
+    await js("['即时设置验证','第二行弹幕','第三行弹幕','第四行弹幕','第五行弹幕'].forEach(text=>window.liveTestSendChat(text))");
+    await wait("document.querySelectorAll('.danmaku-message').length>=4");
+    await js("window.liveTestSettingsMessage=[...document.querySelectorAll('.danmaku-message')].find(el=>el.textContent==='即时设置验证')");
+    await delay(350);
+    await click(card('b')+' .playback-button');
+    await wait("document.querySelector('.danmaku-layer').classList.contains('paused')");
+    const stopped=await position();
+    await setDisplay({area:25,fontSize:32,speed:1.5,opacity:40});await delay(150);
+    assert.equal(await js("getComputedStyle(window.liveTestSettingsMessage).fontSize"),'32px','current comment size changes immediately');
+    assert.equal(await js("getComputedStyle(document.querySelector('.danmaku-layer')).opacity"),'0.4','current layer opacity changes immediately');
+    assert.equal((await position()).connected,true,'settings retain existing comment element');
+    assert.ok(Math.abs((await position()).x-stopped.x)<1,'paused settings changes do not move current comment horizontally');
+    await assertDanmakuRegion('paused current comments reflow at25%',25);
+    await delay(700);assert.ok(Math.abs((await position()).x-stopped.x)<1,'paused comment remains frozen after visual changes');
+    assert.equal(await js('window.liveTestChat.length'),1,'display changes do not reconnect SSE');
+    await setDisplay({area:100,fontSize:24,speed:.5,opacity:100});
+    await click(card('b')+' .playback-button');
+    await wait("!document.querySelector('.danmaku-layer').classList.contains('paused')");await delay(80);
+    const lowStart=await position();await delay(650);const lowEnd=await position();
+    await setDisplay({speed:2});const switched=await position();
+    assert.ok(switched.x<=lowEnd.x+1&&lowEnd.x-switched.x<35,'speed changes preserve continuous position without jumping');
+    await delay(650);const highEnd=await position();
+    const low=(lowStart.x-lowEnd.x)/(lowEnd.time-lowStart.time),high=(switched.x-highEnd.x)/(highEnd.time-switched.time),ratio=high/low;
+    measurements.push({label:'actual comment speed .5x versus2x',low,high,ratio,lowStart,lowEnd,switched,highEnd});
+    assert.ok(low>0&&high>low&&ratio>2.8&&ratio<5.3,'2x comments move approximately four times as far per millisecond as.5x');
+    await click(card('b')+' .playback-button');await wait("document.querySelector('.danmaku-layer').classList.contains('paused')");
+    await setDisplay({area:25,fontSize:40,speed:.5,opacity:70});
+    await click('.danmaku-button');
+    await click('.mini-button');await wait("document.querySelector('.page').classList.contains('mini-player')");await delay(180);
+    await assertDanmakuRegion('mini player25% with40px rows',25);await shot('danmaku-mini-area');
+    await miniSettingsAccessibility();
+    await click('.mini-button');await wait("!document.querySelector('.page').classList.contains('mini-player')");
+    await click('.fullscreen-button');await wait("!!document.fullscreenElement");await delay(180);
+    await assertDanmakuRegion('fullscreen25% with40px rows',25);await shot('danmaku-fullscreen-area');
+    assert.equal(await js('window.liveTestChat.length'),1,'resize, fullscreen and mini preserve original SSE connection');
+    await js('document.exitFullscreen()');await wait('!document.fullscreenElement');
+    await click('.danmaku-button');
+    await setDisplay({area:100,fontSize:24,speed:1,opacity:100});
+    await danmakuBackground();
+    await click('.danmaku-switch input');
+    await wait('window.liveTestChat[0].aborted');
+    checks.push('existing comments immediately apply area/font/opacity while paused; speed changes actual movement continuously at4x ratio; complete rows stay inside selected region in mini/fullscreen without SSE reconnect');
+  } finally {
+    await js('window.liveTestRestoreFetch?.(); delete window.liveTestRestoreFetch');
+    await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  }
 }
 
 async function miniPlayer() {
@@ -550,8 +697,8 @@ app.whenReady().then(async () => {
   const { installMiniPlayer } = await import('../electron/mini-player.mjs');
   installMiniPlayer(win,{ipcMain,screen});
   win.webContents.setAudioMuted(true);
-  // The mixed-state test replaces the media immediately with a generated stream; block its dummy URL.
-  win.webContents.session.webRequest.onBeforeRequest({ urls:[target.origin + '/*'] }, (details, callback) => callback({cancel:details.resourceType === 'media' && details.url.includes('__live-controls-cancelled.')}));
+  // Fixtures and generated media are local. Keep provider requests offline even if a test fails mid-transition.
+  win.webContents.session.webRequest.onBeforeRequest({ urls:['http://*/*','https://*/*'] }, (details, callback) => callback({cancel:new URL(details.url).origin!==target.origin || (details.resourceType === 'media' && details.url.includes('__live-controls-cancelled.'))}));
   win.webContents.on('render-process-gone', (_event, details) => rendererErrors.push(details));
   win.webContents.on('console-message', (_event, details) => {
     if (/Uncaught|Unhandled.*Error|Unhandled Promise Rejection/i.test(details.message)) rendererErrors.push(details.message);
@@ -659,6 +806,8 @@ app.whenReady().then(async () => {
     await roomLibrary();
     await qualitySelection();
     await danmakuPlayback();
+    await danmakuPreferences();
+    await danmakuDisplayPlayback();
     await miniPlayer();
     assert.deepEqual(rendererErrors,[],'unexpected renderer failures');
     await finish(0);

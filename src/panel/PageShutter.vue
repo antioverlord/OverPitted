@@ -92,7 +92,7 @@ defineExpose({ hold, cover, reveal, rewind });
     <div ref="over" class="band over">
       <span :key="take" class="title">
         <b :aria-label="opening ? title : undefined">
-          <img v-if="opening" class="startup-logo" src="/branding/overpitted-tire.svg?v=1.1.5" alt="" width="96" height="96" />
+          <img v-if="opening" class="startup-logo" src="/branding/overpitted-tire.svg?v=1.1.6" alt="" width="96" height="96" />
           <i v-for="(c, n) in [...(opening ? title.slice(1) : title)]" :key="n" :style="{ '--n': n }">{{ c }}</i>
         </b>
         <small v-if="label">{{ label }}</small>

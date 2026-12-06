@@ -326,7 +326,7 @@ const winClose = () => (window.ovp ? window.ovp.close() : closePanel());
 
       <aside class="side" :inert="opening">
         <div class="logo" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @lostpointercapture="up">
-          <img class="logo-mark" src="/branding/overpitted-tire.svg?v=1.1.5" alt="OverPitted 粉色轮胎标志" width="64" height="64" draggable="false" />
+          <img class="logo-mark" src="/branding/overpitted-tire.svg?v=1.1.6" alt="OverPitted 粉色轮胎标志" width="64" height="64" draggable="false" />
           <span class="logo-word">OVERPITTED</span>
         </div>
 

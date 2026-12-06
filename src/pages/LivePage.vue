@@ -57,6 +57,31 @@ const danmakuConnection = ref(0);
 const danmakuEnabled = ref(false);
 const danmakuSource = ref<Side>('b');
 const danmakuOffset = ref(0);
+const DANMAKU_CONTROLS = [
+  { key: 'area', label: '显示区域', min: 25, max: 100, step: 25, fallback: 50 },
+  { key: 'fontSize', label: '字体大小', min: 14, max: 40, step: 1, fallback: 24 },
+  { key: 'speed', label: '速度', min: 0.5, max: 2, step: 0.25, fallback: 1 },
+  { key: 'opacity', label: '不透明度', min: 10, max: 100, step: 10, fallback: 100 },
+] as const;
+type DanmakuControl = typeof DANMAKU_CONTROLS[number];
+const danmakuAppearance = reactive({ area: 50, fontSize: 24, speed: 1, opacity: 100 });
+function normalizeDanmakuValue(control: DanmakuControl, value: unknown) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return control.fallback;
+  return Math.round(Math.min(control.max, Math.max(control.min, value)) / control.step) * control.step;
+}
+function setDanmakuValue(control: DanmakuControl, event: Event) {
+  danmakuAppearance[control.key] = normalizeDanmakuValue(control, Number((event.target as HTMLInputElement).value));
+}
+function danmakuValueLabel(key: DanmakuControl['key']) {
+  const value = danmakuAppearance[key];
+  if (key === 'area') return value === 100 ? '全屏' : `顶部 ${value}%`;
+  if (key === 'fontSize') return `${value} px`;
+  if (key === 'speed') return `${value}×`;
+  return `${value}%`;
+}
+function resetDanmakuAppearance() {
+  for (const control of DANMAKU_CONTROLS) danmakuAppearance[control.key] = control.fallback;
+}
 const danmakuState = ref('弹幕已关闭');
 const danmakuTime = ref(Date.now());
 const recentComments = ref<DanmakuMessage[]>([]);
@@ -91,6 +116,7 @@ try {
     danmakuEnabled.value = saved.danmaku?.enabled === true;
     danmakuSource.value = saved.danmaku?.source === 'a' ? 'a' : 'b';
     danmakuOffset.value = bounded(saved.danmaku?.offset, 0, -30, 60);
+    for (const control of DANMAKU_CONTROLS) danmakuAppearance[control.key] = normalizeDanmakuValue(control, saved.danmaku?.[control.key]);
     for (const side of SIDES) if (typeof saved.quality?.[side] === 'string') selectedQuality[side] = saved.quality[side];
   }
 } catch { /* 损坏或不可用的本地存储不影响播放。 */ }
@@ -422,7 +448,7 @@ const persist = () => {
       volumes: { a: sides.a.volume, b: sides.b.volume },
       audibleVolumes: { ...audibleVolumes }, layout: layout.value, ratio: ratio.value,
       quality: { ...selectedQuality }, libraryOpen: libraryOpen.value,
-      danmaku: { enabled: danmakuEnabled.value, source: danmakuSource.value, offset: danmakuOffset.value },
+      danmaku: { enabled: danmakuEnabled.value, source: danmakuSource.value, offset: danmakuOffset.value, ...danmakuAppearance },
     }));
   } catch {
     /* ignore */
@@ -430,7 +456,8 @@ const persist = () => {
 };
 watch(() => [sides.a.url, sides.b.url, dataKind.value, sides.a.volume, sides.b.volume,
   audibleVolumes.a, audibleVolumes.b, layout.value, ratio.value, libraryOpen.value,
-  selectedQuality.a, selectedQuality.b, danmakuEnabled.value, danmakuSource.value, danmakuOffset.value], persist, { flush: "sync" });
+  selectedQuality.a, selectedQuality.b, danmakuEnabled.value, danmakuSource.value, danmakuOffset.value,
+  danmakuAppearance.area, danmakuAppearance.fontSize, danmakuAppearance.speed, danmakuAppearance.opacity], persist, { flush: "sync" });
 watch(danmakuSource, () => { recentComments.value = []; });
 function changeQuality(side: Side, event: Event) {
   const quality = (event.target as HTMLSelectElement).value;
@@ -722,11 +749,25 @@ onBeforeUnmount(() => {
           </button>
         </div>
         <section v-if="danmakuOpen" class="danmaku-settings" aria-label="弹幕设置">
-          <label class="danmaku-switch"><input v-model="danmakuEnabled" type="checkbox" />显示弹幕</label>
-          <label>跟随<select v-model="danmakuSource" class="ui-input"><option value="a">主画面直播间</option><option value="b">数据流直播间</option></select></label>
-          <label>校准延迟<input v-model.number="danmakuOffset" type="number" class="ui-input" min="-30" max="60" step="1" @change="danmakuOffset = bounded(danmakuOffset, 0, -30, 60)" />秒</label>
-          <span class="danmaku-state" role="status">{{ danmakuState }}{{ danmakuEnabled && danmakuPaused ? ' · 等待播放' : '' }}</span>
-          <button v-if="danmakuEnabled" type="button" class="ui-btn ghost small" @click="danmakuConnection++"><Icon name="refresh" :size="13" />重连弹幕</button>
+          <div class="danmaku-session">
+            <label class="danmaku-switch"><input v-model="danmakuEnabled" type="checkbox" />显示弹幕</label>
+            <label>跟随<select v-model="danmakuSource" class="ui-input" aria-label="弹幕跟随来源"><option value="a">主画面直播间</option><option value="b">数据流直播间</option></select></label>
+            <label>校准延迟<input v-model.number="danmakuOffset" type="number" class="ui-input" aria-label="弹幕校准延迟" min="-30" max="60" step="1" @change="danmakuOffset = bounded(danmakuOffset, 0, -30, 60)" />秒</label>
+          </div>
+          <div class="danmaku-appearance">
+            <label v-for="control in DANMAKU_CONTROLS" :key="control.key" class="danmaku-slider">
+              <span>{{ control.label }}<output :aria-label="'弹幕' + control.label + '数值'">{{ danmakuValueLabel(control.key) }}</output></span>
+              <input type="range" class="ui-range" :aria-label="'弹幕' + control.label" :aria-valuetext="danmakuValueLabel(control.key)"
+                :min="control.min" :max="control.max" :step="control.step" :value="danmakuAppearance[control.key]"
+                :style="{ '--fill': ((danmakuAppearance[control.key] - control.min) / (control.max - control.min) * 100) + '%' }"
+                @input="setDanmakuValue(control, $event)" />
+            </label>
+          </div>
+          <div class="danmaku-session danmaku-status-row">
+            <span class="danmaku-state" role="status">{{ danmakuState }}{{ danmakuEnabled && danmakuPaused ? ' · 等待播放' : '' }}</span>
+            <button v-if="danmakuEnabled" type="button" class="ui-btn ghost small" @click="danmakuConnection++"><Icon name="refresh" :size="13" />重连弹幕</button>
+            <button type="button" class="ui-btn ghost small danmaku-reset" aria-label="恢复弹幕显示默认设置" @click="resetDanmakuAppearance">恢复默认</button>
+          </div>
           <small>弹幕跟随所选视频的暂停与延迟。正数让弹幕更晚出现。</small>
           <div v-if="recentComments.length" class="comment-log" aria-label="最近弹幕"><p v-for="message in recentComments.slice(-4)" :key="message.id"><b>{{ message.user || '观众' }}</b>{{ message.text }}</p></div>
         </section>
@@ -734,6 +775,7 @@ onBeforeUnmount(() => {
 
       <div ref="screensEl" class="screens" :style="stageStyle">
         <LiveDanmaku :key="danmakuConnection" :room-url="sides[danmakuSource].url" :enabled="danmakuEnabled && !(danmakuSource === 'b' && dataKind === 'web')"
+          :area="danmakuAppearance.area" :font-size="danmakuAppearance.fontSize" :speed="danmakuAppearance.speed" :opacity="danmakuAppearance.opacity"
           :playback-time="danmakuTime" :paused="danmakuPaused" @state="danmakuState = $event" @messages="recordComments" />
         <div v-show="layout !== 'solo-b'" class="pane" data-side="a">
           <div class="pane-head">
@@ -877,14 +919,22 @@ onBeforeUnmount(() => {
 .library-rail { width: 246px; flex: none; min-height: 0; overflow: auto; border: 1px solid var(--c-200); border-radius: var(--radius-l); background: var(--surface); }
 .studio-notice { font-size: 12px; color: var(--ink-2); padding: 0 16px 10px; }
 .quality-select { max-width: 98px; width: auto; min-width: 70px; height: 28px; padding: 0 6px; font-size: 11px; }
-.danmaku-settings { flex-basis: 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; padding: 10px 2px 2px; border-top: 1px solid var(--c-200); font-size: 12px; }
+.danmaku-settings { flex-basis: 100%; min-width: 0; display: flex; flex-direction: column; gap: 10px; max-height: min(320px, 42vh); overflow-y: auto; padding: 10px 2px 2px; border-top: 1px solid var(--c-200); font-size: 12px; }
+.danmaku-session { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
 .danmaku-settings label { display: inline-flex; align-items: center; gap: 7px; }
 .danmaku-settings .ui-input { height: 28px; width: auto; font-size: 11px; }
 .danmaku-settings input[type=number] { width: 64px; }
-.danmaku-settings small { flex-basis: 100%; font-size: 11px; color: var(--ink-3); }
+.danmaku-appearance { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 20px; padding: 4px 0; }
+.danmaku-settings .danmaku-slider { display: flex; flex-direction: column; align-items: stretch; min-width: 0; gap: 8px; }
+.danmaku-slider > span { display: flex; justify-content: space-between; gap: 6px; }
+.danmaku-slider output { color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.danmaku-slider input { width: 100%; min-width: 0; }
+.danmaku-settings small { font-size: 11px; color: var(--ink-3); }
+.danmaku-reset { margin-left: auto; }
+.danmaku-status-row { gap: 6px 10px; }
 .danmaku-state { color: var(--ink-3); font-size: 11px; }
 .danmaku-button.active { color: var(--c-600); }
-.comment-log { flex-basis: 100%; max-height: 86px; overflow: auto; font-size: 11px; }
+.comment-log { flex: none; max-height: 86px; overflow: auto; font-size: 11px; }
 .comment-log p { padding: 2px 0; overflow-wrap: anywhere; }
 .comment-log b { margin-right: 8px; color: var(--ink-3); }
 .mini-player { position: fixed; inset: 0; z-index: 1000; background: #000; }
@@ -949,13 +999,15 @@ onBeforeUnmount(() => {
 .stage.overlay-mode .pane-head { display: none; }
 .stage.overlay-mode .toolbar,
 .stage.overlay-mode .control-dock {
-  position: absolute; left: 0; right: 0; z-index: 3;
+  position: relative; z-index: 3;
   background: color-mix(in srgb, var(--surface) 94%, transparent);
   backdrop-filter: blur(12px);
   transition: opacity 180ms ease, visibility 180ms;
 }
-.stage.overlay-mode .toolbar { top: 0; }
-.stage.overlay-mode .control-dock { bottom: 0; }
+.stage.overlay-mode .toolbar { flex: 0 1 auto; min-height: 0; overflow-y: auto; align-content: flex-start; }
+.stage.overlay-mode .toolbar > * { flex-shrink: 0; }
+.stage.overlay-mode .danmaku-settings { max-height: none; overflow: visible; }
+.stage.overlay-mode .control-dock { margin-top: auto; }
 .fullscreen-edge { position: absolute; left: 0; right: 0; height: 48px; z-index: 2; cursor: default; }
 .top-edge { top: 0; }
 .bottom-edge { bottom: 0; }
@@ -968,6 +1020,7 @@ onBeforeUnmount(() => {
   .stage.overlay-mode .toolbar, .stage.overlay-mode .control-dock { transition: none; }
 }
 @container live-stage (max-width: 760px) {
+  .danmaku-appearance { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .toolbar { gap: 8px; padding: 8px; }
   .layouts, .actions { gap: 4px; }
   .toolbar .ui-btn, .toolbar .ui-chip { padding-left: 8px; padding-right: 8px; font-size: 11px; }

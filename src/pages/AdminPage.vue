@@ -171,7 +171,11 @@ onMounted(() => { newRound(); void refreshOnline().catch(() => {}); });
 
 <template>
   <section class="admin-page ui-scroll">
-    <header><span class="ui-eyebrow">RACE CONTROL · ADMIN</span><h1>后台管理</h1></header>
+    <header class="ui-page-header">
+      <span class="ui-page-eyebrow">RACE CONTROL · ADMIN</span>
+      <div class="ui-page-title-row"><h1 class="ui-page-title">后台管理</h1></div>
+    </header>
+    <div class="admin-content">
     <OnlineAccount management @changed="logoutAdmin" />
     <form v-if="!authenticated" class="access" @submit.prevent="run(reload)">
       <label>管理员密钥<input v-model="key" class="ui-input" type="password" required autocomplete="off" /></label>
@@ -264,13 +268,15 @@ onMounted(() => { newRound(); void refreshOnline().catch(() => {}); });
       </div>
     </template>
     <p role="status" class="message">{{ message }}</p>
+    </div>
   </section>
 </template>
 
 <style scoped>
-.admin-page { height:100%; overflow:auto; padding:18px 22px 32px; }
+.admin-page { height:100%; overflow:auto; }
+.admin-content { padding:0 20px 32px 16px; }
 .admin-tabs { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:14px 0; border-bottom:1px solid var(--c-200); }
-h1 { font-size:26px; margin:6px 0; } h2 { font-size:21px; } h3 { font-size:15px; margin:0 0 8px; }
+h2 { font-size:21px; } h3 { font-size:15px; margin:0 0 8px; }
 p { font-size:13px; color:var(--ink-3); line-height:1.7; }
 .access,.editor,.settlement { padding:16px 0; margin:8px 0; }
 .settlement { border-top:1px solid var(--c-200); }
@@ -309,7 +315,7 @@ fieldset { border:0; padding:0 4px 14px; margin:0; min-width:0; }
 .access input { max-width:600px; }
 .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); }
 @container panel (max-width:750px) {
-  .admin-page { padding:16px; }
+  .admin-content { padding-right:16px; }
   .question-editor summary { flex-wrap:wrap; gap:8px; }
   .question-editor summary small { width:100%; padding-left:32px; }
   .fields label,.round-fields label:first-child,.question-fields label:first-child { min-width:180px; }

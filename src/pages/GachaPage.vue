@@ -193,11 +193,12 @@ onBeforeUnmount(() => { ++scene; cancelJobs(); stopGachaSounds(); dialog.value?.
 
 <template>
   <div class="gacha-page">
-    <header class="head">
-      <div><span class="ui-eyebrow">PADDOCK COLLECTION</span><h1>抽卡<span>把围场，收入收藏。</span></h1></div>
+    <header class="head ui-page-header">
+      <div><span class="ui-page-eyebrow">PADDOCK · COLLECTION</span><div class="ui-page-title-row"><h1 class="ui-page-title">抽卡</h1></div><p class="ui-page-description">把围场，收入收藏。</p></div>
       <button class="ui-btn ghost small" data-testid="gacha-rules" @click="openModal('rules')"><Icon name="info" :size="16" />卡池与概率</button>
     </header>
 
+    <div class="gacha-content">
     <div class="page-tabs" role="tablist" aria-label="卡片功能">
       <button class="ui-tab" :class="{ on: tab === 'draw' }" role="tab" :aria-selected="tab === 'draw'" @click="tab = 'draw'"><Icon name="spark" :size="16" />抽取卡片</button>
       <button class="ui-tab" data-testid="gacha-collection" :class="{ on: tab === 'collection' }" role="tab" :aria-selected="tab === 'collection'" @click="tab = 'collection'"><Icon name="backpack" :size="16" />我的图鉴 <span class="tab-count">{{ ownedCount }}/{{ poolCards.length }}</span></button>
@@ -266,6 +267,7 @@ onBeforeUnmount(() => { ++scene; cancelJobs(); stopGachaSounds(); dialog.value?.
       <div v-if="!gacha.history.length" class="empty"><Icon name="card" :size="36" /><b>第一张收藏，从这里开始</b><p>开包后，可以在这里重温每一次惊喜。</p><button class="ui-btn primary" @click="tab = 'draw'">去抽卡</button></div>
     </div>
 
+    </div>
     <dialog ref="dialog" class="gacha-dialog" :class="`modal-${modal}`" :data-phase="phase" aria-labelledby="gacha-modal-title" @click="e => { if (e.target === dialog) closeModal(); }" @keydown.esc.stop @cancel.prevent.stop="closeModal">
       <div class="modal-shell">
         <header class="modal-head"><div><span class="ui-eyebrow">{{ modal === 'results' ? 'PADDOCK · REVEAL' : modal === 'detail' ? 'CARD DETAILS' : 'COLLECTION GUIDE' }}</span><h2 id="gacha-modal-title">{{ modal === 'results' ? '你的围场新收藏' : modal === 'detail' ? selected?.driver : '卡池与抽取规则' }}</h2></div><div class="scene-tools"><button v-if="modal === 'results'" class="ui-btn ghost small" data-testid="gacha-sound-toggle" :aria-pressed="soundSettings.cardEnabled" @click="setCardSound(!soundSettings.cardEnabled)">{{ soundSettings.cardEnabled ? '卡面音效开' : '卡面音效关' }}</button><button class="ui-btn ghost modal-close" :data-testid="modal === 'results' ? 'gacha-results-close' : undefined" aria-label="关闭弹窗" @click="closeModal"><Icon name="close" :size="20" /></button></div></header>
@@ -301,11 +303,11 @@ onBeforeUnmount(() => { ++scene; cancelJobs(); stopGachaSounds(); dialog.value?.
 <style scoped>
 .collection-status { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:4px 0 10px; color:var(--ink-2); font-size:12px; flex:none; }
 .collection-status small { display:block; margin-top:3px; color:var(--ink-3); font-size:11px; }
-.gacha-page { height: 100%; min-height: 0; display: flex; flex-direction: column; gap: 19px; padding: 26px 28px 18px; box-sizing: border-box; }
+.gacha-page { height: 100%; min-height: 0; display: flex; flex-direction: column; box-sizing: border-box; }
+.gacha-content { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 19px; padding: 0 20px 18px 16px; }
 .head, .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex: none; }
-h1, h2, h3, p { margin: 0; }
-h1 { margin-top: 5px; font-size: 25px; display: flex; align-items: center; gap: 18px; }
-h1 > span { font-size: 12px; font-weight: 500; color: var(--ink-3); }
+.head { flex-wrap: wrap; }
+h2, h3, .gacha-content p, .gacha-dialog p { margin: 0; }
 .page-tabs { display: flex; gap: 9px; flex: none; }
 .tab-count { font: 700 10px var(--font-latin); opacity: .75; }
 .notice { color: var(--bad); background: var(--bad-soft); border-radius: 8px; padding: 10px 14px; font-size: 12px; flex: none; }
@@ -484,7 +486,7 @@ dd { margin: 0; text-align: right; }
 @keyframes duplicate-mark { from { opacity: 0; transform: scale(1.3) rotate(-8deg); } to { opacity: 1; transform: scale(1) rotate(-8deg); } }
 @keyframes spotlight-in { from { opacity: 0; transform: scale(.86) translateY(20px); } to { opacity: 1; transform: none; } }
 @container panel (min-width: 1400px) { .pool { min-height: 350px; } .pool-copy { padding: 45px; } .pool h2 { font-size: 42px; } .fan-card { width: 185px; left: calc(50% - 92px); top: 38px; } .fan-0 { transform: translateX(-83px) rotate(-13deg) scale(.91); } .fan-2 { transform: translateX(83px) rotate(18deg) scale(.91); } .album { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
-@container panel (max-width: 1000px) { .gacha-page { padding: 22px 20px 16px; gap: 16px; } h1 > span { display: none; } .pool-copy { padding-left: 23px; } .pool h2 { font-size: 28px; } .pool-kicker { font-size: 7px; } .draw-button { width: 130px; } .album { gap: 20px 12px; } }
+@container panel (max-width: 1000px) { .gacha-content { gap: 16px; } .pool-copy { padding-left: 23px; } .pool h2 { font-size: 28px; } .pool-kicker { font-size: 7px; } .draw-button { width: 130px; } .album { gap: 20px 12px; } }
 @container panel (max-width: 780px) { .pool { grid-template-columns: 1fr; } .card-fan { display: none; } .pool { min-height: 250px; } .pool-copy { padding: 24px; } .draw-dock { gap: 20px; } .draw-actions { flex: 1; } .draw-button { flex: 1; width: auto; } .balance { width: 100%; } .collection-strip { gap: 15px; padding: 16px 12px; } .draw-total { display: none; } .album { grid-template-columns: repeat(3, minmax(0, 1fr)); } .filters { flex-wrap: wrap; } .search { flex-basis: 100%; } .page-tabs { gap: 5px; } .page-tabs .ui-tab { padding: 0 9px; font-size: 11px; } .tab-count { display: none; } }
 @media (max-width: 680px) { .reveal-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 17px 10px; padding: 5px 16px 16px; } .modal-head { padding: 20px 16px 16px; } .modal-head h2 { font-size: 18px; } .reveal-hint { padding-left: 16px; padding-right: 16px; } .detail-body { grid-template-columns: 1fr; padding: 5px 20px 25px; } .detail-image { width: 210px; justify-self: center; } .modal-foot { padding: 15px 16px 20px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }

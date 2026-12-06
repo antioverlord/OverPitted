@@ -134,12 +134,16 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="news-page" @keydown="onEscape">
-    <header class="news-header">
-      <div class="heading"><span class="eyebrow">PADDOCK / NEWS</span><h1>新闻<span class="title-dot" aria-hidden="true"></span></h1><p>赛道内外，围场动态。</p></div>
-      <div class="header-actions">
-        <button class="ui-btn small" type="button" :disabled="loading" @click="loadFeed()"><Icon name="refresh" :size="15" :class="{ spinning: loading }" />刷新新闻</button>
-        <a class="ui-btn ghost small" :href="NEWS_URL" target="_blank" rel="noopener noreferrer">新闻原站<Icon name="forward" :size="14" /></a>
+    <header class="news-header ui-page-header">
+      <span class="ui-page-eyebrow">PADDOCK · NEWS</span>
+      <div class="ui-page-title-row">
+        <h1 class="ui-page-title">新闻</h1>
+        <div class="header-actions">
+          <button class="ui-btn small" type="button" :disabled="loading" @click="loadFeed()"><Icon name="refresh" :size="15" :class="{ spinning: loading }" />刷新新闻</button>
+          <a class="ui-btn ghost small" :href="NEWS_URL" target="_blank" rel="noopener noreferrer">新闻原站<Icon name="forward" :size="14" /></a>
+        </div>
       </div>
+      <p class="ui-page-description">赛道内外，围场动态。</p>
     </header>
 
     <div class="news-workspace" :class="{ 'has-article': selected }">
@@ -208,15 +212,11 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.news-page { height: 100%; min-width: 0; display: flex; flex-direction: column; gap: 16px; padding: 8px 24px 14px; }
-.news-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none; }
+.news-page { height: 100%; min-width: 0; display: flex; flex-direction: column; }
 .eyebrow { display: block; color: var(--ink-3); font: 700 9px/1.5 var(--font-latin); letter-spacing: .16em; }
-.heading h1 { display: flex; align-items: center; gap: 10px; font-size: 28px; line-height: 1.5; }
-.title-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--c-500); }
-.heading p { font-size: 12px; color: var(--ink-3); margin-top: 2px; }
-.header-actions { display: flex; align-items: center; gap: 8px; }
+.header-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 a { color: inherit; text-decoration: none; }
-.news-workspace { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--c-100); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-paper); }
+.news-workspace { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 20px 0 16px; overflow: hidden; border: 1px solid var(--c-100); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-paper); }
 .filters { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; padding: 12px 16px; border-bottom: 1px solid var(--c-100); }
 .feed-tabs { display: flex; padding: 3px; gap: 4px; background: var(--c-50); border-radius: 8px; }
 .feed-tabs button { border: 0; border-radius: 6px; padding: 7px 14px; background: transparent; color: var(--ink-3); display: flex; align-items: center; gap: 7px; cursor: pointer; font-size: 12px; font-weight: 800; }
@@ -286,7 +286,7 @@ a { color: inherit; text-decoration: none; }
 .article-error { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 24px 0; font-size: 12px; color: var(--ink-3); }
 .article-error p { width: 100%; line-height: 1.8; }
 .article-error a { text-decoration: underline; }
-.news-footer { flex: none; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 5px 14px; color: var(--ink-3); font-size: 9px; }
+.news-footer { flex: none; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 5px 14px; padding: 12px 20px 14px 16px; color: var(--ink-3); font-size: 9px; }
 .news-footer a:hover { text-decoration: underline; }
 .skeleton-list { padding: 0 14px; }
 .skeleton-row { display: flex; gap: 12px; padding: 18px 0; border-bottom: 1px solid var(--c-100); }
@@ -301,7 +301,6 @@ a { color: inherit; text-decoration: none; }
 @keyframes breathe { to { opacity: .4; } }
 @media (prefers-reduced-motion: reduce) { .spinning, .skeleton-row i { animation: none; } }
 @container panel (max-width: 1100px) {
-  .news-page { padding-inline: 16px; gap: 12px; }
   .article, .reader-toolbar { padding-inline: 20px; }
   .article h2 { font-size: 21px; }
   .news-columns { grid-template-columns: minmax(290px, 39%) minmax(0, 1fr); }
@@ -319,14 +318,10 @@ a { color: inherit; text-decoration: none; }
   .item-title { font-size: 13px; }
   .news-item { gap: 14px; }
   .source-filter select { min-width: 100px; max-width: 145px; }
-  .news-header { align-items: flex-start; }
   .header-actions { gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
   .header-actions .ghost { display: none; }
 }
 @container panel (max-height: 700px) {
-  .heading > .eyebrow, .heading > p { display: none; }
-  .heading h1 { font-size: 24px; }
-  .news-page { gap: 10px; }
   .filters { padding-block: 8px; }
 }
 </style>

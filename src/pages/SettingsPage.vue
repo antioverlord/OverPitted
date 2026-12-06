@@ -25,15 +25,15 @@ async function resync() {
 
 <template>
   <section class="page ui-scroll">
-    <header class="head">
-      <span class="ui-eyebrow">{{ f1.data.season }} · SETTINGS</span>
-      <div class="head-row">
-        <h1>设置</h1>
+    <header class="ui-page-header">
+      <span class="ui-page-eyebrow">{{ f1.data.season }} · SETTINGS</span>
+      <div class="ui-page-title-row">
+        <h1 class="ui-page-title">设置</h1>
         <span class="ui-tag" :class="f1.sync.state === 'synced' ? 'gold' : 'light'">{{ stateLabel }}</span>
       </div>
     </header>
 
-    <div class="ui-sections">
+    <div class="settings-content ui-sections">
       <section id="settings-account" data-testid="settings-account" tabindex="-1">
         <h2 class="ui-label">账户</h2>
         <OnlineAccount auth />
@@ -137,22 +137,9 @@ async function resync() {
 .page {
   height: 100%;
   overflow: auto;
-  padding: 14px 20px 28px 16px;
 }
-.head-row {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin: 4px 0;
-}
-.head h1 {
-  font: 800 var(--fs-title)/1.1 var(--font);
-}
-.head p {
-  font-size: var(--fs-label);
-  font-weight: 600;
-  max-width: 60ch;
-  margin-bottom: 14px;
+.settings-content {
+  padding: 0 20px 28px 16px;
 }
 .sync-state {
   width: 300px;

@@ -200,10 +200,10 @@ watch(
 
 <template>
   <section class="page">
-    <header class="head">
-      <span class="ui-eyebrow">{{ tab === 'circuits' ? circuitYear : f1.data.season }} SEASON · PROFILE</span>
-      <div class="head-row">
-        <h1>介绍</h1>
+    <header class="ui-page-header">
+      <span class="ui-page-eyebrow">{{ tab === 'circuits' ? circuitYear : f1.data.season }} SEASON · PROFILE</span>
+      <div class="ui-page-title-row">
+        <h1 class="ui-page-title">介绍</h1>
         <span class="ui-tag light">{{ drivers.length }} 车手</span>
         <span class="ui-tag light">{{ teams.length }} 车队</span>
       </div>
@@ -418,23 +418,6 @@ watch(
   display: flex;
   flex-direction: column;
   overflow: hidden;
-}
-.head {
-  flex: none;
-  padding: 12px 20px 8px 16px;
-}
-.head-row {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin: 4px 0;
-}
-.head h1 {
-  font: 800 var(--fs-title)/1.1 var(--font);
-}
-.head p {
-  font-size: var(--fs-label);
-  font-weight: 600;
 }
 .tabs {
   flex: none;

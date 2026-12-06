@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld("ovp", {
     return () => ipcRenderer.removeListener("win:maximized", handle);
   },
   close: () => ipcRenderer.send("win:close"),
+  miniPlayer: { set: enabled => ipcRenderer.invoke('live:mini-player', enabled) },
   liveTiming: {
     open: () => ipcRenderer.invoke('live-timing:open'),
     close: () => ipcRenderer.send('live-timing:close'),

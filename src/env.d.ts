@@ -23,6 +23,7 @@ interface Window {
     isMaximized: () => Promise<boolean>;
     onMaximizedChange: (listener: (maximized: boolean) => void) => () => void;
     close: () => void;
+    miniPlayer: { set: (enabled: boolean) => Promise<boolean> };
     liveTiming: {
       open: () => Promise<void>;
       close: () => void;

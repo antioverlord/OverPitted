@@ -123,7 +123,7 @@ function save() {
     <dialog ref="dialog" class="source-dialog" @click="($event.target === dialog) && dialog?.close()">
       <form @submit.prevent="save">
         <h2>{{ side === 'a' ? '主画面' : '数据流' }} · 添加更多</h2>
-        <p>{{ side === 'a' ? '支持 B站、企鹅体育、央视频直播链接或 m3u8 直链。' : '添加直播链接，或用数据网页查看实时计时。' }}</p>
+        <p>{{ side === 'a' ? '支持 B站、企鹅体育、央视频直播链接、M3U 频道列表或 m3u8 直链。' : '添加直播链接、M3U 频道列表，或用数据网页查看实时计时。' }}</p>
         <label v-if="side === 'b'">来源类型
           <select v-model="kind" class="ui-input" aria-label="来源类型">
             <option value="stream">直播视频</option><option value="web">数据网页</option>
@@ -131,7 +131,7 @@ function save() {
         </label>
         <button v-if="side === 'b'" type="button" class="ui-btn small" @click="fillCosmos">使用 F1 COSMOS 实时数据网页</button>
         <label>名称（选填）<input ref="nameInput" v-model="name" class="ui-input" placeholder="给这个来源起个名字" maxlength="80" /></label>
-        <label>链接<input v-model="url" class="ui-input" aria-label="来源链接" :placeholder="kind === 'web' ? 'https://f1cosmos.com/zh/dashboard/live' : 'B站 / 央视频 / m3u8 链接'" spellcheck="false" required /></label>
+        <label>链接<input v-model="url" class="ui-input" aria-label="来源链接" :placeholder="kind === 'web' ? 'https://f1cosmos.com/zh/dashboard/live' : '直播间 / m3u / m3u8 链接'" spellcheck="false" required /></label>
         <p v-if="error" class="error" role="alert">{{ error }}</p>
         <div class="dialog-actions">
           <button type="button" class="ui-btn" @click="dialog?.close()">取消</button>

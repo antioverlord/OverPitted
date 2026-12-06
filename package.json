@@ -1,7 +1,7 @@
 {
   "name": "overpitted",
   "private": true,
-  "version": "1.1.4",
+  "version": "1.1.5",
   "type": "module",
   "packageManager": "pnpm@12.16.1",
   "description": "F1 赛历、赛果、预测、直播、实时计时与 Topps 数字卡片收藏桌面面板",
@@ -17,6 +17,8 @@
     "test:server-assets": "node --test scripts/player-economy.test.mjs scripts/prediction-media.test.mjs scripts/player-economy-client.test.mjs",
     "sync:server-game": "node scripts/sync-server-game.mjs",
     "test:redeem": "node --test scripts/redeem.test.mjs scripts/redeem-client.test.mjs",
+    "test:data": "node --test scripts/race-calendar.test.mjs scripts/season-results.test.mjs scripts/season-visuals.test.mjs scripts/season-champions.test.mjs",
+    "test:live": "node --test scripts/live-playlist.test.mjs scripts/live-room-library.test.mjs scripts/live-rooms.test.mjs scripts/live-danmaku.test.mjs scripts/live-timeline.test.mjs scripts/live-danmaku-timing.test.mjs",
     "build": "vue-tsc --noEmit && vite build",
     "build:desktop": "vue-tsc --noEmit && vite build --mode desktop",
     "preview": "vite preview",

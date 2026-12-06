@@ -6,10 +6,10 @@
  * 生产构建没有 Node 侧服务，前端读 src/data/f1.json 快照，状态靠直连探测。
  */
 import { fetchCircuit, fetchF1, fetchSeason, probeSite } from "./f1-fetch.mjs";
-import { resolveStream } from "./f1-resolve.mjs";
 import { proxyStream } from "./f1-stream.mjs";
 import { fetchPrediction } from "./f1-predict.mjs";
 import { handleNewsRequest } from "./f1-news.mjs";
+import { handleLiveRequest } from "./live-api.mjs";
 
 const TTL = 10 * 60 * 1000;
 let cache = { at: 0, data: null };
@@ -42,6 +42,7 @@ export function f1Dev() {
     const url = (req.url ?? "").split("?")[0];
     if (!url.startsWith("/f1/")) return next();
     try {
+      if (await handleLiveRequest(req, res)) return;
       if (await handleNewsRequest(req, res)) return;
       if (url === "/f1/predict") {
         const q = new URL(req.url, "http://localhost").searchParams;
@@ -65,12 +66,6 @@ export function f1Dev() {
         const q = new URL(req.url, "http://localhost").searchParams;
         if (!q.get("url")) json(res, 400, { error: "missing url" });
         else await proxyStream(req, res, q.get("url"), q.get("ref"));
-        return;
-      }
-      if (url === "/f1/resolve") {
-        const q = new URL(req.url, "http://localhost").searchParams;
-        const out = await resolveStream(q.get("url"), { fresh: q.get("fresh") === "1" });
-        json(res, out.url ? 200 : 422, out);
         return;
       }
       if (url === "/f1/season") {

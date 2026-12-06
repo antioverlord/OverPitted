@@ -6,6 +6,8 @@ OverPitted 是非官方爱好者工具，与 Formula 1、FIA、车队、车手�
 
 ## 软件组件
 
+直播工作台的画面优先布局、双路控制、收藏及弹幕交互参考 [Fy1ng/Fy1Sync](https://github.com/Fy1ng/Fy1Sync) 的产品设计。参考项目适用 GPL-3.0-or-later；本次未引入其代码或素材，播放器界面与公开直播协议适配独立实现。
+
 | 组件 | 用途 | 上游许可与署名 |
 | --- | --- | --- |
 | [Electron](https://github.com/electron/electron) | Windows 桌面运行环境 | MIT；Copyright (c) Electron contributors；Copyright (c) 2013–2020 GitHub Inc. |

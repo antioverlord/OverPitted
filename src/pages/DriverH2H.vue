@@ -4,11 +4,17 @@ import type { Race, ResultRow, StandingDriver } from "../data/types";
 import { compareDrivers, driverStats, position, qualifyingGap } from "../data/h2h";
 import { sameTeam, seasonPortraitCandidates } from "../data/season-visuals";
 import { f1 } from "../stores/f1";
+import { season } from "../stores/season";
 import H2HPoints from "./H2HPoints.vue";
+import ImagePreview from "../ui/ImagePreview.vue";
 
 const props = defineProps<{ races: Race[]; drivers: StandingDriver[]; year: number; colors: Record<string, string> }>();
 const left = ref("");
 const right = ref("");
+const imagePreview = ref<InstanceType<typeof ImagePreview>>();
+const previewPortrait = (index: number, event: MouseEvent) => imagePreview.value?.open({
+  src: portraits.value[index] || '', name: index === 0 ? left.value : right.value, year: props.year, kind: 'portrait',
+}, event.currentTarget as HTMLElement);
 const options = computed(() => {
   const names = new Map(props.drivers.map((d) => [d.name, { name: d.name, team: d.team, points: d.points }]));
   for (const r of props.races) for (const d of [...r.results.race, ...r.results.qualifying]) {
@@ -16,7 +22,8 @@ const options = computed(() => {
   }
   return [...names.values()];
 });
-watch(options, (items) => {
+watch([options, () => season.loading], ([items, loading]) => {
+  if (!items.length && loading && season.year === props.year) return;
   if (!items.some((d) => d.name === left.value)) left.value = items[0]?.name ?? "";
   if (right.value === left.value || !items.some((d) => d.name === right.value)) {
     const team = items.find((d) => d.name === left.value)?.team;
@@ -98,29 +105,29 @@ const ahead = (rows: (ResultRow | undefined)[], index: number) => {
     <div v-if="options.length < 2" class="ui-empty">{{ year }} 赛季暂无足够的车手成绩可供对比。</div>
     <template v-else>
       <div class="drivers">
-        <label class="driver" :style="{ '--team': color(0) }">
-          <span class="portrait">
-            <img v-if="portraits[0]" :key="portraits[0]" :src="portraits[0]" :alt="left" @error="failedPortraits.add(portraits[0]!)" />
-            <b v-else :aria-label="left">{{ initials(left) }}</b>
-          </span>
+        <div class="driver" :style="{ '--team': color(0) }">
+          <button v-if="portraits[0]" type="button" class="portrait image-trigger" :aria-label="`放大查看 ${year} ${left} 车手头像`" @click="previewPortrait(0, $event)">
+            <img :key="portraits[0]" :src="portraits[0]" :alt="left" @error="failedPortraits.add(portraits[0]!)" />
+          </button>
+          <span v-else class="portrait"><b :aria-label="left">{{ initials(left) }}</b></span>
           <span>车手 A</span>
           <select v-model="left" class="ui-input" aria-label="H2H 车手 A">
             <option v-for="d in options" :key="d.name" :value="d.name" :disabled="d.name === right">{{ d.name }}</option>
           </select>
           <small>{{ pair[0]?.team }}</small>
-        </label>
+        </div>
         <b class="versus">VS</b>
-        <label class="driver" :style="{ '--team': color(1) }">
-          <span class="portrait">
-            <img v-if="portraits[1]" :key="portraits[1]" :src="portraits[1]" :alt="right" @error="failedPortraits.add(portraits[1]!)" />
-            <b v-else :aria-label="right">{{ initials(right) }}</b>
-          </span>
+        <div class="driver" :style="{ '--team': color(1) }">
+          <button v-if="portraits[1]" type="button" class="portrait image-trigger" :aria-label="`放大查看 ${year} ${right} 车手头像`" @click="previewPortrait(1, $event)">
+            <img :key="portraits[1]" :src="portraits[1]" :alt="right" @error="failedPortraits.add(portraits[1]!)" />
+          </button>
+          <span v-else class="portrait"><b :aria-label="right">{{ initials(right) }}</b></span>
           <span>车手 B</span>
           <select v-model="right" class="ui-input" aria-label="H2H 车手 B">
             <option v-for="d in options" :key="d.name" :value="d.name" :disabled="d.name === left">{{ d.name }}</option>
           </select>
           <small>{{ pair[1]?.team }}</small>
-        </label>
+        </div>
       </div>
       <div class="duels">
         <section v-for="kind in (['qualifying', 'race'] as const)" :key="kind" class="duel">
@@ -166,11 +173,14 @@ const ahead = (rows: (ResultRow | undefined)[], index: number) => {
         <p v-if="!resultRows.length" class="ui-empty">本赛季暂无这类场次的对比成绩。</p>
       </div>
     </template>
+    <ImagePreview ref="imagePreview" />
   </div>
 </template>
 
 <style scoped>
 .h2h { flex: 1; min-height: 0; padding: 16px 20px 24px 16px; overflow: auto; }
+.image-trigger { padding: 0; border: 0; color: inherit; font: inherit; cursor: zoom-in; }
+.image-trigger:focus-visible { outline: 3px solid var(--c-500); outline-offset: 3px; }
 .drivers { display: grid; grid-template-columns: minmax(0, 1fr) 60px minmax(0, 1fr); align-items: center; gap: 14px; }
 .driver { display: grid; grid-template-columns: 88px minmax(0, 1fr); column-gap: 14px; row-gap: 8px; padding: 16px; border-top: 4px solid var(--team); background: var(--surface); border-radius: var(--radius-m); box-shadow: var(--shadow-paper); }
 .driver > :not(.portrait) { grid-column: 2; }

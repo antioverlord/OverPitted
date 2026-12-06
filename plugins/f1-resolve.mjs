@@ -1,132 +1,103 @@
-/**
- * 把网页地址解析成可直接播放的流：
- *  - 已经是 m3u8 / 媒体直链 → 直接返回
- *  - B 站房间号 / 直播间链接 → 先走 playUrl 接口，拿不到再截流
- *  - 企鹅体育、央视频 → 直接截流（地址由页面脚本/WASM 生成）
- *  - 其他页面 → 先扒 HTML 找 m3u8，找不到再截流
- */
+/** Resolve public room pages to actual playable media, retaining platform quality IDs. */
 import { sniffStream } from "./f1-sniff.mjs";
+import { identifyLiveRoom, getLiveRoom, fetchLiveJson, fetchLiveText, biliPlayUrl, parseBiliPlayInfo, parseQieStreams, rememberRoomQualities } from "./live-rooms.mjs";
 
-const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
-
-/** 解析结果缓存 4 分钟：地址本身几分钟就失效，但没必要每次都开浏览器截流。 */
 const CACHE = new Map();
 const CACHE_TTL = 4 * 60 * 1000;
-
-const isM3u8 = (u) => /\.m3u8?(\?|$)/i.test(u);
-const isMedia = (u) => /\.(m3u8|mp4|flv|mpd)(\?|$)/i.test(u);
+const autoQualities = () => [{ id: "auto", label: "自动", available: true }];
 
 /** 各家的 CDN 校验 Referer，代理转发时按域名补上。 */
 export function refererFor(raw) {
   try {
-    const host = new URL(raw).host;
-    if (host.includes("qiecdn") || host.includes("qie.tv")) return "https://www.qie.tv/";
-    if (host.includes("bilivideo") || host.includes("bilibili")) return "https://live.bilibili.com/";
-    if (host.includes("cctv") || host.includes("cntv") || host.includes("bdydns") || host.includes("cctvpic")) {
-      return "https://tv.cctv.com/";
-    }
-    if (host.includes("douyu") || host.includes("douyucdn")) return "https://www.douyu.com/";
-    if (host.includes("huya")) return "https://www.huya.com/";
-    return new URL(raw).origin + "/";
-  } catch {
-    return "";
-  }
+    const url = new URL(raw);
+    const host = url.hostname;
+    const domain = name => host === name || host.endsWith(`.${name}`);
+    if (domain("qiecdn.com") || domain("qie.tv")) return "https://www.qie.tv/";
+    if (domain("bilivideo.com") || domain("bilivideo.cn") || domain("bilibili.com")) return "https://live.bilibili.com/";
+    if (["cctv.com", "cntv.cn", "bdydns.com", "cctvpic.com"].some(domain)) return "https://tv.cctv.com/";
+    if (domain("douyu.com") || domain("douyucdn.cn")) return "https://www.douyu.com/";
+    if (domain("huya.com")) return "https://www.huya.com/";
+    return url.origin + "/";
+  } catch { return ""; }
 }
 
-const NEEDS_SNIFF = /qie\.tv|yangshipin|cctv\.com|cntv\.cn|olympicchannelchina/i;
-
-async function bili(room) {
-  // getRoomPlayInfo 才能要 HLS（format 1 = ts）；老的 playUrl 只给 flv。
-  const api =
-    `https://api.live.bilibili.com/xlive/web-room/v2/index/getRoomPlayInfo?room_id=${room}` +
-    "&protocol=0,1&format=0,1,2&codec=0,1&qn=10000&platform=web&ptype=8&dolby=5&panorama=1";
+async function bili(room, quality, signal) {
+  let parsed;
   try {
-    const res = await fetch(api, {
-      headers: { "User-Agent": UA, Referer: `https://live.bilibili.com/${room}` },
-    });
-    if (res.ok) {
-      const body = await res.json();
-      const info = body?.data?.playurl_info?.playurl;
-      const hls = [];
-      const flv = [];
-      for (const stream of info?.stream ?? []) {
-        for (const format of stream.format ?? []) {
-          for (const codec of format.codec ?? []) {
-            for (const item of codec.url_info ?? []) {
-              const url = `${item.host}${codec.base_url}${item.extra ?? ""}`;
-              if (isM3u8(url)) hls.push(url);
-              else if (/\.flv(\?|$)/i.test(url)) flv.push(url);
-            }
-          }
-        }
-      }
-      if (hls.length) return { url: hls[0] };
-      if (flv.length) return { error: "这个房间没有 HLS，只有 flv；换一个房间或直接填 m3u8" };
-      if (body?.data?.live_status === 0) return { error: "这个房间没有开播" };
-    }
-  } catch {
-    /* 落到截流 */
+    parsed = parseBiliPlayInfo(await fetchLiveJson(biliPlayUrl(room.roomId, quality), { signal, headers: { Referer: room.url } }));
+    const matching = quality === "auto" ? parsed.streams[0] : parsed.streams.find(stream => stream.quality === quality);
+    if (matching) return { url: matching.url, qualities: parsed.qualities, currentQuality: matching.quality || "auto" };
+    if (parsed.live === "offline") return { error: "这个直播间尚未开播" };
+    if (quality !== "auto") return { error: "当前无法取得所选画质，可能需要登录或平台未开放该画质", qualities: parsed.qualities };
+  } catch (error) {
+    signal?.throwIfAborted();
+    if (quality !== "auto") return { error: `所选画质解析失败：${error.message}` };
   }
-  return sniffStream(`https://live.bilibili.com/${room}`, { want: /\.(m3u8|flv)(\?|$)/i });
+  const found = await sniffStream(room.url, { signal });
+  return { ...found, qualities: parsed?.qualities ?? autoQualities(), currentQuality: "auto" };
 }
 
-async function fromPage(url) {
+async function qie(room, quality, signal) {
+  const found = await sniffStream(room.url, { signal, captureJson: /\/swf_api\/(?:web_room|own_room)\//i });
+  const parsed = parseQieStreams(found.metadata);
+  const selected = quality === "auto" ? parsed.streams.find(stream => stream.quality === "source") ?? parsed.streams[0] : parsed.streams.find(stream => stream.quality === quality);
+  if (selected) return { url: selected.url, qualities: parsed.qualities, currentQuality: selected.quality };
+  if (quality !== "auto") return { error: "未能取得所选企鹅体育画质，请刷新画质列表后重试", qualities: parsed.qualities };
+  return { ...(found.url ? { url: found.url } : { error: found.error }), qualities: parsed.qualities, currentQuality: "auto" };
+}
+
+async function fromPage(url, signal) {
   try {
-    const res = await fetch(url, {
-      headers: { "User-Agent": UA, Accept: "text/html,application/xhtml+xml", Referer: new URL(url).origin + "/" },
-      redirect: "follow",
-    });
-    if (res.ok) {
-      const html = await res.text();
-      const abs = html.match(/https?:\/\/[^\s"'`\\]+\.m3u8[^\s"'`\\]*/i);
-      if (abs) return { url: abs[0] };
-      const rel = html.match(/["'`](\/[^"'`\s]+\.m3u8[^"'`\s]*)["'`]/i);
-      if (rel) return { url: new URL(rel[1], url).href };
-    }
-  } catch {
-    /* 页面打不开就交给截流 */
-  }
-  return sniffStream(url, { want: /\.(m3u8|flv)(\?|$)/i });
+    const html = await fetchLiveText(url, { signal, headers: { Accept: "text/html,application/xhtml+xml", Referer: new URL(url).origin + "/" } });
+    const abs = html.match(/https?:\/\/[^\s"'`\\]+\.m3u8[^\s"'`\\]*/i);
+    if (abs) return { url: abs[0] };
+    const rel = html.match(/["'`](\/[^"'`\s]+\.m3u8[^"'`\s]*)["'`]/i);
+    if (rel) return { url: new URL(rel[1], url).href };
+  } catch { signal?.throwIfAborted(); }
+  return sniffStream(url, { signal });
 }
 
-export async function resolveStream(raw, { fresh = false } = {}) {
+export async function resolveStream(raw, { fresh = false, quality = "auto", signal } = {}) {
+  signal?.throwIfAborted();
   const input = String(raw ?? "").trim();
   if (!input) return { error: "地址为空" };
-  if (isMedia(input)) return { url: input };
-  if (fresh) CACHE.clear();
-  if (/^\d{2,}$/.test(input)) {
-    const hit = CACHE.get(`bili:${input}`);
-    if (hit && Date.now() - hit.at < CACHE_TTL) return hit.result;
-    const result = await bili(input);
-    if (result?.url) CACHE.set(`bili:${input}`, { at: Date.now(), result });
-    return result;
+  quality = String(quality || "auto");
+  if (!/^[a-zA-Z0-9_-]{1,32}$/.test(quality)) return { error: "无效的画质选项" };
+  const identity = identifyLiveRoom(input);
+  let parsedUrl;
+  try { parsedUrl = new URL(identity.url); } catch { return { error: "不是直播间房间号或有效的网页地址" }; }
+  if (!["http:", "https:"].includes(parsedUrl.protocol) || parsedUrl.username || parsedUrl.password) return { error: "请输入 HTTP 或 HTTPS 直播地址" };
+  if (identity.platform === "direct") {
+    if (quality !== "auto") return { error: "此直播直链由播放器自动选择画质" };
+    return { url: identity.url, qualities: autoQualities(), currentQuality: "auto" };
   }
 
-  const room = /live\.bilibili\.com\/(?:h5\/)?(\d+)/i.exec(input);
-  if (room) {
-    const key = `bili:${room[1]}`;
-    const hit = CACHE.get(key);
-    if (hit && Date.now() - hit.at < CACHE_TTL) return hit.result;
-    const result = await bili(room[1]);
-    if (result?.url) CACHE.set(key, { at: Date.now(), result });
-    return result;
+  const key = `${identity.url}|${quality}`;
+  if (fresh) CACHE.delete(key);
+  const hit = CACHE.get(key);
+  if (hit && Date.now() - hit.at < CACHE_TTL) return structuredClone(hit.result);
+  let room;
+  let result;
+  if (["bilibili", "qie"].includes(identity.platform)) {
+    room = await getLiveRoom(identity.url, { fresh, signal });
+    if (room.live === "offline") return { error: room.note || "这个直播间尚未开播", room, qualities: room.qualities };
+    result = identity.platform === "bilibili" ? await bili(room, quality, signal) : await qie(room, quality, signal);
+  } else {
+    if (quality !== "auto") return { error: "这个网页尚不支持手动选择画质" };
+    const mustSniff = ["yangshipin.cn", "yangshipin.com", "cctv.com", "cntv.cn", "olympicchannelchina.cn", "olympicchannelchina.com"].some(domain => parsedUrl.hostname === domain || parsedUrl.hostname.endsWith(`.${domain}`));
+    result = mustSniff ? await sniffStream(identity.url, { signal }) : await fromPage(identity.url, signal);
   }
-
-  if (!/^https?:\/\//i.test(input)) return { error: "不是 m3u8、也不是可解析的网页地址" };
-
-  // 截流一次要 2~4 秒，拿到的地址几分钟内有效，这里按原地址缓存 4 分钟。
-  const hit = CACHE.get(input);
-  if (hit && Date.now() - hit.at < CACHE_TTL) return hit.result;
-
-  const result = NEEDS_SNIFF.test(input)
-    ? await sniffStream(input, { want: /\.(m3u8|flv)(\?|$)/i })
-    : await fromPage(input);
-
+  signal?.throwIfAborted();
+  if (result?.qualities?.length > 1) {
+    rememberRoomQualities(identity.url, result.qualities);
+    if (room) room = { ...room, qualities: result.qualities };
+  }
+  const withRoom = { ...result, ...(room ? { room } : {}) };
   if (result?.url) {
-    // 播放时 CDN 校验 Referer，把来源页面一起带回去。
-    const withRef = { ...result, referer: input };
-    CACHE.set(input, { at: Date.now(), result: withRef });
+    const withRef = { ...withRoom, referer: identity.url };
+    if (CACHE.size >= 100) CACHE.delete(CACHE.keys().next().value);
+    CACHE.set(key, { at: Date.now(), result: structuredClone(withRef) });
     return withRef;
   }
-  return result;
+  return withRoom;
 }

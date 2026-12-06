@@ -8,12 +8,13 @@ import { join, normalize } from "node:path";
 
 import { fileURLToPath } from "node:url";
 import { fetchCircuit, fetchF1, fetchSeason, probeSite } from "../plugins/f1-fetch.mjs";
-import { resolveStream } from "../plugins/f1-resolve.mjs";
 import { proxyStream } from "../plugins/f1-stream.mjs";
 import { fetchPrediction } from "../plugins/f1-predict.mjs";
 import { handleNewsRequest } from "../plugins/f1-news.mjs";
+import { handleLiveRequest } from "../plugins/live-api.mjs";
 import { createFileLogger, installDesktopLogging } from "./logging.mjs";
 import { installLiveTiming } from "./live-timing.mjs";
+import { installMiniPlayer } from "./mini-player.mjs";
 
 // 打包产物是 CJS，electron 用原生 require 取（ESM 的具名导入在 Electron 里拿不到）。
 const electron = require("electron");
@@ -103,6 +104,7 @@ const server = createServer(async (req, res) => {
   const path = url.pathname;
   try {
     if (await handleNewsRequest(req, res)) return;
+    if (await handleLiveRequest(req, res)) return;
     if (path === "/f1/predict") {
       sendJson(res, 200, await fetchPrediction(url.searchParams.get("gameday")));
       return;
@@ -124,11 +126,6 @@ const server = createServer(async (req, res) => {
       const target = url.searchParams.get("url");
       if (!target) sendJson(res, 400, { error: "missing url" });
       else await proxyStream(req, res, target, url.searchParams.get("ref"));
-      return;
-    }
-    if (path === "/f1/resolve") {
-      const out = await resolveStream(url.searchParams.get("url"), { fresh: url.searchParams.get("fresh") === "1" });
-      sendJson(res, out.url ? 200 : 422, out);
       return;
     }
     if (path === "/f1/season") {
@@ -226,6 +223,7 @@ async function start() {
     },
   });
   installLiveTiming(win, electron, writeLog);
+  installMiniPlayer(win, electron);
   win.once("ready-to-show", () => win.show());
   // 启动动画从真实显示窗口后开始，不能在隐藏加载阶段耗完停留时间。
   ipcMain.handle("win:when-visible", () => {

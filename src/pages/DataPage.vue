@@ -7,6 +7,7 @@ import { f1, picked } from "../stores/f1";
 import { RESULT_YEARS, loadSeason, racesOf, season, standingsOf } from "../stores/season";
 import { seasonChampions } from "../data/season-champions";
 import DriverH2H from "./DriverH2H.vue";
+import ImagePreview from "../ui/ImagePreview.vue";
 
 type Kind = "race" | "qualifying" | "sprint" | "sprintQualifying";
 type Tab = "standings" | "races" | "h2h";
@@ -19,15 +20,20 @@ const tab = ref<Tab>(params?.get("tab") === "h2h" ? "h2h" : params?.get("tab") =
 if (!RESULT_YEARS.includes(season.year)) void loadSeason(RESULT_YEARS[0]!);
 
 const races = computed(() => racesOf(season.year));
-const raceOptions = computed(() => races.value.filter((r) => r.results.race.length));
-const current = computed<Race | undefined>(() => {
+const selectedRace = computed(() => {
   const key = picked.slug.trim().toLowerCase();
-  if (key) {
-    const hit = raceOptions.value.find((r) => r.slug === key || r.title.toLowerCase().includes(key));
-    if (hit) return hit;
-  }
+  return key ? races.value.find(r => r.slug.toLowerCase() === key || r.title.toLowerCase().includes(key)) : undefined;
+});
+const raceOptions = computed(() => races.value.filter(r => r.results.race.length || (r === selectedRace.value && Object.values(r.results).some(rows => rows.length))));
+const current = computed<Race | undefined>(() => {
+  if (picked.slug.trim()) return selectedRace.value;
   return raceOptions.value[raceOptions.value.length - 1] ?? races.value[0];
 });
+const selectedRaceLabel = ref('');
+watch(() => [picked.slug, selectedRace.value] as const, ([slug, race], previous) => {
+  if (race) selectedRaceLabel.value = race.title;
+  else if (slug !== previous?.[0]) selectedRaceLabel.value = slug;
+}, { immediate: true });
 const kind = ref<Kind>("race");
 const kinds = computed<{ id: Kind; label: string; rows: ResultRow[] }[]>(() => {
   const r = current.value;
@@ -48,7 +54,7 @@ const hasQualiStages = computed(() => rows.value.some(row => row.q1 || row.q2 ||
 watch(
   () => picked.slug,
   (s) => {
-    if (s && raceOptions.value.some((r) => r.slug === s || r.title.toLowerCase().includes(s.toLowerCase()))) {
+    if (s) {
       tab.value = "races";
       kind.value = "race";
     }
@@ -62,6 +68,10 @@ const pickRace = (r: Race) => {
 };
 
 const teamColor = (team: string) => seasonTeamColor(season.year, team);
+const imagePreview = ref<InstanceType<typeof ImagePreview>>();
+const previewPortrait = (src: string, name: string, event: MouseEvent) => imagePreview.value?.open({ src, name, year: season.year, kind: 'portrait' }, event.currentTarget as HTMLElement);
+const logoBackground = (team: string) => season.year >= 2024 ? teamColor(team) : 'var(--c-100)';
+const previewTeam = (src: string, team: string, event: MouseEvent) => imagePreview.value?.open({ src, name: team, year: season.year, kind: 'logo', background: logoBackground(team) }, event.currentTarget as HTMLElement);
 const medal = (pos: string) => (pos === "1" ? "gold" : pos === "2" ? "silver" : pos === "3" ? "bronze" : "");
 const failedPortraits = ref(new Set<string>());
 const driverImage = (name: string, code = "", fallback = "", team = "") => {
@@ -120,18 +130,16 @@ const shiftYear = (dir: number) => {
   const i = RESULT_YEARS.indexOf(season.year) + dir;
   const next = RESULT_YEARS[i];
   if (next === undefined) return;
-  void loadSeason(next).then(() => {
-    picked.slug = "";
-  });
+  void loadSeason(next);
 };
 </script>
 
 <template>
   <section class="page">
-    <header class="head">
-      <span class="ui-eyebrow">{{ season.year }} SEASON · RESULTS</span>
-      <div class="head-row">
-        <h1>数据</h1>
+    <header class="head ui-page-header">
+      <span class="ui-page-eyebrow">{{ season.year }} SEASON · RESULTS</span>
+      <div class="head-row ui-page-title-row">
+        <h1 class="ui-page-title">数据</h1>
         <span class="ui-tag light">{{ raceOptions.length }} 站有成绩</span>
         <span
           v-if="leaderTag" class="ui-tag leader"
@@ -164,7 +172,10 @@ const shiftYear = (dir: number) => {
             <span class="pos" :class="medal(d.pos)">{{ d.pos }}</span>
             <span class="who">
               <b :class="{ gold: isWdc(d.name) }">
-                <img v-if="driverImage(d.name, d.code, '', d.team)" class="standing-portrait" :src="driverImage(d.name, d.code, '', d.team)" :alt="`${season.year} ${d.name}`" loading="lazy" @error="failedPortraits.add(driverImage(d.name, d.code, '', d.team))" />
+                <button v-if="driverImage(d.name, d.code, '', d.team)" type="button" class="image-trigger standing-portrait-trigger"
+                  :aria-label="`放大查看 ${season.year} ${d.name} 车手头像`" @click="previewPortrait(driverImage(d.name, d.code, '', d.team), d.name, $event)">
+                  <img class="standing-portrait" :src="driverImage(d.name, d.code, '', d.team)" :alt="`${season.year} ${d.name}`" loading="lazy" @error="failedPortraits.add(driverImage(d.name, d.code, '', d.team))" />
+                </button>
                 <i class="code-chip" :style="{ background: teamColor(d.team), color: textOn(teamColor(d.team)) }">{{ d.code || d.name.slice(0, 2) }}</i>
                 <span class="entry-name">{{ d.name }}</span>
                 <i v-if="isWdc(d.name)" class="wc">WDC</i>
@@ -186,10 +197,12 @@ const shiftYear = (dir: number) => {
             <span class="pos" :class="medal(t.pos)">{{ t.pos }}</span>
             <span class="who">
               <b :class="{ gold: isWcc(t.team) }">
-                <span class="team-logo" :style="{ background: season.year >= 2024 || !teamLogos[t.team] ? teamColor(t.team) : 'transparent', color: textOn(teamColor(t.team)) }">
-                  <img v-if="teamLogos[t.team] && !failedLogos.has(teamLogos[t.team]!)" :src="teamLogos[t.team]" alt="" @error="failedLogos.add(teamLogos[t.team]!)" />
-                  <span v-else>{{ t.team.slice(0, 2) }}</span>
-                </span>
+                <button v-if="teamLogos[t.team] && !failedLogos.has(teamLogos[t.team]!)" type="button" class="image-trigger team-logo"
+                  :aria-label="`放大查看 ${season.year} ${t.team} 车队标志`" :style="{ background: season.year >= 2024 ? teamColor(t.team) : 'transparent' }"
+                  @click="previewTeam(teamLogos[t.team]!, t.team, $event)">
+                  <img :src="teamLogos[t.team]" :alt="`${season.year} ${t.team}`" @error="failedLogos.add(teamLogos[t.team]!)" />
+                </button>
+                <span v-else class="team-logo" :style="{ background: teamColor(t.team), color: textOn(teamColor(t.team)) }">{{ t.team.slice(0, 2) }}</span>
                 <span class="entry-name">{{ t.team }}</span>
                 <i v-if="isWcc(t.team)" class="wc">WCC</i>
               </b>
@@ -221,7 +234,10 @@ const shiftYear = (dir: number) => {
       </aside>
 
       <div class="race-body ui-scroll">
-        <div v-if="!raceOptions.length" class="ui-empty">
+        <div v-if="picked.slug && !current && !season.loading" class="ui-empty selected-race-missing">
+          {{ season.year }} 赛季没有「{{ selectedRaceLabel || picked.slug }}」的比赛记录。请选择其他分站，或切换年份继续查看这一站。
+        </div>
+        <div v-else-if="!raceOptions.length && !current && !season.loading" class="ui-empty">
           {{ season.year }} 赛季还没有比赛结果，等这一站跑完再来。
         </div>
         <div v-if="current" class="race-head">
@@ -266,9 +282,10 @@ const shiftYear = (dir: number) => {
                 <td class="c-no">{{ row.no }}</td>
                 <td class="c-driver">
                   <span class="driver">
-                    <span v-if="headshot(row)" class="race-portrait" :style="{ '--portrait-zoom': season.year < 2024 ? 1.8 : 1.3 }">
+                    <button v-if="headshot(row)" type="button" class="image-trigger race-portrait" :style="{ '--portrait-zoom': season.year < 2024 ? 1.8 : 1.3 }"
+                      :aria-label="`放大查看 ${season.year} ${row.driver} 车手头像`" @click="previewPortrait(headshot(row), row.driver, $event)">
                       <img :src="headshot(row)" :alt="row.driver" loading="lazy" @error="failedPortraits.add(headshot(row))" />
-                    </span>
+                    </button>
                     <i v-else class="avatar-fallback" :style="{ background: teamColor(row.team), color: textOn(teamColor(row.team)) }">{{ row.code || "?" }}</i>
                     <b>{{ row.driver }}</b>
                     <small>{{ row.code }}</small>
@@ -293,14 +310,18 @@ const shiftYear = (dir: number) => {
             </tbody>
           </table>
         </div>
-        <div v-else class="ui-empty">这一站还没有该场次的数据</div>
+        <div v-else-if="current && !season.loading" class="ui-empty">这一站还没有该场次的数据</div>
       </div>
     </div>
+    <ImagePreview ref="imagePreview" />
   </section>
 </template>
 
 <style scoped>
 .standing-portrait { width:52px; height:58px; object-fit:cover; object-position:center top; border-radius:8px; flex:none; background:var(--c-100); }
+.image-trigger { padding: 0; border: 0; font: inherit; cursor: zoom-in; color: inherit; }
+.image-trigger:focus-visible { outline: 3px solid var(--c-500); outline-offset: 3px; }
+.standing-portrait-trigger { display: inline-flex; flex: none; width: 52px; height: 58px; border-radius: 8px; background: none; }
 .page {
   --fs-caption: 13px;
   --fs-label: 14px;
@@ -312,17 +333,6 @@ const shiftYear = (dir: number) => {
   flex-direction: column;
   overflow: hidden;
 }
-.head {
-  flex: none;
-  padding: 12px 20px 8px 16px;
-}
-.head-row {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin: 4px 0;
-  flex-wrap: wrap;
-}
 .year-nav {
   margin-left: auto;
   display: flex;
@@ -333,9 +343,6 @@ const shiftYear = (dir: number) => {
   min-width: 4ch;
   text-align: center;
   font: 800 var(--fs-number)/1 var(--font-latin);
-}
-.head h1 {
-  font: 800 var(--fs-title)/1.1 var(--font);
 }
 .head p {
   font-size: var(--fs-label);

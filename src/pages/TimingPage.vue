@@ -86,11 +86,11 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="timing-page" :class="{ expanded }" aria-label="实时计时">
-    <header class="timing-header">
+    <header class="timing-header ui-page-header">
       <div class="heading">
-        <span class="eyebrow">LIVE TIMING</span>
-        <div class="title-line"><h1>实时</h1><span class="provider">Formula 1 Dashboard</span></div>
-        <p>查看赛道上的排名、圈速与比赛动态</p>
+        <span class="ui-page-eyebrow">FORMULA 1 · LIVE TIMING</span>
+        <div class="ui-page-title-row"><h1 class="ui-page-title">实时</h1></div>
+        <p class="ui-page-description">查看赛道上的排名、圈速与比赛动态</p>
       </div>
       <div class="timing-actions">
         <button v-if="bridge" class="ui-btn small" type="button" aria-label="刷新实时数据" @click="refresh"><Icon name="refresh" :size="16" /><span>刷新</span></button>
@@ -99,6 +99,7 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
+    <div class="timing-content">
     <div class="timing-surface">
       <div class="timing-toolbar">
         <span class="timing-status" :class="{ error: bridge && status === 'error', loading: bridge && status === 'loading' }" role="status"><i aria-hidden="true"></i>{{ statusLabel }}</span>
@@ -120,18 +121,15 @@ onBeforeUnmount(() => {
       </div>
     </div>
     <footer class="timing-footer"><span>数据来源 · Formula 1 Dashboard</span><span>比赛状态与更新频率以原站为准</span></footer>
+    </div>
   </section>
 </template>
 
 <style scoped>
-.timing-page { height: 100%; min-width: 0; display: flex; flex-direction: column; gap: 14px; padding: 8px 24px 14px; }
+.timing-page { height: 100%; min-width: 0; display: flex; flex-direction: column; }
 .timing-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; flex: none; }
 .heading { min-width: 0; }
-.eyebrow { display: block; margin-bottom: 5px; color: var(--c-700); font: 700 10px/1.4 var(--font-latin); letter-spacing: .16em; }
-.title-line { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-h1 { font-size: 26px; line-height: 1.3; }
-.provider { color: var(--ink-2); font: 400 11px/1.6 var(--font-latin); }
-.heading p { margin-top: 5px; color: var(--ink-3); font-size: 12px; }
+.timing-content { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding: 0 20px 14px 16px; }
 .timing-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .timing-actions a { text-decoration: none; }
 .timing-surface { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--c-100); border-radius: 12px; overflow: hidden; background: var(--surface); box-shadow: var(--shadow-paper); }
@@ -148,21 +146,17 @@ h1 { font-size: 26px; line-height: 1.3; }
 .empty-state p { max-width: 420px; color: var(--ink-3); font-size: 13px; line-height: 1.9; overflow-wrap: anywhere; }
 .empty-state a { text-decoration: none; }
 .timing-footer { flex: none; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; color: var(--ink-3); font-size: 10px; }
-.expanded .heading p, .expanded .eyebrow, .expanded .timing-footer { display: none; }
-.expanded { gap: 10px; padding-top: 0; }
+.expanded .ui-page-description, .expanded .ui-page-eyebrow, .expanded .timing-footer { display: none; }
+.expanded .timing-content { gap: 10px; }
 @container panel (max-width: 1100px) {
-  .timing-page { padding-inline: 16px; gap: 10px; }
-  .provider { display: none; }
+  .timing-content { gap: 10px; }
 }
 @container panel (max-height: 700px) {
-  .heading p, .eyebrow { display: none; }
   .timing-header { gap: 8px 12px; }
-  h1 { font-size: 23px; }
   .timing-footer { font-size: 9px; }
 }
 @container panel (max-width: 650px) {
   .source-label { display: none; }
-  .timing-page { padding-inline: 12px; }
   .empty-state { padding: 16px; }
   .empty-state h2 { font-size: 18px; }
 }

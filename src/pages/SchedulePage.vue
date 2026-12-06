@@ -2,9 +2,8 @@
 // 日程页：左边是 23 站的赛历，右边是选中那站的完整时间表（练习赛 → 正赛）。
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { Race } from "../data/types";
-import {
-  f1, localZone, localStamp, nextSession, picked, raceOver, raceWindow, sessionState, trackStamp,
-} from "../stores/f1";
+import { localStamp, picked, raceWindow, sessionState, trackStamp } from "../stores/f1";
+import { raceCalendar, raceWeekendState, selectedCalendarRace } from "../lib/race-calendar";
 import { SCHEDULE_YEARS, loadSeason, racesOf, season } from "../stores/season";
 import { go, openCircuit } from "../stores/ui";
 import Icon from "../ui/Icon.vue";
@@ -17,26 +16,15 @@ onMounted(() => {
 });
 onBeforeUnmount(() => window.clearInterval(timer));
 
-/** 默认选中下一场没跑完的分站，否则最后一站。 */
-const fallback = () => {
-  const next = races.value.find((r) => !raceOver(r)) ?? races.value[races.value.length - 1];
-  return next?.slug ?? "";
-};
-const selectedSlug = ref(picked.slug || fallback());
+// 空值表示跟随本站 / 下一站；用户明确选过的分站在切年和异步加载期间一直保留。
+const selectedSlug = ref(picked.slug);
 watch(
   () => picked.slug,
   (s) => {
-    if (s && s !== selectedSlug.value) selectedSlug.value = s;
+    if (s !== selectedSlug.value) selectedSlug.value = s;
   },
 );
-const selected = computed<Race | undefined>(() => {
-  const key = (selectedSlug.value || "").trim().toLowerCase();
-  if (key) {
-    const hit = races.value.find((r) => r.slug === key || r.title.toLowerCase().includes(key));
-    if (hit) return hit;
-  }
-  return races.value[0];
-});
+const selected = computed(() => selectedCalendarRace(races.value, selectedSlug.value, now.value));
 const pickedRace = (race: Race) => {
   selectedSlug.value = race.slug;
   picked.slug = race.slug;
@@ -48,18 +36,16 @@ const revealSelected = async () => {
   await nextTick();
   listEl.value?.querySelector<HTMLElement>(".race.on")?.scrollIntoView({ block: "nearest" });
 };
-watch(selectedSlug, revealSelected);
+watch(() => [selected.value?.slug, season.year, races.value], revealSelected);
 onMounted(revealSelected);
 
-const upcoming = computed(() => races.value.find((r) => nextSession(r, now.value)));
 const doneCount = computed(() => races.value.filter((r) => r.results.race.length > 0).length);
 
 function stateOf(race: Race) {
-  if (race.sessions.some((s) => sessionState(s, now.value) === "live")) return "live";
-  if (raceOver(race, now.value)) return "done";
-  return "next";
+  const state = raceWeekendState(race, now.value);
+  return state === 'current' ? 'live' : state === 'past' ? 'done' : state === 'unknown' ? 'unknown' : 'next';
 }
-const stateText: Record<string, string> = { done: "已结束", live: "进行中", next: "未开始", soon: "未开始" };
+const stateText: Record<string, string> = { done: "已结束", live: "进行中", next: "未开始", soon: "未开始", unknown: "时间待定" };
 
 /** 下一站才给的倒计时：天/小时/分钟都带上。 */
 const countdownTo = (iso: string): string => {
@@ -75,22 +61,12 @@ const countdownTo = (iso: string): string => {
 /** 当前选中的这一站是不是「下一站」。 */
 const isFocus = computed(() => !!focusRace.value && selected.value?.slug === focusRace.value.slug);
 
-/** 正在跑的那一站，没有就是下一场要跑的；赛季跑完了就没有。 */
-const focusRace = computed<Race | undefined>(() => {
-  const live = races.value.find((r) => stateOf(r) === "live");
-  if (live) return live;
-  return races.value.find((r) => !raceOver(r, now.value));
-});
+/** 整个周末（包括场次间隔）是本站，之后按轮次循环列出下一站和余下分站。 */
+const calendar = computed(() => raceCalendar(races.value, now.value));
+const focusRace = computed(() => calendar.value.focus);
 const focusSlug = computed(() => focusRace.value?.slug ?? "");
-const focusState = computed(() => (focusRace.value ? stateOf(focusRace.value) : "next"));
-
-/** 列表把这一站提到第一位，其余仍按轮次排。 */
-const listRaces = computed(() => {
-  const all = races.value;
-  const focus = focusRace.value;
-  if (!focus) return all;
-  return [focus, ...all.filter((r) => r.slug !== focus.slug)];
-});
+const listRaces = computed(() => calendar.value.ordered);
+const focusLabel = (race: Race) => race.slug === calendar.value.current?.slug ? '本站' : race.slug === calendar.value.next?.slug ? '下一站' : '';
 
 const openResults = () => {
   if (!selected.value) return;
@@ -106,26 +82,19 @@ const shiftYear = (dir: number) => {
   const i = SCHEDULE_YEARS.indexOf(season.year) + dir;
   const next = SCHEDULE_YEARS[i];
   if (next === undefined) return;
-  void loadSeason(next).then(() => {
-    selectedSlug.value = "";
-    picked.slug = "";
-  });
+  void loadSeason(next);
 };
-watch(races, (list) => {
-  if (!list.length) return;
-  if (!list.some((r) => r.slug === selectedSlug.value)) selectedSlug.value = fallback();
-});
 </script>
 
 <template>
   <section class="page">
-    <header class="head">
-      <span class="ui-eyebrow">{{ season.year }} SEASON · CALENDAR</span>
-      <div class="head-row">
-        <h1>日程</h1>
+    <header class="head ui-page-header">
+      <span class="ui-page-eyebrow">{{ season.year }} SEASON · CALENDAR</span>
+      <div class="head-row ui-page-title-row">
+        <h1 class="ui-page-title">日程</h1>
         <span class="ui-tag light">{{ races.length }} 站</span>
         <span class="ui-tag light">已完赛 {{ doneCount }}</span>
-        <span v-if="upcoming" class="ui-tag">下一站 R{{ String(upcoming.round).padStart(2, "0") }}</span>
+        <span v-if="focusRace" class="ui-tag">{{ focusLabel(focusRace) }} R{{ String(focusRace.round).padStart(2, "0") }}</span>
         <div class="year-nav">
           <button type="button" class="ui-btn ghost small" aria-label="上一年" @click="shiftYear(1)">‹</button>
           <b>{{ season.year }}</b>
@@ -140,15 +109,15 @@ watch(races, (list) => {
       <aside ref="listEl" class="races ui-scroll" aria-label="赛历">
         <button
           v-for="race in listRaces" :key="race.slug" type="button" class="race"
-          :class="{ on: race.slug === selectedSlug, focus: race.slug === focusSlug }"
+          :class="{ on: race.slug === selected?.slug, focus: race.slug === focusSlug }"
           @click="pickedRace(race)"
         >
           <span class="rno">R{{ String(race.round).padStart(2, "0") }}</span>
           <span class="rmain">
             <span class="rtitle">
               <b>{{ race.title.replace(" Grand Prix", "") }}</b>
-              <i v-if="race.slug === focusSlug" class="focus-tag" :class="focusState">
-                {{ focusState === "live" ? "进行中" : "下一站" }}
+              <i v-if="focusLabel(race)" class="focus-tag" :class="stateOf(race)">
+                {{ focusLabel(race) }}
               </i>
             </span>
             <small>{{ nice(race.city) }} · {{ raceWindow(race) }}</small>
@@ -224,6 +193,9 @@ watch(races, (list) => {
           <span v-else class="ui-muted">本站还没有成绩</span>
         </footer>
       </section>
+      <section v-else class="detail ui-empty" role="status">
+        {{ season.loading ? '正在加载赛历…' : selectedSlug ? '本赛季没有所选分站' : '本赛季暂无赛历' }}
+      </section>
     </div>
   </section>
 </template>
@@ -235,17 +207,6 @@ watch(races, (list) => {
   flex-direction: column;
   overflow: hidden;
 }
-.head {
-  flex: none;
-  padding: 12px 20px 10px 16px;
-}
-.head-row {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin: 4px 0 4px;
-  flex-wrap: wrap;
-}
 .year-nav {
   margin-left: auto;
   display: flex;
@@ -256,9 +217,6 @@ watch(races, (list) => {
   min-width: 4ch;
   text-align: center;
   font: 800 var(--fs-number)/1 var(--font-latin);
-}
-.head h1 {
-  font: 800 var(--fs-title)/1.1 var(--font);
 }
 .head p {
   font-size: var(--fs-label);

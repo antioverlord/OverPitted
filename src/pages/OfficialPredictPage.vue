@@ -16,6 +16,11 @@ const props = withDefaults(defineProps<{ mode?: 'official' | 'hunao' }>(), { mod
 const community = computed(() => props.mode === 'hunao');
 const revision = ref(0);
 const season = ref<number>();
+const pageEyebrow = computed(() => {
+  const year = community.value ? season.value : f1.data.season;
+  const prefix = typeof year === 'number' && Number.isFinite(year) && year > 0 ? `${year} SEASON · ` : '';
+  return `${prefix}${community.value ? 'HUNAO' : 'F1'} · PREDICT`;
+});
 let poll = 0;
 
 const now = ref(Date.now());
@@ -240,10 +245,11 @@ const shortName = (value: string) => value.split(" ").map((p) => p[0]).join("").
 
 <template>
   <section class="page">
-    <header class="head">
-      <div><span class="ui-eyebrow">{{ community ? season : f1.data.season }} SEASON · {{ community ? 'HUNAO' : 'F1' }} PREDICT</span><div class="head-row"><h1 ref="overviewHeading" tabindex="-1">{{ community ? '胡闹预测' : '官方预测' }}</h1><span class="ui-tag light">{{ selected ? `${done} / ${questions.length} 已作答` : `${races.length} 站` }}</span></div></div>
-      <div class="source"><select v-if="community" v-model="season" class="ui-input" aria-label="赛季" :disabled="busy" @change="returnToOverview().then(sync)"><option v-for="s in online.state?.seasons" :key="s" :value="s">{{ s }}</option></select><span v-else>{{ official.error ? '已保存的官网题库' : official.live ? '官网题库已同步' : '官网题库' }}</span><button class="ui-btn ghost small" type="button" :disabled="busy || !!completion" @click="sync">{{ busy ? '同步中…' : '刷新题目' }}</button></div>
+    <header class="head ui-page-header">
+      <div><span class="ui-page-eyebrow">{{ pageEyebrow }}</span><div class="ui-page-title-row"><h1 ref="overviewHeading" class="ui-page-title" tabindex="-1">{{ community ? '胡闹预测' : '官方预测' }}</h1><span class="ui-tag light">{{ selected ? `${done} / ${questions.length} 已作答` : `${races.length} 站` }}</span></div></div>
+      <div class="source ui-page-description"><select v-if="community" v-model="season" class="ui-input" aria-label="赛季" :disabled="busy" @change="returnToOverview().then(sync)"><option v-for="s in online.state?.seasons" :key="s" :value="s">{{ s }}</option></select><span v-else>{{ official.error ? '已保存的官网题库' : official.live ? '官网题库已同步' : '官网题库' }}</span><button class="ui-btn ghost small" type="button" :disabled="busy || !!completion" @click="sync">{{ busy ? '同步中…' : '刷新题目' }}</button></div>
     </header>
+    <slot name="modes" />
     <OnlineAccount v-if="community" class="prediction-account" @changed="sync" />
     <p v-if="!community && official.error" class="notice" role="status">{{ official.error }}</p>
     <section v-if="completion" class="completion ui-scroll" aria-labelledby="completion-title">
@@ -346,9 +352,8 @@ const shortName = (value: string) => value.split(" ").map((p) => p[0]).join("").
 @keyframes complete-in { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
 @keyframes complete-progress { from { transform:scaleX(0); } to { transform:scaleX(1); } }
 @media (prefers-reduced-motion: reduce) { .completion-card,.completion-progress i { animation:none; } }
-.head { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px 20px 8px 16px; flex:none; }
-.head-row { display:flex; align-items:center; gap:10px; margin-top:4px; }.head h1 { font:800 var(--fs-title)/1.1 var(--font); }
-.source { display:flex; align-items:center; gap:8px; font-size:var(--fs-caption); color:var(--ink-3); }.notice { padding:4px 20px 8px 16px; color:var(--ink-3); font-size:var(--fs-caption); }
+.head { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.source { display:flex; align-items:center; gap:8px; }.notice { padding:4px 20px 8px 16px; color:var(--ink-3); font-size:var(--fs-caption); }
 .wrap { flex:1; min-height:0; overflow:auto; padding:0 20px 18px 16px; }.list { display:grid; gap:12px; }
 .game-wrap { flex:1; min-height:0; min-width:0; display:flex; flex-direction:column; overflow:hidden; padding:0 20px 8px 16px; }
 .game-wrap > .notice { flex:none; }

@@ -18,7 +18,7 @@ const SOURCE_DIRECTORIES = Object.freeze(['src', 'electron', 'plugins', 'public'
 // Only reviewed, general documentation is published. Local deployment notes are replaced below.
 const DOC_FILES = Object.freeze([
   'USER_GUIDE.md', 'asoultappo-resonance.json', 'card-effects.md', 'multiplayer.md', 'redeem-codes.md', 'server-assets.md',
-  'screenshots/README.md', 'screenshots/schedule.jpg', 'screenshots/data.jpg', 'screenshots/profile.jpg',
+  'screenshots/README.md', 'screenshots/schedule.jpg', 'screenshots/data.jpg', 'screenshots/data-preview.jpg', 'screenshots/profile.jpg',
   'screenshots/live.jpg', 'screenshots/predict.jpg', 'screenshots/gacha.jpg', 'screenshots/collection.jpg', 'screenshots/settings.jpg',
 ]);
 const EXCLUDED_SEGMENTS = /^(?:node_modules|server-data|__pycache__|dist|dist-desktop|release|shot|\.git|\.cache)$/i;

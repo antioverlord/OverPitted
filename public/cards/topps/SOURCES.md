@@ -1,8 +1,8 @@
 # Topps 卡面来源与导入记录
 
-核对日期：2026-12-04。当前卡池共 **166 张真实 Topps F1 卡面**：18 张 2024 Chrome、30 张 2025 Chrome、19 张 2026 Chrome、62 张 2024 Finest、33 张 2024 NOW、4 张 2025 NOW。原有收藏 ID 全部保留；2024 Chrome 中 6 张替换为同款原生高清图，卡号与版本不变。
+核对日期：2026-12-07。当前卡池共 **212 张真实 Topps F1 卡面**：18 张 2024 Chrome、30 张 2025 Chrome、19 张 2026 Chrome、62 张 2024 Finest、33 张 2024 NOW、4 张 2025 NOW，以及新增的 46 张 2026 NOW。原有 166 张卡的收藏 ID、元数据和图片字节全部保留。
 
-新增批次来源分别见 [2026 Chrome](SOURCES-CHROME-2026.md)、[2025 Chrome](SOURCES-CHROME-2025.md)、[2024 NOW](SOURCES-NOW-2024.md)、[2024 Finest](SOURCES-FINEST-2024.md)、[2024 高清替换](SOURCES-HIRES-2024.md)。完整卡池包含 133 张竖版和 33 张横版，横版统一在图鉴末尾显示。所有卡图本地保存，合计 22,371,902 字节，单张最大 309,006 字节；每批审核使用最多 12 张卡的 JPEG 联系表，严格小于 700 KiB，不向对话上传原始大图。
+新增批次来源分别见 [2026 NOW](SOURCES-NOW-2026.md)、[2026 Chrome](SOURCES-CHROME-2026.md)、[2025 Chrome](SOURCES-CHROME-2025.md)、[2024 NOW](SOURCES-NOW-2024.md)、[2024 Finest](SOURCES-FINEST-2024.md)、[2024 高清替换](SOURCES-HIRES-2024.md)。完整卡池包含 166 张竖版和 46 张横版，横版统一在图鉴末尾显示。所有卡图本地保存，合计 35,661,788 字节，单张最大 357,814 字节；每张卡图严格小于 1,000,000 字节。每批审核使用最多 12 张卡的 JPEG 联系表，严格小于 700 KiB，不向对话上传原始大图。
 
 `src/data/topps-cards.json` 为完整目录，每张记录卡名、人物、所属车队、系列、真实卡号、原始图片地址与来源页面。`image` 指向随应用打包的本地 WebP，使用卡池不需要访问图片网站。
 
@@ -57,7 +57,7 @@ Piastri 使用上述商品页导出的基础卡正面 `e1e73fcec9e919e68fd4e0a4e
 需要 Python 3.10+ 和 Pillow 13.0.0（`python -m pip install Pillow==13.0.0`）。在项目根目录运行：
 
 ```powershell
-# 完全离线，校验现有 166 张卡面
+# 完全离线，校验现有 212 张卡面
 python scripts/import-topps-cards.py --verify-only
 
 # 分批生成预览，每张 JPEG 不超过 700 KiB，每批最多 12 张卡

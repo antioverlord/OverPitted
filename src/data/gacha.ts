@@ -1,4 +1,4 @@
-/** Fixed F1 card odds with resonance-derived costs/refunds and user-requested collection-independent rolls.
+/** F1 card defaults and configurable server odds, with collection-independent rolls and shared refunds.
  * Captured source values and explicit overrides are documented in docs/asoultappo-resonance.json. */
 export type Rarity = 'common' | 'rare' | 'epic' | 'uncommon' | 'skin' | 'legendary';
 export interface CollectibleCard {
@@ -31,10 +31,34 @@ export const RARITIES: ReadonlyArray<{ id: Rarity; label: string; color: string;
   { id: 'legendary', label: '传奇', color: '#d7a444', weight: 0.1 },
 ];
 export interface PityCounters { legendary: number; skin: number }
+export interface GachaRules { rates: Record<Rarity, number>; pity: PityCounters }
+export interface GachaConfig extends GachaRules { revision: number }
+export const defaultGachaConfig = (): GachaConfig => ({ revision: 1, rates: baseRates(), pity: { ...PITY_LIMITS } });
+
+/** Percentages use hundredths of one percent. Zero disables an individual pity. */
+export function parseGachaConfig(value: unknown): GachaConfig {
+  const bad = () => new Error('抽卡配置无效：概率需为 0–100 的数字（最多两位小数），合计 100%；保底需为 0–100000 的整数。');
+  if (!record(value) || Object.keys(value).some(key => !['revision', 'rates', 'pity'].includes(key))
+    || !integer(value.revision) || value.revision < 1 || !record(value.rates) || !record(value.pity)
+    || Object.keys(value.rates).length !== RARITIES.length || Object.keys(value.pity).length !== 2) throw bad();
+  const rates = {} as Record<Rarity, number>;
+  let total = 0;
+  for (const tier of RARITIES) {
+    const rate = value.rates[tier.id];
+    if (typeof rate !== 'number' || !Number.isFinite(rate) || rate < 0 || rate > 100
+      || Math.abs(rate * 100 - Math.round(rate * 100)) > 1e-8) throw bad();
+    total += Math.round(rate * 100);
+    rates[tier.id] = Math.round(rate * 100) / 100;
+  }
+  if (total !== 10000) throw bad();
+  const pity = { legendary: value.pity.legendary, skin: value.pity.skin };
+  if (!integer(pity.legendary) || !integer(pity.skin) || pity.legendary > 100000 || pity.skin > 100000) throw bad();
+  return { revision: value.revision, rates, pity: pity as PityCounters };
+}
 
 export interface CollectionEntry { count: number; firstAt: number; lastAt: number }
 export interface DrawnCard { key: string; cardId: string; isNew: boolean; recycledCoins: number }
-export interface DrawBatch { id: string; at: number; count: 1 | 10; cost: number; recycledCoins: number; cards: DrawnCard[]; economy?: 'resonance-v1' | 'fixed-v1' }
+export interface DrawBatch { id: string; at: number; count: 1 | 10; cost: number; recycledCoins: number; cards: DrawnCard[]; economy?: 'resonance-v1' | 'fixed-v1'; gachaConfig?: GachaConfig }
 export interface GachaSnapshot {
   version: 3;
   revision: number;
@@ -105,6 +129,7 @@ export function parseGacha(raw: string | null, cards: readonly CollectibleCard[]
       || batch.cost !== (batch.economy !== undefined ? batch.count * SINGLE_COST : batch.count === 1 ? 50 : 450) || !Array.isArray(batch.cards)
       || batch.cards.length !== batch.count) throw corrupt();
     batchIds.add(batch.id);
+    if (batch.gachaConfig !== undefined) parseGachaConfig(batch.gachaConfig);
     historyCount += batch.count;
     historyCost += Number(batch.cost);
     let credits = 0;
@@ -180,16 +205,17 @@ export function effectiveRates(_cards: readonly CollectibleCard[], _collection: 
 }
 
 export function pickCard(cards: readonly CollectibleCard[], random: () => number = Math.random,
-  _collection: GachaSnapshot['collection'] = {}, pity: PityCounters = { legendary: 0, skin: 0 }): CollectibleCard {
+  _collection: GachaSnapshot['collection'] = {}, pity: PityCounters = { legendary: 0, skin: 0 }, config?: GachaConfig): CollectibleCard {
+  const rules = config ? parseGachaConfig(config) : defaultGachaConfig();
   if (RARITIES.some(rarity => !cards.some(card => card.rarity === rarity.id))) throw new Error('卡池尚未准备好，请稍后重试。');
   const roll = unitRandom(random);
   let rarity: Rarity = 'common';
+  const guaranteed = (['legendary', 'skin'] as const).find(tier => rules.pity[tier] > 0 && pity[tier] + 1 >= rules.pity[tier]);
   // Highest grade first; integer hundredths of a percent keep boundary rolls exact.
   let edge = 0;
   for (const tier of [...RARITIES].reverse()) {
-    edge += Math.round(tier.weight * 100);
-    const guaranteed = (tier.id === 'legendary' || tier.id === 'skin') && pity[tier.id] + 1 >= PITY_LIMITS[tier.id];
-    if (guaranteed || roll < edge / 10000) { rarity = tier.id; break; }
+    edge += Math.round(rules.rates[tier.id] * 100);
+    if (guaranteed ? tier.id === guaranteed : roll < edge / 10000) { rarity = tier.id; break; }
   }
   const tier = cards.filter(card => card.rarity === rarity);
   return tier[Math.floor(unitRandom(random) * tier.length)]!;
@@ -199,6 +225,7 @@ export function pickCard(cards: readonly CollectibleCard[], random: () => number
 export function prepareDraw(
   current: GachaSnapshot, count: 1 | 10, cards: readonly CollectibleCard[], wallet: WalletBalance,
   random: () => number = Math.random, at = Date.now(), batchId = `${at}-${current.revision + 1}`,
+  config?: GachaConfig,
 ): { next: GachaSnapshot; batch: DrawBatch } {
   if (count !== 1 && count !== 10) throw new Error('请选择单抽或十连。');
   const cost = count === 1 ? SINGLE_COST : TEN_COST;
@@ -209,7 +236,7 @@ export function prepareDraw(
   if (wallet.account && localCost < cost) next.onlineSpent[wallet.account] = (next.onlineSpent[wallet.account] ?? 0) + cost - localCost;
   const drawn: DrawnCard[] = [];
   for (let i = 0; i < count; i++) {
-    const card = pickCard(cards, random, next.collection, next.pity);
+    const card = pickCard(cards, random, next.collection, next.pity, config);
     const owned = next.collection[card.id];
     const recycledCoins = owned ? RECYCLE_COINS[card.rarity] : 0;
     drawn.push({ key: `${batchId}:${i}`, cardId: card.id, isNew: !owned, recycledCoins });
@@ -218,6 +245,7 @@ export function prepareDraw(
     for (const tier of ['legendary', 'skin'] as const) next.pity[tier] = card.rarity === tier ? 0 : next.pity[tier] + 1;
   }
   const batch: DrawBatch = { id: batchId, at, count, cost, economy: 'fixed-v1', recycledCoins: drawn.reduce((sum, card) => sum + card.recycledCoins, 0), cards: drawn };
+  if (config) batch.gachaConfig = parseGachaConfig(config);
   next.revision++;
   next.totalDraws += count;
   next.history = [batch, ...next.history].slice(0, HISTORY_LIMIT);

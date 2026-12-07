@@ -7,6 +7,7 @@ import { raceCalendar, raceWeekendState, selectedCalendarRace } from "../lib/rac
 import { SCHEDULE_YEARS, loadSeason, racesOf, season } from "../stores/season";
 import { go, openCircuit } from "../stores/ui";
 import Icon from "../ui/Icon.vue";
+import CountryFlag from "../ui/CountryFlag.vue";
 
 const races = computed(() => racesOf(season.year));
 const now = ref(Date.now());
@@ -116,11 +117,15 @@ const shiftYear = (dir: number) => {
           <span class="rmain">
             <span class="rtitle">
               <b>{{ race.title.replace(" Grand Prix", "") }}</b>
+              <CountryFlag :race="race" :year="season.year" />
               <i v-if="focusLabel(race)" class="focus-tag" :class="stateOf(race)">
                 {{ focusLabel(race) }}
               </i>
             </span>
-            <small>{{ nice(race.city) }} · {{ raceWindow(race) }}</small>
+            <small class="rmeta">
+              <span v-if="race.city || race.country" class="rlocation"><span>{{ nice(race.city || race.country) }}</span></span>
+              <span class="rdate">{{ race.city || race.country ? '· ' : '' }}{{ raceWindow(race) }}</span>
+            </small>
           </span>
           <i v-if="race.sprint" class="tag-sprint" title="冲刺周末">S</i>
           <i class="dot" :class="stateOf(race)" :title="stateText[stateOf(race)]"></i>
@@ -129,7 +134,7 @@ const shiftYear = (dir: number) => {
 
       <section v-if="selected" class="detail ui-scroll">
         <header class="race-head">
-          <span class="ui-eyebrow">{{ nice(selected.country) }} · {{ nice(selected.city) }}</span>
+          <span class="ui-eyebrow race-location">{{ [nice(selected.country), nice(selected.city)].filter(Boolean).join(' · ') }}</span>
           <h2>{{ selected.title }}</h2>
           <p class="official">{{ selected.officialName }}</p>
           <div class="pills">
@@ -315,7 +320,7 @@ const shiftYear = (dir: number) => {
   min-width: 0;
 }
 .rtitle b {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-width: 0;
   font-size: var(--fs-body);
   font-weight: 800;
@@ -324,7 +329,9 @@ const shiftYear = (dir: number) => {
   text-overflow: ellipsis;
 }
 .rmain small {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 4px;
   margin-top: 2px;
   font-size: var(--fs-caption);
   font-weight: 600;
@@ -333,6 +340,19 @@ const shiftYear = (dir: number) => {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.rlocation {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.rlocation > span, .rdate {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rdate { flex: 0 1 auto; }
 .tag-sprint {
   flex: none;
   width: 16px;
@@ -371,8 +391,16 @@ const shiftYear = (dir: number) => {
   padding: 14px 20px 22px 16px;
 }
 .race-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 2px 0 2px;
   font: 800 22px/1.2 var(--font);
+}
+.race-location {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .official {
   font-size: var(--fs-caption);

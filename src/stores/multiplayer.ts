@@ -1,10 +1,10 @@
 import { reactive, ref } from 'vue';
-import { parseGacha, type GachaSnapshot } from '../data/gacha';
+import { parseGacha, parseGachaConfig, type GachaConfig, type GachaSnapshot } from '../data/gacha';
 import { isDesktop as desktop } from './runtime';
 
 export type OnlineAnswer = string | string[];
 export interface OnlineQuestion {
-  id: string; label: string; points: number; options: string[];
+  id: string; label: string; points: number; options: string[]; multiplier?: number;
   kind?: 'driver' | 'team' | 'choice';
   presentation?: 'podium' | 'picker' | 'duel' | 'range' | 'choices';
   hint?: string; multi?: number; ordered?: boolean;
@@ -16,13 +16,13 @@ export interface BoardRow extends Player { rank: number; points: number; correct
 export interface OnlineRound {
   id: string; title: string; season: number; deadline: string; published: boolean; revision: number;
   source?: 'hunao' | 'official' | 'f1'; slug?: string;
-  image?: string;
+  image?: string; multiplier?: number;
   questions: OnlineQuestion[]; result: Record<string, OnlineAnswer> | null;
   phase: 'draft' | 'open' | 'locked' | 'settled'; participants: number; hasEntries?: boolean;
   mine?: { answers: Record<string, OnlineAnswer>; boost?: string; at: number; score?: { points: number; correct: number; total: number } } | null; leaderboard?: BoardRow[];
 }
 export interface Redemption { id: string; codeId: string; label: string; amount: number; at: number }
-export interface PlayerEconomy { revision: number; coins: number; gacha: GachaSnapshot }
+export interface PlayerEconomy { revision: number; coins: number; gacha: GachaSnapshot; gachaConfig?: GachaConfig }
 interface State { now: number; user: Player | null; points: number; redemptionCoins?: number; redemptions?: Redemption[]; economy?: PlayerEconomy | null; rounds: OnlineRound[]; leaderboard: BoardRow[]; season: number; seasons: number[] }
 const read = (key: string) => { try { return localStorage.getItem(key) || ''; } catch { return ''; } };
 const write = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* Browser storage may be disabled. */ } };
@@ -36,15 +36,23 @@ export const hasCurrentOnlineState = () => stateSession.value === currentOnlineS
 export function validateEconomy(value: unknown): PlayerEconomy {
   const economy = value as PlayerEconomy | null;
   if (!economy || !Number.isSafeInteger(economy.revision) || economy.revision < 0 || !Number.isSafeInteger(economy.coins) || economy.coins < 0 || economy.coins > 1_000_000_000) throw new Error('无法读取在线余额，请刷新后重试。');
-  return { revision: economy.revision, coins: economy.coins, gacha: parseGacha(JSON.stringify(economy.gacha)) };
+  return { revision: economy.revision, coins: economy.coins, gacha: parseGacha(JSON.stringify(economy.gacha)),
+    ...(economy.gachaConfig === undefined ? {} : { gachaConfig: parseGachaConfig(economy.gachaConfig) }) };
+}
+/** Rule edits and wallet transactions advance independently. Merge both revisions. */
+function mergeEconomy(previous: PlayerEconomy | null | undefined, incoming: PlayerEconomy): PlayerEconomy {
+  if (!previous) return incoming;
+  const wallet = previous.revision > incoming.revision ? previous : incoming;
+  const config = (previous.gachaConfig?.revision ?? 0) > (incoming.gachaConfig?.revision ?? 0) ? previous.gachaConfig : incoming.gachaConfig;
+  return { ...wallet, ...(config ? { gachaConfig: config } : {}) };
 }
 /** Reject a late response for another account or a snapshot older than a confirmed mutation. */
 export function applyEconomy(value: unknown, session: string, userId: string): boolean {
   if (session !== currentOnlineSession() || !hasCurrentOnlineState() || online.user?.id !== userId || !online.state) return false;
   const economy = validateEconomy(value);
-  if ((online.state.economy?.revision ?? -1) > economy.revision) return false;
-  online.state = { ...online.state, economy };
-  return true;
+  const walletCurrent = (online.state.economy?.revision ?? -1) <= economy.revision;
+  online.state = { ...online.state, economy: mergeEconomy(online.state.economy, economy) };
+  return walletCurrent;
 }
 /** The distributed client contains only a public URL. Browser administration stays on its own origin. */
 export async function initializeOnline() {
@@ -84,7 +92,7 @@ export async function refreshOnline(season?: number) {
     const previous = online.state;
     if (state.economy != null) state.economy = validateEconomy(state.economy);
     if (stateSession.value === JSON.stringify([server, token]) && state.user && previous?.user?.id === state.user.id
-      && previous.economy && state.economy && previous.economy.revision > state.economy.revision) state.economy = previous.economy;
+      && previous.economy && state.economy) state.economy = mergeEconomy(previous.economy, state.economy);
     if (stateSession.value === JSON.stringify([server, token]) && state.user && previous?.user?.id === state.user.id && state.redemptionCoins !== undefined
       && (previous.redemptionCoins ?? 0) > state.redemptionCoins) {
       state.redemptionCoins = previous.redemptionCoins;

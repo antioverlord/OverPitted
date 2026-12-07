@@ -100,7 +100,7 @@ def main() -> None:
             assert path.parent == IMAGE_ROOT and path not in paths, 'reused or escaping asset path'
             paths.add(path)
             data = path.read_bytes()
-            assert 128 < len(data) < 1024 * 1024, 'asset must be nonempty and smaller than 1 MiB'
+            assert 128 < len(data) < 1_000_000, 'asset must be nonempty and smaller than 1 MB'
             digest = sha(data)
             assert digest not in hashes, f"asset duplicates {hashes.get(digest)}"
             hashes[digest] = cid

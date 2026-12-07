@@ -4,6 +4,8 @@ import OnlineAccount from './OnlineAccount.vue';
 import AdminUsers from './AdminUsers.vue';
 import AdminRedeemCodes from './AdminRedeemCodes.vue';
 import AdminCards from './AdminCards.vue';
+import AdminGacha from './AdminGacha.vue';
+import AdminSeasonContent from './AdminSeasonContent.vue';
 import AdminImageInput from '../ui/AdminImageInput.vue';
 import Icon from '../ui/Icon.vue';
 import { api, online, refreshOnline, type OnlineRound, type OnlineQuestion } from '../stores/multiplayer';
@@ -13,7 +15,7 @@ type Presentation = 'podium' | 'picker' | 'duel' | 'range' | 'choices';
 type Kind = 'driver' | 'team' | 'choice';
 interface DraftOption { value: string; points: number; chance: number; team: string; image: string }
 interface DraftQuestion {
-  id: string; label: string; hint: string; points: number; image: string;
+  id: string; label: string; hint: string; points: number; multiplier: number; image: string;
   kind: Kind; presentation: Presentation; multi: number; ordered: boolean; options: DraftOption[];
 }
 const modes: { value: Presentation; label: string }[] = [
@@ -29,9 +31,10 @@ function setImageBusy(id: string, active: boolean) {
   if (active) next.add(id); else next.delete(id);
   imageUploads.value = next;
 }
-const view = ref<'rounds' | 'users' | 'redeem-codes' | 'cards'>('rounds');
+type AdminView = 'rounds' | 'users' | 'redeem-codes' | 'cards' | 'gacha' | 'season-content';
+const view = ref<AdminView>('rounds');
 const rounds = ref<OnlineRound[]>([]), selected = ref('');
-const draft = ref({ title: '', image: '', season: new Date().getFullYear(), deadline: '', questions: [] as DraftQuestion[] });
+const draft = ref({ title: '', image: '', multiplier: 1, season: new Date().getFullYear(), deadline: '', questions: [] as DraftQuestion[] });
 const result = ref<Record<string, string[]>>({});
 const current = computed(() => rounds.value.find(r => r.id === selected.value));
 const frozen = computed(() => !!current.value?.hasEntries || !!current.value?.participants || !!current.value?.result);
@@ -55,17 +58,17 @@ async function reload() {
 }
 function logoutAdmin() { authenticated.value = false; key.value = ''; rounds.value = []; selected.value = ''; view.value = 'rounds'; message.value = ''; codeBusy.value = false; imageUploads.value = new Set(); }
 async function refreshRoundsAfterUserChange() { try { await reload(); } catch (e) { message.value = e instanceof Error ? e.message : '无法刷新比赛'; } }
-function switchView(next: 'rounds' | 'users' | 'redeem-codes' | 'cards') { view.value = next; if (next === 'rounds') void refreshRoundsAfterUserChange(); }
+function switchView(next: AdminView) { view.value = next; if (next === 'rounds') void refreshRoundsAfterUserChange(); }
 function fromQuestion(q: OnlineQuestion): DraftQuestion {
   const kind = q.kind || 'choice';
-  return { id: q.id, label: q.label, hint: q.hint || '', points: q.points, image: q.image || '',
+  return { id: q.id, label: q.label, hint: q.hint || '', points: q.points, multiplier: q.multiplier ?? 1, image: q.image || '',
     kind, presentation: q.presentation || ((q.multi || 1) > 1 ? 'picker' : 'choices'), multi: q.multi || 1, ordered: !!q.ordered,
     options: q.options.map(value => ({ value, points: q.optionPoints?.[value] ?? q.points, chance: q.optionChances?.[value] ?? 0, team: q.optionTeams?.[value] || '', image: q.optionImages?.[value] || '' })) };
 }
 function edit(id: string) {
   selected.value = id;
   const r = current.value; if (!r) return;
-  draft.value = { title: r.title, image: r.image || '', season: r.season, deadline: localDate(r.deadline), questions: r.questions.map(fromQuestion) };
+  draft.value = { title: r.title, image: r.image || '', multiplier: r.multiplier ?? 1, season: r.season, deadline: localDate(r.deadline), questions: r.questions.map(fromQuestion) };
   result.value = Object.fromEntries(r.questions.map(q => [q.id, Array.from({ length: q.multi || 1 }, (_, i) => values(r.result?.[q.id])[i] || '')]));
   message.value = '';
 }
@@ -91,14 +94,14 @@ function changeMode(q: DraftQuestion) {
   }
 }
 function createQuestion(presentation: Presentation, label: string): DraftQuestion {
-  const q: DraftQuestion = { id: newId(), label, hint: '', points: 10, image: '', kind: 'driver', presentation, multi: 1, ordered: false, options: [] };
+  const q: DraftQuestion = { id: newId(), label, hint: '', points: 10, multiplier: 1, image: '', kind: 'driver', presentation, multi: 1, ordered: false, options: [] };
   changeMode(q); return q;
 }
 function newRound() {
   selected.value = ''; result.value = {}; message.value = '';
   const race = f1.data.races.find(r => r.sessions.some(s => s.key === 'qualifying' && Date.parse(s.startUtc) > Date.now()));
   const deadline = race?.sessions.find(s => s.key === 'qualifying')?.startUtc || new Date(Date.now() + 86400000).toISOString();
-  draft.value = { title: race ? `${race.title} · 胡闹预测` : '下一场胡闹预测', image: '', season: f1.data.season, deadline: localDate(deadline), questions: [
+  draft.value = { title: race ? `${race.title} · 胡闹预测` : '下一场胡闹预测', image: '', multiplier: 1, season: f1.data.season, deadline: localDate(deadline), questions: [
     createQuestion('podium', '领奖台上的车手'), createQuestion('picker', '谁会拿到排位赛杆位？'),
     createQuestion('duel', '哪位车手的正赛名次更靠前？'), createQuestion('choices', '正赛会出动安全车吗？'),
     createQuestion('range', '正赛会有多少位车手退赛？'),
@@ -121,7 +124,7 @@ function serializeQuestion(q: DraftQuestion, index: number): OnlineQuestion {
   if (q.presentation === 'podium' && (q.multi !== 3 || q.kind !== 'driver')) throw new Error(prefix + '领奖台需要选择三位车手');
   if (q.presentation === 'duel' && options.length !== 2) throw new Error(prefix + '对决需要两个选项');
   if (q.options.some(o => !Number.isInteger(o.points) || o.points < 0 || o.points > 1000 || !Number.isFinite(o.chance) || o.chance < 0 || o.chance > 100)) throw new Error(prefix + '选项 Pitcoins 需为 0–1000 的整数，机会值需为 0–100');
-  return { id: q.id, label: q.label.trim(), hint: q.hint.trim(), points: q.points, kind: q.kind, presentation: q.presentation, image: q.image.trim(),
+  return { id: q.id, label: q.label.trim(), hint: q.hint.trim(), points: q.points, multiplier: q.multiplier, kind: q.kind, presentation: q.presentation, image: q.image.trim(),
     multi: q.multi, ordered: q.presentation === 'podium', options,
     optionPoints: Object.fromEntries(options.map((v, i) => [v, q.options[i]!.points])),
     optionChances: Object.fromEntries(options.map((v, i) => [v, q.options[i]!.chance])),
@@ -140,11 +143,21 @@ async function save() {
     return;
   }
   if (!draft.value.title.trim() || !Number.isFinite(Date.parse(draft.value.deadline))) throw new Error('请填写比赛名称和截止时间');
-  const payload = { title: draft.value.title, image: draft.value.image.trim(), season: draft.value.season, source: 'hunao',
+  const payload = { title: draft.value.title, image: draft.value.image.trim(), multiplier: draft.value.multiplier, season: draft.value.season, source: 'hunao',
     deadline: frozen.value ? current.value!.deadline : new Date(draft.value.deadline).toISOString(),
     questions: frozen.value ? current.value!.questions : draft.value.questions.map(serializeQuestion), revision: current.value?.revision };
   const r = await api<OnlineRound>(`/admin/rounds${selected.value ? `/${selected.value}` : ''}`, selected.value ? 'PUT' : 'POST', payload, key.value);
   await reload(); edit(r.id); message.value = r.published ? '修改已保存。' : '草稿已保存。';
+}
+async function saveMultipliers() {
+  const r = current.value;
+  if (!r || r.result) throw new Error('请先保存比赛；已结算比赛不能修改倍数');
+  const updated = await api<OnlineRound>(`/admin/rounds/${r.id}/multipliers`, 'PUT', {
+    revision: r.revision, multiplier: draft.value.multiplier,
+    questions: draft.value.questions.map(q => ({ id: q.id, multiplier: q.multiplier })),
+  }, key.value);
+  await reload();
+  message.value = `积分倍数已保存，本场全部答卷按最新倍数结算（整场 ×${updated.multiplier}）。`;
 }
 async function publish() {
   await save();
@@ -182,17 +195,23 @@ onMounted(() => { newRound(); void refreshOnline().catch(() => {}); });
       <button class="ui-btn primary" :disabled="busy || !online.connected">进入管理</button>
     </form>
     <template v-else>
-      <div class="admin-tabs" role="tablist" aria-label="管理内容"><button class="ui-btn" role="tab" :aria-selected="view === 'rounds'" :class="{ primary: view === 'rounds' }" :disabled="busy || codeBusy || mediaBusy" @click="switchView('rounds')">比赛管理</button><button class="ui-btn" role="tab" :aria-selected="view === 'users'" :class="{ primary: view === 'users' }" :disabled="busy || codeBusy || mediaBusy" @click="switchView('users')"><Icon name="users" :size="16" />用户管理</button><button class="ui-btn" role="tab" :aria-selected="view === 'redeem-codes'" :class="{ primary: view === 'redeem-codes' }" :disabled="busy || codeBusy || mediaBusy" @click="switchView('redeem-codes')"><Icon name="coin" :size="16" />兑换码</button><button class="ui-btn" role="tab" :aria-selected="view === 'cards'" :class="{ primary: view === 'cards' }" :disabled="busy || codeBusy || mediaBusy" @click="switchView('cards')">卡池管理</button><span class="spacer" /><button class="ui-btn" :disabled="busy || codeBusy || mediaBusy" @click="logoutAdmin">退出管理</button></div>
+      <div class="admin-tabs" role="tablist" aria-label="管理内容"><button class="ui-btn" role="tab" :aria-selected="view === 'rounds'" :class="{ primary: view === 'rounds' }" :disabled="busy || codeBusy || mediaBusy" @click="switchView('rounds')">比赛管理</button><button class="ui-btn" role="tab" :aria-selected="view === 'users'" :class="{ primary: view === 'users' }" :disabled="busy || codeBusy || mediaBusy" @click="switchView('users')"><Icon name="users" :size="16" />用户管理</button><button class="ui-btn" role="tab" :aria-selected="view === 'redeem-codes'" :class="{ primary: view === 'redeem-codes' }" :disabled="busy || codeBusy || mediaBusy" @click="switchView('redeem-codes')"><Icon name="coin" :size="16" />兑换码</button><button class="ui-btn" role="tab" :aria-selected="view === 'cards'" :class="{ primary: view === 'cards' }" :disabled="busy || codeBusy || mediaBusy" @click="switchView('cards')">卡池管理</button><button class="ui-btn" role="tab" :aria-selected="view === 'gacha'" :class="{ primary: view === 'gacha' }" :disabled="busy || codeBusy || mediaBusy" @click="switchView('gacha')">抽卡规则</button><button class="ui-btn" role="tab" :aria-selected="view === 'season-content'" :class="{ primary: view === 'season-content' }" :disabled="busy || codeBusy || mediaBusy" @click="switchView('season-content')">日程与图片</button><span class="spacer" /><button class="ui-btn" :disabled="busy || codeBusy || mediaBusy" @click="logoutAdmin">退出管理</button></div>
       <AdminUsers v-if="view === 'users'" :admin-key="key" @unauthorized="logoutAdmin" @changed="refreshRoundsAfterUserChange" />
       <AdminRedeemCodes v-if="view === 'redeem-codes'" :admin-key="key" @unauthorized="logoutAdmin" @busy="codeBusy = $event" />
       <AdminCards v-if="view === 'cards'" :admin-key="key" @unauthorized="logoutAdmin" @busy="codeBusy = $event" />
+      <AdminGacha v-if="view === 'gacha'" :admin-key="key" @unauthorized="logoutAdmin" @busy="codeBusy = $event" />
+      <AdminSeasonContent v-if="view === 'season-content'" :admin-key="key" @unauthorized="logoutAdmin" @busy="codeBusy = $event" />
       <div v-show="view === 'rounds'" class="round-management">
       <div class="toolbar">
         <select :value="selected" class="ui-input round-select" aria-label="选择比赛" :disabled="busy || mediaBusy" @change="edit(($event.target as HTMLSelectElement).value)"><option value="" disabled>新比赛</option><option v-for="r in rounds" :key="r.id" :value="r.id">{{ r.title }} · {{ r.result ? '已结算' : r.published ? '已发布' : '草稿' }} · {{ r.participants }} 人</option></select>
         <button class="ui-btn" :disabled="busy || mediaBusy" @click="newRound"><Icon name="plus" :size="16" />新建比赛</button>
         <button class="ui-btn" :disabled="busy || mediaBusy" @click="run(async () => { await reload(); if (selected) edit(selected); })"><Icon name="refresh" :size="16" />重新载入</button>
       </div>
-      <p v-if="frozen" class="notice">曾有答卷提交或已结算，题目、Pitcoins 奖励、赛季和截止时间已锁定；封面、题目配图和选项图片仍可修改。</p>
+      <p v-if="frozen" class="notice">曾有答卷提交或已结算，题目、基础积分、赛季和截止时间已锁定；图片仍可修改，积分倍数可在结算前单独保存。</p>
+      <section class="multiplier-settings">
+        <div class="toolbar"><label>整场活动倍数<input v-model.number="draft.multiplier" class="ui-input" type="number" min="1" max="100" step="1" :disabled="!!current?.result || busy || mediaBusy" aria-label="整场活动倍数" /></label><button type="button" class="ui-btn small" :disabled="!!current?.result || busy || mediaBusy" @click="draft.multiplier = 10">全部题目 ×10</button><button v-if="current" type="button" class="ui-btn primary small" :disabled="!!current.result || busy || mediaBusy" @click="run(saveMultipliers)">单独保存积分倍数</button></div>
+        <p>最终积分 = 基础积分 × 整场倍数 × 单题倍数，再叠加双倍卡和名次奖励。倍数均为 1–100 的整数；结算前修改会统一应用到本场所有答卷。新比赛随草稿一起保存。</p>
+      </section>
       <form class="editor" @submit.prevent="run(save)">
         <div class="fields round-fields">
           <label>比赛名称<input v-model="draft.title" class="ui-input" maxlength="100" required :disabled="!!current?.result || busy || mediaBusy" /></label>
@@ -234,6 +253,7 @@ onMounted(() => { newRound(); void refreshOnline().catch(() => {}); });
               <button type="button" class="ui-btn small" :disabled="draft.questions.length <= 1" @click="draft.questions.splice(i, 1)">删除这道题</button>
             </div>
           </fieldset>
+          <label class="question-multiplier">单题积分倍数<input v-model.number="q.multiplier" class="ui-input" type="number" min="1" max="100" step="1" :disabled="!!current?.result || busy || mediaBusy" :aria-label="`第 ${i + 1} 题积分倍数`" /><small>含活动倍数后 ×{{ draft.multiplier * q.multiplier }}</small></label>
           <div class="prediction-media">
             <AdminImageInput v-model="q.image" :admin-key="key" :disabled="busy || mediaBusy" :label="`第 ${i + 1} 题配图`" @busy="setImageBusy(q.id, $event)" @unauthorized="logoutAdmin" />
             <details class="option-image-editor">
@@ -273,6 +293,8 @@ onMounted(() => { newRound(); void refreshOnline().catch(() => {}); });
 </template>
 
 <style scoped>
+.multiplier-settings { padding:14px; border:1px solid var(--c-200); border-radius:12px; margin-bottom:14px; }.multiplier-settings p { font-size:12px; color:var(--ink-3); line-height:1.7; }.multiplier-settings label,.question-multiplier { display:flex; align-items:center; gap:10px; font-size:12px; }.multiplier-settings input,.question-multiplier input { width:90px; }.question-multiplier { padding:12px 0; flex-wrap:wrap; }.question-multiplier small { color:var(--c-700); }.admin-tabs { flex-wrap:wrap; }
+
 .admin-page { height:100%; overflow:auto; }
 .admin-content { padding:0 20px 32px 16px; }
 .admin-tabs { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:14px 0; border-bottom:1px solid var(--c-200); }

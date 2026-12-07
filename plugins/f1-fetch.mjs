@@ -3,14 +3,15 @@
  * 只依赖 cheerio + 全局 fetch，Node 18+ 可直接运行。
  */
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
+import { readFile, stat } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { setImmediate as yieldToEventLoop } from "node:timers/promises";
 import { load } from "cheerio";
 import { colorForTeam } from "./team-colors.mjs";
 import { CIRCUIT_PHOTOS } from "./circuit-photos.mjs";
 import { backfillSeason } from "./schedule-backfill.mjs";
+import bundledSnapshot from "../src/data/f1.json" with { type: "json" };
 
 const BASE = "https://www.formula1.com";
 const UA =
@@ -18,6 +19,7 @@ const UA =
 // Electron sets its user-data directory after imports; resolve the cache root when it is used.
 const cacheDir = () => join(process.env.OVP_CACHE_DIR ?? ".cache", "f1");
 export const SEASON = 2026;
+const CURRENT_RESULTS_TTL = 5 * 60 * 1000;
 
 /** 赛道所在时区（IANA）。用于把 UTC 场次时间换算成赛道当地时间。 */
 export const TRACK_TZ = {
@@ -97,15 +99,22 @@ function cachePath(url) {
   return join(cacheDir(), `${h}.html`);
 }
 
-async function getHtml(url, { cache = true, retries = 2 } = {}) {
-  if (cache) {
+async function getHtml(url, { cache = true, refresh = false, settled = false, retries = 2 } = {}) {
+  if (cache && !refresh) {
     const p = cachePath(url);
     if (existsSync(p)) {
-      const html = await readFile(p, "utf8");
-      // A warm cache can contain hundreds of pages. Let window IPC and local
-      // resource requests run before the caller synchronously parses each page.
-      await yieldToEventLoop();
-      return html;
+      const resultYear = Number(/\/en\/(?:results|racing)\/(\d{4})(?:\/|$)/.exec(url)?.[1]);
+      const modified = resultYear ? (await stat(p)).mtimeMs : 0;
+      // Results saved while that season was still running may be incomplete.
+      // Historical pages fetched after their season remain reusable indefinitely.
+      const historical = !resultYear || new Date(modified).getFullYear() > resultYear;
+      if (settled || historical || Date.now() - modified < CURRENT_RESULTS_TTL) {
+        const html = await readFile(p, "utf8");
+        // A warm cache can contain hundreds of pages. Let window IPC and local
+        // resource requests run before the caller synchronously parses each page.
+        await yieldToEventLoop();
+        return html;
+      }
     }
   }
   let lastErr;
@@ -161,12 +170,20 @@ function parseTable($, table) {
     .map((_, th) => clean($(th).text()))
     .get();
   const col = (needle) => head.findIndex((h) => h.toLowerCase().includes(needle.toLowerCase()));
-  const iPos = Math.max(col("pos"), 0);
+  const iPos = col("pos");
   const iNo = col("no");
   const iDriver = col("driver");
   const iTeam = col("team");
   const iLaps = col("laps");
-  const iTime = head.findIndex((h) => /time/i.test(h));
+  // Lap duration and the local clock are separate columns on fastest-lap and
+  // pit-stop pages. Matching the first "time" column silently returns the clock.
+  const iTime = head.findIndex((h) => /^time(?:\s*\/.*)?$/i.test(h));
+  const iLap = head.findIndex((h) => /^lap\.?$/i.test(h));
+  const iTimeOfDay = col("time of day");
+  const iAvgSpeed = col("speed");
+  const iStops = col("stops");
+  const iTotal = col("total");
+  const iGap = head.findIndex((h) => /^gap$/i.test(h));
   const iPts = head.findIndex((h) => /pts|points/i.test(h));
   const iQ = ["Q1", "Q2", "Q3"].map((q) => head.findIndex((h) => h.toUpperCase() === q));
   const rows = [];
@@ -194,6 +211,12 @@ function parseTable($, table) {
         teamLogo: teamCell.find("img").first().attr("src") ?? "",
         laps: text(iLaps),
         time: text(iTime),
+        lap: text(iLap),
+        timeOfDay: text(iTimeOfDay),
+        avgSpeed: text(iAvgSpeed),
+        stops: text(iStops),
+        total: text(iTotal),
+        gap: text(iGap),
         points: text(iPts),
         q1: text(iQ[0]),
         q2: text(iQ[1]),
@@ -402,39 +425,17 @@ export function parseSchedule($) {
   };
 }
 
-/** 分站页里链到的结果子页：race-result / qualifying / sprint-results / sprint-qualifying / practice。 */
-function parseResultSubpages($) {
-  const out = {};
-  $('a[href*="/en/results/"]').each((_, el) => {
-    const href = $(el).attr("href") ?? "";
-    const m = new RegExp(`/en/results/${SEASON}/races/(\\d+)/([a-z0-9-]+)/([a-z-]+)$`).exec(href);
-    if (m && !out[m[3]]) out[m[3]] = { raceId: Number(m[1]), slug: m[2], kind: m[3] };
-  });
-  return out;
-}
-
-/** 每一站的结果子页类型：race-result / qualifying / sprint … */
-function parseRaceLinks($) {
-  const sub = {};
-  $('a[href*="/en/results/2026/races/"]').each((_, el) => {
-    const href = $(el).attr("href") ?? "";
-    const m = /\/en\/results\/2026\/races\/(\d+)\/([a-z0-9-]+)\/([a-z-]+)$/.exec(href);
-    if (m) sub[m[3]] = { raceId: Number(m[1]), slug: m[2], kind: m[3] };
-  });
-  return sub;
-}
-
-export async function fetchF1({ log = () => {}, cache = true, season = SEASON } = {}) {
+async function fetchFullF1({ log = () => {}, cache = true, force = false, season = SEASON, existing } = {}) {
   const started = Date.now();
   log("读取 sitemap…");
-  const sitemap = parseSitemap(await getHtml("https://static.formula1.com/sitemap/pages-sitemap.xml", { cache }));
+  const sitemap = parseSitemap(await getHtml("https://static.formula1.com/sitemap/pages-sitemap.xml", { cache, refresh: force }));
 
   log("读取结果索引…");
-  const $idx = load(await getHtml(`${BASE}/en/results/${season}/races`, { cache }));
+  const $idx = load(await getHtml(`${BASE}/en/results/${season}/races`, { cache, refresh: force }));
   const links = [];
   $idx('a[href*="/en/results/' + season + '/races/"]').each((_, el) => {
     const href = $idx(el).attr("href") ?? "";
-    const m = new RegExp(`/en/results/${season}/races/(\\d+)/([a-z0-9-]+)/([a-z-]+)$`).exec(href);
+    const m = new RegExp(`/en/results/${season}/races/(\\d+)/([a-z0-9-]+)/([a-z0-9-]+(?:/\\d+)?)$`).exec(href);
     if (m) links.push({ raceId: Number(m[1]), slug: m[2], kind: m[3] });
   });
   // 轮次顺序：同一 raceId 按出现顺序去重
@@ -442,43 +443,30 @@ export async function fetchF1({ log = () => {}, cache = true, season = SEASON } 
   for (const l of links) {
     if (!order.find((o) => o.raceId === l.raceId)) order.push({ raceId: l.raceId, slug: l.slug });
   }
-  const kindsByRace = new Map();
-  for (const l of links) {
-    const set = kindsByRace.get(l.raceId) ?? new Set();
-    set.add(l.kind);
-    kindsByRace.set(l.raceId, set);
-  }
   log(`结果索引：${order.length} 站，子页类型 ${[...new Set(links.map((l) => l.kind))].join(", ")}`);
+  if (!order.length) throw new Error(`${season} results index contained no races`);
 
-  log("抓取分站赛程与结果链接…");
+  log("抓取分站赛程…");
   const pages = await mapLimit(order, 5, async (r) => {
     try {
-      const $ = load(await getHtml(`${BASE}/en/racing/${season}/${racingSlug(r.slug, season)}`, { cache }));
-      return { schedule: parseSchedule($), subs: parseResultSubpages($) };
+      const $ = load(await getHtml(`${BASE}/en/racing/${season}/${racingSlug(r.slug, season)}`, { cache, refresh: force }));
+      const parsed = parseSchedule($);
+      return { schedule: parsed?.sessions?.length ? parsed : existing?.races?.find(race => race.raceId === r.raceId) ?? parsed };
     } catch (e) {
       log(`分站失败 ${r.slug}: ${e.message}`);
-      return { schedule: null, subs: {} };
+      return { schedule: existing?.races?.find(race => race.raceId === r.raceId) ?? null };
     }
   });
 
   log("抓取每站结果…");
-  const results = await mapLimit(pages, 4, async (p) => {
-    const out = {};
-    for (const [kind, link] of Object.entries(p.subs)) {
-      try {
-        const $ = load(await getHtml(`${BASE}/en/results/${season}/races/${link.raceId}/${link.slug}/${kind}`, { cache }));
-        const table = $("table").first();
-        if (table.length) out[kind] = { rows: parseTable($, table).rows, raceId: link.raceId };
-      } catch (e) {
-        log(`结果失败 ${link.slug}/${kind}: ${e.message}`);
-      }
-    }
-    return out;
+  const results = await mapLimit(order, 4, r => {
+    const previous = existing?.races?.find(race => race.raceId === r.raceId);
+    return fetchRaceSessionResults(season, { ...previous, ...r }, { cache, force, log, existing: previous?.results });
   });
 
   log("抓取积分榜…");
-  const $d = load(await getHtml(`${BASE}/en/results/${season}/drivers`, { cache }));
-  const $t = load(await getHtml(`${BASE}/en/results/${season}/team`, { cache }));
+  const $d = load(await getHtml(`${BASE}/en/results/${season}/drivers`, { cache, refresh: force }));
+  const $t = load(await getHtml(`${BASE}/en/results/${season}/team`, { cache, refresh: force }));
   const parseStandings = ($, kind) => {
     const rows = [];
     $("table tbody tr").each((_, tr) => {
@@ -500,38 +488,40 @@ export async function fetchF1({ log = () => {}, cache = true, season = SEASON } 
     });
     return rows;
   };
-  const standings = { drivers: parseStandings($d, "drivers"), teams: parseStandings($t, "teams") };
+  const parsedStandings = { drivers: parseStandings($d, "drivers"), teams: parseStandings($t, "teams") };
+  const standingsValid = parsedStandings.drivers.length > 0 && (season < 1958 || parsedStandings.teams.length > 0);
+  const standings = standingsValid ? parsedStandings : existing?.standings ?? parsedStandings;
 
   log(`抓取车手介绍（${sitemap.drivers.length}）…`);
   const drivers = await mapLimit(sitemap.drivers, 4, async (slug) => {
     try {
-      const $ = load(await getHtml(`${BASE}/en/drivers/${slug}`, { cache }));
-      return parseDriverPage($, slug);
+      const $ = load(await getHtml(`${BASE}/en/drivers/${slug}`, { cache, refresh: force }));
+      const parsed = parseDriverPage($, slug);
+      return parsed?.name ? parsed : existing?.drivers?.find(driver => driver.slug === slug) ?? null;
     } catch (e) {
       log(`车手失败 ${slug}: ${e.message}`);
-      return null;
+      return existing?.drivers?.find(driver => driver.slug === slug) ?? null;
     }
   });
 
   log(`抓取车队介绍（${sitemap.teams.length}）…`);
   const teams = await mapLimit(sitemap.teams, 4, async (slug) => {
     try {
-      const $ = load(await getHtml(`${BASE}/en/teams/${slug}`, { cache }));
-      return parseTeamPage($, slug);
+      const $ = load(await getHtml(`${BASE}/en/teams/${slug}`, { cache, refresh: force }));
+      const parsed = parseTeamPage($, slug);
+      return parsed?.name ? parsed : existing?.teams?.find(team => team.slug === slug) ?? null;
     } catch (e) {
       log(`车队失败 ${slug}: ${e.message}`);
-      return null;
+      return existing?.teams?.find(team => team.slug === slug) ?? null;
     }
   });
 
   const races = order.map((r, i) => {
     const sc = pages[i]?.schedule ?? {};
-    const res = results[i] ?? {};
     const slug = r.slug;
-    const rows = (kind) => res[kind]?.rows ?? [];
     return {
       round: i + 1,
-      raceId: res["race-result"]?.raceId ?? r.raceId,
+      raceId: r.raceId,
       slug,
       tz: TRACK_TZ[slug] ?? "UTC",
       officialName: sc.officialName ?? slug,
@@ -541,15 +531,18 @@ export async function fetchF1({ log = () => {}, cache = true, season = SEASON } 
       image: sc.image ?? "",
       startDate: sc.startDate ?? "",
       endDate: sc.endDate ?? "",
-      sprint: (sc.sessions ?? []).some((s) => s.key === "sprint"),
+      sprint: results[i].results.sprint.length > 0 || (sc.sessions ?? []).some((s) => s.key === "sprint"),
       sessions: sc.sessions ?? [],
-      results: {
-        race: rows("race-result"),
-        qualifying: rows("qualifying"),
-        sprint: rows("sprint-results"),
-        sprintQualifying: rows("sprint-qualifying"),
-        practice: rows("practice"),
-      },
+      results: results[i].results,
+      resultSources: results[i].resultSources,
+      resultHeaders: results[i].resultHeaders,
+      resultNotes: results[i].resultNotes,
+      resultsProvisional: results[i].resultsProvisional,
+      raceResultCheckedAt: results[i].raceResultCheckedAt,
+      raceResultIncomplete: results[i].raceResultIncomplete,
+      resultsIncomplete: !results[i].complete,
+      sessionResultsVersion: results[i].complete ? SESSION_RESULTS_VERSION : undefined,
+      resultsCheckedAt: new Date().toISOString(),
     };
   });
 
@@ -614,6 +607,7 @@ export async function fetchF1({ log = () => {}, cache = true, season = SEASON } 
 
   const payload = {
     season,
+    ...(results.every(result => result.complete) ? { sessionResultsVersion: SESSION_RESULTS_VERSION } : {}),
     syncedAt: new Date().toISOString(),
     tookMs: Date.now() - started,
     source: {
@@ -625,14 +619,336 @@ export async function fetchF1({ log = () => {}, cache = true, season = SEASON } 
     },
     races,
     standings,
+    standingsCheckedAt: standingsValid ? new Date().toISOString() : existing?.standingsCheckedAt,
+    standingsIncomplete: !standingsValid,
     teamColors,
     teamLogos,
     teamAccents,
-    drivers: activeDrivers,
-    teams: activeTeams.length >= 8 ? activeTeams : teams.filter(Boolean),
+    drivers: activeDrivers.length ? activeDrivers : existing?.drivers ?? [],
+    teams: activeTeams.length >= 8 ? activeTeams : teams.filter(Boolean).length ? teams.filter(Boolean) : existing?.teams ?? [],
   };
   log(`完成：${races.length} 站 / ${payload.drivers.length} 车手 / ${payload.teams.length} 车队，用时 ${payload.tookMs}ms`);
   return backfillSeason(payload, season);
+}
+
+const CURRENT_DATA_CACHE = new Map();
+const CURRENT_DATA_RUNNING = new Map();
+const currentDataFile = year => join(process.env.OVP_CACHE_DIR ?? '.cache', 'data', `${year}.json`);
+
+function writeJsonCache(file, value) {
+  try {
+    mkdirSync(dirname(file), {recursive:true});
+    const temporary = file + '.tmp';
+    writeFileSync(temporary, JSON.stringify(value));
+    renameSync(temporary, file);
+  } catch { /* Read-only installations can still use their bundled snapshot. */ }
+}
+
+function readCurrentData(year) {
+  const file = currentDataFile(year);
+  if (CURRENT_DATA_CACHE.has(file)) return CURRENT_DATA_CACHE.get(file);
+  let entry;
+  let data;
+  try { entry = JSON.parse(readFileSync(file, 'utf8')); data = entry.data; } catch { /* first start */ }
+  if (!data?.races?.length && Number(year) === bundledSnapshot.season) data = structuredClone(bundledSnapshot);
+  if (data) {
+    const merged = mergeBundledClassifications(data,year);
+    if (merged !== data) writeJsonCache(file,{at:entry?.at ?? 0,data:merged});
+    data = merged;
+    data = stampResultVersion(backfillSeason(data, year));
+    CURRENT_DATA_CACHE.set(file, data);
+  }
+  return data;
+}
+
+/** A newer bundled classification is also local data. Upgrade that table only,
+ * comparing explicit verification timestamps before legacy version backfilling. */
+function mergeBundledClassifications(data,year) {
+  if (Number(year)!==bundledSnapshot.season || !data?.races?.length) return data;
+  let changed=false;
+  const races=data.races.map(race=>{
+    const bundled=bundledSnapshot.races.find(candidate=>candidate.raceId===race.raceId && candidate.slug===race.slug);
+    const bundledAt=Date.parse(bundled?.raceResultCheckedAt ?? '');
+    const cachedAt=Date.parse(race.raceResultCheckedAt || race.resultsCheckedAt || '');
+    if (!Number.isFinite(bundledAt) || (Number.isFinite(cachedAt) && cachedAt>=bundledAt) || bundled.raceResultIncomplete ||
+        !bundled.results?.race?.length || !bundled.resultHeaders?.race?.length || !bundled.resultSources?.race) return race;
+    changed=true;
+    const note=bundled.resultNotes?.race ?? '';
+    return {...race,
+      results:{...race.results,race:structuredClone(bundled.results.race)},
+      resultHeaders:{...race.resultHeaders,race:[...bundled.resultHeaders.race]},
+      resultSources:{...race.resultSources,race:bundled.resultSources.race},
+      resultNotes:{...race.resultNotes,race:note},
+      resultsProvisional:bundled.resultsProvisional ?? pendingResultNote(note),
+      raceResultCheckedAt:bundled.raceResultCheckedAt,
+      raceResultIncomplete:false,
+    };
+  });
+  return changed ? {...data,races} : data;
+}
+
+/** Current data shares the durable season cache instead of scraping profiles
+ * and every finished round each time the desktop process starts. */
+export async function fetchF1({ log = () => {}, cache = true, force = false, localOnly = false, season = SEASON } = {}) {
+  if (localOnly && !force) return latestLocalData(season);
+  const file = currentDataFile(season);
+  const mode = force || !cache ? 'force' : 'normal';
+  const key = `${file}:${mode}`;
+  if (mode === 'normal' && CURRENT_DATA_RUNNING.has(`${file}:force`)) return CURRENT_DATA_RUNNING.get(`${file}:force`);
+  if (CURRENT_DATA_RUNNING.has(key)) return CURRENT_DATA_RUNNING.get(key);
+  const pending = (async () => {
+    if (mode === 'force' && CURRENT_DATA_RUNNING.has(`${file}:normal`)) {
+      await CURRENT_DATA_RUNNING.get(`${file}:normal`).catch(() => {});
+    }
+    const previous = cache ? readCurrentData(season) : null;
+    let data;
+    if (force || !previous || !cache) {
+      data = await withSeasonLock(season, async () => {
+        const latest = cache ? SEASON_CACHE.get(seasonMemoryKey(season)) ?? readSeasonCache(season) : null;
+        const fallback = previous && latest ? {...previous,races:latest.data.races,standings:latest.data.standings,
+          standingsCheckedAt:latest.data.standingsCheckedAt,standingsIncomplete:latest.data.standingsIncomplete} : previous;
+        const fetched = await fetchFullF1({log,cache,force,season,existing:fallback});
+        if (cache) {
+          const entry = seedSeason(season, fetched);
+          SEASON_CACHE.set(seasonMemoryKey(season), entry);
+          writeSeasonCache(season, entry.data, entry.at);
+        }
+        return fetched;
+      });
+    } else {
+      const seasonData = await fetchSeason(season, {log,cache,seed:previous});
+      data = {...previous,races:seasonData.races,standings:seasonData.standings,teamColors:seasonData.teamColors,
+        sessionResultsVersion:seasonData.sessionResultsVersion,
+        standingsCheckedAt:seasonData.standingsCheckedAt,standingsIncomplete:seasonData.standingsIncomplete,
+        resultsSyncedAt:previous.resultsSyncedAt};
+    }
+    if (cache) {
+      CURRENT_DATA_CACHE.set(file, data);
+      writeJsonCache(file, {at:Date.now(),data});
+    }
+    return data;
+  })().finally(() => CURRENT_DATA_RUNNING.delete(key));
+  CURRENT_DATA_RUNNING.set(key, pending);
+  return pending;
+}
+
+function latestLocalData(season) {
+  const current = readCurrentData(season);
+  const entry = SEASON_CACHE.get(seasonMemoryKey(season)) ?? readSeasonCache(season);
+  if (!current && !entry) throw new Error(`No local data for ${season}`);
+  if (!entry) return current;
+  return {...current,season:Number(season),races:entry.data.races,standings:entry.data.standings,
+    teamColors:entry.data.teamColors,sessionResultsVersion:entry.data.sessionResultsVersion,
+    standingsCheckedAt:entry.data.standingsCheckedAt,standingsIncomplete:entry.data.standingsIncomplete};
+}
+
+const CHECK_CACHE = new Map();
+const CHECK_RUNNING = new Map();
+const CHECK_LIMITATION = '除索引核对外，最近72小时完赛及仍有待裁定说明的分站会复核完整正赛结果；其他未反映在索引中的历史细表修订可手动同步。';
+const RECENT_RESULT_WINDOW = 72 * 60 * 60 * 1000;
+const pendingResultNote = note => /\b(?:provisional|appeal|subject to|pending|under (?:investigation|review))\b/i.test(note ?? '');
+const fingerprint = value => JSON.stringify(value);
+const raceContentFingerprint = race => {
+  if (!race) return fingerprint(race);
+  const {resultsCheckedAt,raceResultCheckedAt,...content} = race;
+  return fingerprint(content);
+};
+
+function needsRaceReview(race) {
+  if (!race?.results?.race?.length) return false;
+  if (race.resultsProvisional || race.raceResultIncomplete || pendingResultNote(race.resultNotes?.race)) return true;
+  const end = Date.parse(race.sessions?.find(session => session.key === 'race')?.endUtc || race.endDate || '');
+  const elapsed = Date.now()-end;
+  return Number.isFinite(elapsed) && elapsed >= 0 && elapsed <= RECENT_RESULT_WINDOW;
+}
+
+function parseResultPage($page) {
+  const table = $page('table').first();
+  if (!table.length) return {head:[],rows:[],note:''};
+  const parsed = parseTable($page,table);
+  const footer = table.parent().parent().find('[class*="footer-content"]');
+  const note = clean(footer.length ? footer.text() : $page('main p').filter((_,el)=>/^Note\s*[-:–]/i.test(clean($page(el).text()))).map((_,el)=>clean($page(el).text())).get().join(' '));
+  return {head:parsed.head,rows:parsed.rows.filter(row=>row.driver),note};
+}
+
+/** Recheck only the classified race table after penalties, preserving all other sessions. */
+export async function fetchRaceClassification(year,race,{fetchHtml=getHtml}={}) {
+  const source = `${BASE}/en/results/${year}/races/${race.raceId}/${race.slug}/race-result`;
+  const parsed = parseResultPage(load(await fetchHtml(source,{cache:true,refresh:true,retries:0})));
+  if (!parsed.head.length || !parsed.rows.length) throw new Error(`Race classification unavailable: ${year}/${race.slug}`);
+  return {...parsed,source,provisional:pendingResultNote(parsed.note),checkedAt:new Date().toISOString()};
+}
+const summaryDate = value => {
+  const date = /^\d{4}-(\d{2})-(\d{2})/.exec(value ?? '');
+  return date ? `${date[2]} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(date[1])-1]}` : '';
+};
+
+function raceSummary(race) {
+  const winner = race.results?.race?.find(row => row.pos === '1');
+  if (!winner) return null;
+  return [summaryDate(race.endDate),clean(winner.driver),clean(winner.team),clean(winner.laps),clean(winner.time)];
+}
+
+function parseResultIndex(html, season) {
+  const $ = load(html);
+  const order = new Map();
+  const summaries = new Map();
+  let hasSummaryTable = false;
+  const matchLink = href => new RegExp(`/en/results/${season}/races/(\\d+)/([a-z0-9-]+)/race-result/?$`).exec(href ?? '');
+  $('a[href]').each((_, el) => {
+    const match = matchLink($(el).attr('href'));
+    if (match) order.set(Number(match[1]),{raceId:Number(match[1]),slug:match[2]});
+  });
+  $('table').each((_, table) => {
+    const headers = $(table).find('thead th').map((i, th) => clean($(th).text()).toLowerCase()).get();
+    if (!['date','winner','team','laps','time'].every(key => headers.includes(key))) return;
+    hasSummaryTable = true;
+    $(table).find('tbody tr').each((_, tr) => {
+      const match = $(tr).find('a[href]').toArray().map(el => matchLink($(el).attr('href'))).find(Boolean);
+      if (!match) return;
+      const cells = $(tr).find('td').map((i, td) => clean($(td).text())).get();
+      const values = ['date','winner','team','laps','time'].map(key => cells[headers.indexOf(key)] ?? '');
+      values[1] = splitName(values[1]).name;
+      if (values.every(Boolean)) summaries.set(Number(match[1]),values);
+    });
+  });
+  if (!order.size || !hasSummaryTable) throw new Error('Official race index is empty or unavailable');
+  return {order:[...order.values()],summaries};
+}
+
+function parseCalendarIndex(html, season) {
+  const $ = load(html);
+  const calendar = new Map();
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  $(`a[href*="/en/racing/${season}/"]`).each((_, el) => {
+    const slug = new RegExp(`/en/racing/${season}/([a-z0-9-]+)/?$`).exec($(el).attr('href') ?? '')?.[1];
+    const text = clean($(el).find('*').addBack().contents().filter((i,node) => node.type === 'text').map((i,node) => node.data).get().join(' '));
+    const round = /\bROUND\s+(\d+)\b/i.exec(text)?.[1];
+    const dates = /\b(\d{1,2})(?:\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec))?\s*[-–]\s*(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/i.exec(text);
+    if (!slug || !round || !dates) return;
+    const iso = (day,month) => `${season}-${String(months.findIndex(m => m.toLowerCase() === month.toLowerCase())+1).padStart(2,'0')}-${day.padStart(2,'0')}`;
+    calendar.set(slug,{round:Number(round),startDate:iso(dates[1],dates[2] ?? dates[4]),endDate:iso(dates[3],dates[4])});
+  });
+  if (!calendar.size) throw new Error('Official calendar index is empty or unavailable');
+  return calendar;
+}
+
+function parseCheckedStandings(html, kind) {
+  const $ = load(html);
+  const rows = [];
+  $('table tbody tr').each((_,tr) => {
+    const cells = $(tr).find('td').map((i,td) => clean($(td).text())).get();
+    if (kind === 'drivers' && cells.length >= 5) {
+      const name = splitName(cells[1]);
+      if (name.name) rows.push({pos:cells[0],name:name.name,code:name.code,nationality:cells[2],team:cells[3],points:cells[4]});
+    } else if (kind === 'teams' && cells.length >= 3 && cells[1]) rows.push({pos:cells[0],team:cells[1],points:cells[2]});
+  });
+  return rows;
+}
+
+/** Lightweight official comparison, separate from the immediate local read. */
+export async function checkF1({season = SEASON, log = () => {}} = {}) {
+  const key = currentDataFile(season);
+  const recent = CHECK_CACHE.get(key);
+  if (recent && Date.now()-recent.at < SEASON_TTL) {
+    return {...recent.response,data:latestLocalData(season),changed:false,changedRaces:[]};
+  }
+  if (CHECK_RUNNING.has(key)) return CHECK_RUNNING.get(key);
+  const pending = withSeasonLock(season, async () => {
+    const current = latestLocalData(season);
+    try {
+      const request = {cache:true,refresh:true,retries:0};
+      const fetched = await Promise.allSettled([
+        getHtml(`${BASE}/en/results/${season}/races`,request),
+        getHtml(`${BASE}/en/results/${season}/drivers`,request),
+        getHtml(`${BASE}/en/results/${season}/team`,request),
+        getHtml(`${BASE}/en/racing/${season}`,request),
+      ]);
+      for (let i=0;i<fetched.length;i++) if (fetched[i].status === 'rejected' && !(Number(season)<1958 && i===2)) throw fetched[i].reason;
+      const index = parseResultIndex(fetched[0].value,season);
+      if (!index.summaries.size && current.races.some(race=>race.results?.race?.length)) throw new Error('Official race summary is temporarily empty');
+      const calendar = parseCalendarIndex(fetched[3].value,season);
+      const standings = {drivers:parseCheckedStandings(fetched[1].value,'drivers'),teams:fetched[2].status === 'fulfilled' ? parseCheckedStandings(fetched[2].value,'teams') : []};
+      if (!standings.drivers.length || (Number(season)>=1958 && !standings.teams.length)) throw new Error('Official standings are empty or unavailable');
+      const checkedAt = new Date().toISOString();
+      const changedRaces = [];
+      const races = await mapLimit(index.order,4,async item => {
+        const saved = current.races.find(race => race.raceId === item.raceId);
+        const summary = index.summaries.get(item.raceId);
+        const officialDate = calendar.get(racingSlug(item.slug,season));
+        const summaryChanged = !!summary && fingerprint(summary) !== fingerprint(saved && raceSummary(saved));
+        const calendarChanged = !!officialDate && (!saved || saved.scheduleIncomplete || saved.startDate?.slice(0,10)!==officialDate.startDate || saved.endDate?.slice(0,10)!==officialDate.endDate || saved.round!==officialDate.round);
+        const started = (saved?.sessions ?? []).some(session => Date.parse(session.startUtc)<=Date.now());
+        const incomplete = saved && (saved.resultsIncomplete || saved.sessionResultsVersion !== SESSION_RESULTS_VERSION || (started && !isRaceResultsSettled(saved,season)));
+        const reviewRace = needsRaceReview(saved);
+        if (saved && !summaryChanged && !calendarChanged && !incomplete && !reviewRace) return saved;
+        const race = {...saved,...item};
+        if (!saved || summaryChanged || incomplete) {
+          const results = await fetchRaceSessionResults(season,race,{cache:true,force:summaryChanged,existing:saved?.results,log});
+          Object.assign(race,{results:results.results,resultHeaders:results.resultHeaders,resultSources:results.resultSources,
+            resultNotes:results.resultNotes,resultsProvisional:results.resultsProvisional,
+            raceResultCheckedAt:results.raceResultCheckedAt,raceResultIncomplete:results.raceResultIncomplete,
+            resultsIncomplete:!results.complete,sessionResultsVersion:results.complete ? SESSION_RESULTS_VERSION : undefined,resultsCheckedAt:checkedAt});
+        } else if (reviewRace) {
+          try {
+            const classified = await fetchRaceClassification(season,race);
+            race.results = {...saved.results,race:classified.rows};
+            race.resultHeaders = {...saved.resultHeaders,race:classified.head};
+            race.resultSources = {...saved.resultSources,race:classified.source};
+            if (classified.note || saved.resultNotes?.race !== undefined) race.resultNotes = {...saved.resultNotes,race:classified.note};
+            if (classified.provisional || saved.resultsProvisional !== undefined) race.resultsProvisional = classified.provisional;
+            if (saved.raceResultIncomplete !== undefined) race.raceResultIncomplete = false;
+            race.raceResultCheckedAt = classified.checkedAt;
+          } catch (error) {
+            race.raceResultIncomplete = true;
+            log(`正赛结果暂不可用 ${item.slug}: ${error.message}`);
+          }
+        }
+        if (!saved || calendarChanged) {
+          race.scheduleIncomplete = true;
+          try {
+            const schedule = parseSchedule(load(await getHtml(`${BASE}/en/racing/${season}/${racingSlug(item.slug,season)}`,request)));
+            if (schedule?.sessions?.length) Object.assign(race,schedule,{scheduleIncomplete:false});
+          } catch (error) { log(`赛程暂不可用 ${item.slug}: ${error.message}`); }
+        }
+        if (officialDate) Object.assign(race,{round:officialDate.round,startDate:officialDate.startDate+'T00:00:00.000Z',endDate:officialDate.endDate+'T23:59:59.999Z'});
+        race.tz ??= TRACK_TZ[item.slug] ?? 'UTC';
+        race.sessions ??= [];
+        race.title ??= TITLE_FIX[item.slug] ?? item.slug;
+        race.officialName ??= race.title;
+        race.city ??= '';race.country ??= '';race.image ??= '';
+        race.sprint = !!race.results?.sprint?.length || race.sessions.some(session => session.key === 'sprint');
+        if (raceContentFingerprint(race)!==raceContentFingerprint(saved)) changedRaces.push(item.slug);
+        return race;
+      });
+      // Removing a pending round requires agreement from both official indexes.
+      // Keep completed history even if it disappears from navigation.
+      for (const saved of current.races) if (!races.some(race=>race.raceId===saved.raceId)) {
+        if (saved.results?.race?.length || calendar.has(racingSlug(saved.slug,season))) races.push(saved);
+        else changedRaces.push(saved.slug);
+      }
+      races.sort((a,b)=>a.round-b.round);
+      const changed = changedRaces.length>0 || fingerprint(standings)!==fingerprint(current.standings);
+      const data = {...current,races,standings,standingsCheckedAt:checkedAt,standingsIncomplete:false};
+      if (races.every(race=>!race.resultsIncomplete && race.sessionResultsVersion===SESSION_RESULTS_VERSION)) data.sessionResultsVersion=SESSION_RESULTS_VERSION;
+      else delete data.sessionResultsVersion;
+      if (changed) data.resultsSyncedAt=checkedAt;
+      const entry=seedSeason(season,data);
+      SEASON_CACHE.set(seasonMemoryKey(season),{at:Date.now(),data:entry.data});
+      writeSeasonCache(season,entry.data);
+      CURRENT_DATA_CACHE.set(key,data);
+      writeJsonCache(key,{at:Date.now(),data});
+      const response={data,checkedAt,changed,changedRaces,offline:false,limitation:CHECK_LIMITATION};
+      const {data:ignored,...metadata}=response;
+      CHECK_CACHE.set(key,{at:Date.now(),response:metadata});
+      return response;
+    } catch (error) {
+      log(`官网核对失败，继续使用本地数据：${error.message}`);
+      return {data:latestLocalData(season),checkedAt:null,changed:false,changedRaces:[],offline:true,limitation:CHECK_LIMITATION};
+    }
+  }).finally(()=>CHECK_RUNNING.delete(key));
+  CHECK_RUNNING.set(key,pending);
+  return pending;
 }
 
 /** 站点可达性：能给 200 就算已同步。 */
@@ -653,8 +969,31 @@ export async function probeSite(timeout = 6000) {
 // ---- 任意年份：赛程 / 结果 / 积分榜（日程与数据页的年份切换用）
 const SEASON_CACHE = new Map();
 /** 装配好的赛季数据也落盘：抓过一次的年份，下次秒开。 */
-const SEASON_TTL = 5 * 60 * 1000; // 当年：5 分钟后重新同步
-const SESSION_RESULTS_VERSION = 1;
+const SEASON_TTL = 5 * 60 * 1000; // 未结束的数据 5 分钟后检查，完整结束的赛事永久复用。
+export const SESSION_RESULTS_VERSION = 4;
+const RESULT_SESSIONS = {
+  qualifying: 'qualifying',
+  'qualifying/0': 'qualifying',
+  'qualifying/1': 'qualifying1',
+  'qualifying/2': 'qualifying2',
+  'sprint-results': 'sprint',
+  'sprint-qualifying': 'sprintQualifying',
+  'sprint-shootout': 'sprintQualifying',
+  practice: 'practice1',
+  'practice/0': 'warmup',
+  'practice/1': 'practice1',
+  'practice/2': 'practice2',
+  'practice/3': 'practice3',
+  'practice/4': 'practice4',
+  'practice-1': 'practice1',
+  'practice-2': 'practice2',
+  'practice-3': 'practice3',
+  'practice-4': 'practice4',
+  'starting-grid': 'startingGrid',
+  'sprint-grid': 'sprintStartingGrid',
+  'fastest-laps': 'fastestLaps',
+  'pit-stop-summary': 'pitStops',
+};
 const seasonDir = () => join(process.env.OVP_CACHE_DIR ?? join(process.cwd(), ".cache"), "season");
 const seasonFile = (year) => join(seasonDir(), `${year}.json`);
 
@@ -662,42 +1001,110 @@ function readSeasonCache(year) {
   try {
     if (!existsSync(seasonFile(year))) return null;
     const raw = JSON.parse(readFileSync(seasonFile(year), "utf8"));
-    // 早于今年的赛季不会再变，永久有效；当年只信 5 分钟。
-    const ttl = Number(year) < new Date().getFullYear() ? Number.POSITIVE_INFINITY : SEASON_TTL;
-    if (Date.now() - Number(raw.at ?? 0) > ttl) return null;
     if (!raw.data) return null;
-    const repaired = backfillSeason(raw.data, year);
-    repaired.teamColors = Object.fromEntries(repaired.standings.teams.map((t) => [t.team, colorForTeam(t.team, year)]));
-    return repaired;
+    const merged = mergeBundledClassifications(raw.data,year);
+    if (merged !== raw.data) writeSeasonCache(year,merged,Number(raw.at ?? 0));
+    const repaired = backfillSeason(merged, year);
+    repaired.teamColors ??= Object.fromEntries((repaired.standings?.teams ?? []).map((t) => [t.team, colorForTeam(t.team, year)]));
+    return { at: Number(raw.at ?? 0), data: stampResultVersion(repaired, new Date(Number(raw.at ?? 0)).toISOString()) };
   } catch {
     return null;
   }
 }
 
-function writeSeasonCache(year, data) {
-  try {
-    mkdirSync(seasonDir(), { recursive: true });
-    writeFileSync(seasonFile(year), JSON.stringify({ at: Date.now(), data }));
-  } catch {
-    /* 写不了就算了 */
+function stampResultVersion(data, checkedAt) {
+  // Version 4 already discovered every official session and kept its columns.
+  // Transfer that evidence to each round so a live season can retain its finals.
+  if (data.sessionResultsVersion === SESSION_RESULTS_VERSION) {
+    for (const race of data.races ?? []) {
+      if (!race.resultsIncomplete) {
+        race.sessionResultsVersion ??= SESSION_RESULTS_VERSION;
+        race.resultsCheckedAt ??= data.resultsSyncedAt || data.syncedAt || checkedAt;
+      }
+    }
   }
+  return data;
+}
+
+function hasCompleteResultTables(race) {
+  if (race.sessionResultsVersion !== SESSION_RESULTS_VERSION || race.resultsIncomplete || !race.results?.race?.length) return false;
+  if (!race.resultSources?.race || !race.resultHeaders?.race?.length) return false;
+  for (const [key, url] of Object.entries(race.resultSources)) {
+    if (!url || !race.results[key]?.length || !race.resultHeaders[key]?.length) return false;
+  }
+  for (const [key, rows] of Object.entries(race.results)) {
+    if (rows?.length && (!race.resultSources[key] || !race.resultHeaders[key]?.length)) return false;
+  }
+  return true;
+}
+
+/** Completion requires actual complete result tables as well as an ended race. */
+export function isRaceResultsSettled(race, year, now = Date.now()) {
+  if (!hasCompleteResultTables(race)) return false;
+  const end = Date.parse(race.sessions?.find(session => session.key === 'race')?.endUtc || race.endDate || '');
+  return Number.isFinite(end) ? end <= now && Date.parse(race.resultsCheckedAt || '') >= end : Number(year) < new Date(now).getFullYear();
+}
+
+function isSeasonSettled(data, year) {
+  if (!data?.races?.length || !data.races.every(race => isRaceResultsSettled(race, year))) return false;
+  const checked = Date.parse(data.standingsCheckedAt || '');
+  const ends = data.races.map(race => Date.parse(race.sessions?.find(s => s.key === 'race')?.endUtc || race.endDate || '')).filter(Number.isFinite);
+  return !data.standingsIncomplete && !!data.standings?.drivers?.length && (Number(year) < 1958 || !!data.standings?.teams?.length)
+    && Number.isFinite(checked) && (ends.length ? checked >= Math.max(...ends) : Number(year) < new Date(checked).getFullYear());
+}
+
+function seasonMemoryKey(year) { return `${seasonFile(year)}:${year}`; }
+
+function seedSeason(year, data) {
+  const seeded = stampResultVersion(backfillSeason({year:Number(year),races:structuredClone(data.races),standings:structuredClone(data.standings ?? {drivers:[],teams:[]}),standingsCheckedAt:data.standingsCheckedAt ?? data.syncedAt,standingsIncomplete:data.standingsIncomplete,teamColors:data.teamColors ?? {},sessionResultsVersion:data.sessionResultsVersion}, Number(year)), data.resultsSyncedAt || data.syncedAt);
+  return { at: Date.parse(data.resultsSyncedAt || data.syncedAt || '') || 0, data: seeded };
+}
+
+function writeSeasonCache(year, data, at = Date.now()) {
+  writeJsonCache(seasonFile(year), {at,data});
 }
 
 /** 从该站结果页发现实际场次；年份总索引通常只有正赛链接。保留已有结果以便失败后重试。 */
-export async function fetchRaceSessionResults(year, race, { cache = true, log = () => {}, existing = {}, fetchHtml = getHtml } = {}) {
-  const results = { race: [], qualifying: [], sprint: [], sprintQualifying: [], practice: [], ...existing };
+export async function fetchRaceSessionResults(year, race, { cache = true, force = false, log = () => {}, existing = race.results ?? {}, fetchHtml = getHtml } = {}) {
+  if (cache && !force && isRaceResultsSettled({ ...race, results: existing }, year)) {
+    return { results: existing, resultSources: race.resultSources, resultHeaders: race.resultHeaders, resultNotes:race.resultNotes ?? {},resultsProvisional:race.resultsProvisional ?? pendingResultNote(race.resultNotes?.race),raceResultCheckedAt:race.raceResultCheckedAt,raceResultIncomplete:race.raceResultIncomplete, complete: true };
+  }
+  const results = { race: [], practice: [], ...Object.fromEntries(Object.values(RESULT_SESSIONS).map(key => [key, []])), ...existing };
   const base = `${BASE}/en/results/${year}/races/${race.raceId}/${race.slug}/`;
   const basePath = new URL(base).pathname;
-  const sessions = { qualifying: 'qualifying', 'sprint-results': 'sprint', 'sprint-qualifying': 'sprintQualifying', 'sprint-shootout': 'sprintQualifying' };
+  const resultSources = { ...race.resultSources, race: base + 'race-result' };
+  const resultHeaders = { ...race.resultHeaders };
+  const resultNotes = { ...race.resultNotes };
+  let raceResultCheckedAt = race.raceResultCheckedAt;
+  let raceResultIncomplete = race.raceResultIncomplete;
+  let resultsProvisional = race.resultsProvisional ?? pendingResultNote(resultNotes.race);
+  // In 2021–22 "Sprint Qualifying" named the sprint race itself. A separate
+  // sprint qualifying session was introduced in 2023 as the Sprint Shootout.
+  if (Number(year) < 2023 && results.sprintQualifying.length) {
+    if (!results.sprint.length && results.sprintQualifying.some(row => row.laps || row.points)) results.sprint = results.sprintQualifying;
+    results.sprintQualifying = [];
+    delete resultSources.sprintQualifying;
+    delete resultHeaders.sprintQualifying;
+  }
   let complete = true;
+  // An earlier HTTP 200 can still be an empty or partial page. A user retry
+  // bypasses those HTML entries, then replaces them with the successful fetch.
+  const end = Date.parse(race.sessions?.find(session => session.key === 'race')?.endUtc || race.endDate || '');
+  const existingFinal = !!existing.race?.length && (Number.isFinite(end) ? end <= Date.now() : Number(year) < new Date().getFullYear()) &&
+    (!race.resultsCheckedAt || !Number.isFinite(end) || Date.parse(race.resultsCheckedAt) >= end);
+  const requestOptions = { cache, refresh: force || race.resultsIncomplete === true, settled: existingFinal };
   try {
-    const $ = load(await fetchHtml(base + 'race-result', { cache }));
-    const readRows = ($page) => {
-      const table = $page('table').first();
-      return table.length ? parseTable($page, table).rows.filter(row => row.driver) : [];
-    };
-    const raceRows = readRows($);
-    if (raceRows.length) results.race = raceRows;
+    const $ = load(await fetchHtml(base + 'race-result', requestOptions));
+    const raceTable = parseResultPage($);
+    const raceRows = raceTable.rows;
+    if (raceTable.head.length) resultHeaders.race = raceTable.head;
+    if (raceRows.length) {
+      results.race = raceRows;
+      resultNotes.race = raceTable.note;
+      raceResultCheckedAt = new Date().toISOString();
+      raceResultIncomplete = false;
+      resultsProvisional = pendingResultNote(raceTable.note);
+    } else if (existing.race?.length) { complete = false; raceResultIncomplete = true; }
     // 取消的赛事与未开赛的分站没有成绩，不凭空补出场次。
     const links = new Map();
     $('a[href]').each((_, el) => {
@@ -705,14 +1112,22 @@ export async function fetchRaceSessionResults(year, race, { cache = true, log = 
       try { url = new URL($(el).attr('href'), BASE); } catch { return; }
       if (url.origin !== BASE || !url.href.startsWith(base)) return;
       const kind = url.pathname.slice(basePath.length).replace(/\/$/, '');
-      if (Object.hasOwn(sessions, kind)) links.set(sessions[kind], url.href);
+      if (Object.hasOwn(RESULT_SESSIONS, kind)) {
+        const key = kind === 'sprint-qualifying' && Number(year) < 2023 ? 'sprint' : RESULT_SESSIONS[kind];
+        links.set(key, url.href);
+        resultSources[key] = url.href;
+      }
     });
+    if (!raceRows.length && !links.size && !/race result/i.test($('h1').text()) && !/no results/i.test($.text())) complete = false;
     for (const [key, url] of links) {
-      if (results[key].length) continue;
+      if (cache && !force && existingFinal && results[key]?.length && resultHeaders[key]?.length) continue;
       try {
-        const rows = readRows(load(await fetchHtml(url, { cache })));
-        if (rows.length) results[key] = rows;
-        else if (results.race.length) complete = false;
+        const {head, rows, note} = parseResultPage(load(await fetchHtml(url, requestOptions)));
+        if (head.length) resultHeaders[key] = head;
+        if (rows.length) {
+          resultNotes[key] = note;
+          if (force || !cache || !existingFinal || !results[key]?.length) results[key] = rows;
+        } else if (results.race.length) complete = false;
       } catch (error) {
         complete = false;
         log(`结果失败 ${year}/${race.slug}/${key}: ${error.message}`);
@@ -720,62 +1135,99 @@ export async function fetchRaceSessionResults(year, race, { cache = true, log = 
     }
   } catch (error) {
     complete = false;
+    if (existing.race?.length) raceResultIncomplete = true;
     log(`结果失败 ${year}/${race.slug}: ${error.message}`);
   }
-  return { results, complete };
+  // Keep the old single-practice field readable by older callers and snapshots.
+  if (results.practice1.length) {
+    results.practice = results.practice1;
+    if (resultSources.practice1) resultSources.practice = resultSources.practice1;
+    if (resultHeaders.practice1) resultHeaders.practice = resultHeaders.practice1;
+    if (resultNotes.practice1 !== undefined) resultNotes.practice = resultNotes.practice1;
+  }
+  return { results, resultSources, resultHeaders, resultNotes,resultsProvisional,raceResultCheckedAt,raceResultIncomplete, complete };
 }
 
-export async function fetchSeason(year, { log = () => {}, cache = true } = {}) {
-  const key = String(year);
-  const hit = SEASON_CACHE.get(key);
-  if (cache && hit && Date.now() - hit.at < SEASON_TTL) return hit.data;
+const SEASON_RUNNING = new Map();
+const SEASON_WRITES = new Map();
+function withSeasonLock(year, action) {
+  const key = seasonMemoryKey(year);
+  const previous = SEASON_WRITES.get(key);
+  const pending = (async () => {
+    if (previous) await previous.catch(() => {});
+    return action();
+  })().finally(() => { if (SEASON_WRITES.get(key) === pending) SEASON_WRITES.delete(key); });
+  SEASON_WRITES.set(key, pending);
+  return pending;
+}
 
-  const fromDisk = cache ? readSeasonCache(Number(year)) : null;
-  if (fromDisk) {
-    if (fromDisk.sessionResultsVersion !== SESSION_RESULTS_VERSION) {
-      log(`补齐 ${year} 历史排位与冲刺成绩…`);
-      const completed = await mapLimit(fromDisk.races, 4, async (race) => {
-        if (!race.raceId || !race.results.race.length) return true;
-        const result = await fetchRaceSessionResults(Number(year), race, { cache, log, existing: race.results });
-        race.results = result.results;
-        race.sprint ||= race.results.sprint.length > 0;
-        return result.complete;
-      });
-      if (completed.every(Boolean)) fromDisk.sessionResultsVersion = SESSION_RESULTS_VERSION;
-      writeSeasonCache(Number(year), fromDisk);
-    }
-    SEASON_CACHE.set(key, { at: Date.now(), data: fromDisk });
-    return fromDisk;
+export async function fetchSeason(year, options = {}) {
+  const mode = options.force === true || options.cache === false ? 'force' : 'normal';
+  const key = `${seasonMemoryKey(year)}:${mode}`;
+  if (SEASON_RUNNING.has(key)) return SEASON_RUNNING.get(key);
+  const pending = withSeasonLock(year, () => fetchSeasonData(year, options)).finally(() => SEASON_RUNNING.delete(key));
+  SEASON_RUNNING.set(key, pending);
+  return pending;
+}
+
+async function fetchSeasonData(year, { log = () => {}, cache = true, force = false, seed } = {}) {
+  const season = Number(year);
+  const key = seasonMemoryKey(season);
+  const entry = cache ? SEASON_CACHE.get(key) ?? readSeasonCache(season) ??
+    (seed ? seedSeason(season, seed) : season === bundledSnapshot.season ? seedSeason(season, bundledSnapshot) : null) : null;
+  const previous = entry?.data;
+  const fresh = entry && Date.now() - entry.at < SEASON_TTL;
+  if (cache && !force && previous && (isSeasonSettled(previous, season) ||
+      (fresh && previous.sessionResultsVersion === SESSION_RESULTS_VERSION && !previous.races.some(r => r.resultsIncomplete)))) {
+    SEASON_CACHE.set(key, entry);
+    if (!existsSync(seasonFile(season))) writeSeasonCache(season, previous, entry.at);
+    return previous;
   }
 
-  const season = Number(year);
-  log(`读取 ${season} 结果索引…`);
-  const $idx = load(await getHtml(`${BASE}/en/results/${season}/races`, { cache }));
-  const order = [];
-  $idx(`a[href*="/en/results/${season}/races/"]`).each((_, el) => {
-    const href = $idx(el).attr("href") ?? "";
-    const m = new RegExp(`/en/results/${season}/races/(\\d+)/([a-z0-9-]+)/([a-z-]+)$`).exec(href);
-    if (!m) return;
-    const id = Number(m[1]);
-    if (!order.find((o) => o.raceId === id)) order.push({ raceId: id, slug: m[2] });
-  });
-  log(`${season}：${order.length} 站`);
+  const migrating = previous && previous.sessionResultsVersion !== SESSION_RESULTS_VERSION;
+  let order = previous?.races?.map(r => ({raceId:r.raceId,slug:r.slug})) ?? [];
+  // Completed rounds survive expiration. A schema upgrade only needs missing
+  // tables, while an active calendar can still gain or lose rounds.
+  if (!order.length || force || (!migrating && !fresh && season >= new Date().getFullYear() && previous.races.some(r => !r.results?.race?.length))) {
+    log(`读取 ${season} 结果索引…`);
+    try {
+    const $idx = load(await getHtml(`${BASE}/en/results/${season}/races`, { cache, refresh: force }));
+    const discovered = [];
+    $idx(`a[href*="/en/results/${season}/races/"]`).each((_, el) => {
+      const href = $idx(el).attr('href') ?? '';
+      const m = new RegExp(`/en/results/${season}/races/(\\d+)/([a-z0-9-]+)/([a-z0-9-]+(?:/\\d+)?)$`).exec(href);
+      if (!m) return;
+      const id = Number(m[1]);
+      if (!discovered.some(r => r.raceId === id)) discovered.push({raceId:id,slug:m[2]});
+    });
+    if (discovered.length) order = discovered;
+    else if (!order.length) throw new Error(`${season} results index contained no races`);
+    } catch (error) {
+      if (force || !previous) throw error;
+      log(`赛季索引暂不可用，保留本地数据：${error.message}`);
+      return previous;
+    }
+  }
+  log(`${season}：${order.length} 站，复用已结束赛事的本地缓存`);
 
   let sessionsComplete = true;
   const races = await mapLimit(order, 4, async (r) => {
-    const fetched = await fetchRaceSessionResults(season, r, { cache, log });
+    const saved = previous?.races?.find(old => old.raceId === r.raceId);
+    if (cache && !force && saved && isRaceResultsSettled(saved, season)) return saved;
+    const fetched = await fetchRaceSessionResults(season, { ...saved, ...r }, { cache, force, log, existing:saved?.results });
     if (!fetched.complete) sessionsComplete = false;
-    // 历史日程使用已经核验的官网快照，避免无效旧地址拖慢整季加载。
-    let schedule = season < SEASON ? backfillSeason({ races: [{ slug: r.slug, sessions: [] }] }, season).races[0] : null;
+    let schedule = saved ?? (season < SEASON ? backfillSeason({ races: [{ slug: r.slug, sessions: [] }] }, season).races[0] : null);
     try {
-      if (!schedule?.sessions?.length) {
-        const $ = load(await getHtml(`${BASE}/en/racing/${season}/${racingSlug(r.slug, season)}`, { cache }));
-        schedule = parseSchedule($);
+      if (force || (!saved && !schedule?.sessions?.length) || (!migrating && !fetched.results.race.length && !fresh)) {
+        const $ = load(await getHtml(`${BASE}/en/racing/${season}/${racingSlug(r.slug, season)}`, { cache, refresh:force }));
+        const parsed = parseSchedule($);
+        if (parsed?.sessions?.length) schedule = parsed;
       }
     } catch {
       /* ignore */
     }
     return {
+      ...saved,
       round: 0,
       raceId: r.raceId,
       slug: r.slug,
@@ -793,14 +1245,27 @@ export async function fetchSeason(year, { log = () => {}, cache = true } = {}) {
       sprint: fetched.results.sprint.length > 0 || (schedule?.sessions ?? []).some((s) => s.key === "sprint"),
       sessions: schedule?.sessions ?? [],
       results: fetched.results,
+      resultSources: fetched.resultSources,
+      resultHeaders: fetched.resultHeaders,
+      resultNotes: fetched.resultNotes,
+      resultsProvisional: fetched.resultsProvisional,
+      raceResultCheckedAt: fetched.raceResultCheckedAt,
+      raceResultIncomplete: fetched.raceResultIncomplete,
+      resultsIncomplete: !fetched.complete,
+      sessionResultsVersion: fetched.complete ? SESSION_RESULTS_VERSION : undefined,
+      resultsCheckedAt: new Date().toISOString(),
     };
   });
   races.forEach((r, i) => (r.round = i + 1));
 
-  let standings = { drivers: [], teams: [] };
+  let standings = previous?.standings ?? { drivers: [], teams: [] };
+  let standingsCheckedAt = previous?.standingsCheckedAt;
+  let standingsIncomplete = previous?.standingsIncomplete ?? false;
   try {
-    const $d = load(await getHtml(`${BASE}/en/results/${season}/drivers`, { cache }));
-    const $t = load(await getHtml(`${BASE}/en/results/${season}/team`, { cache }));
+    if (force || !previous || (!migrating && !fresh)) {
+    standingsIncomplete = true;
+    const $d = load(await getHtml(`${BASE}/en/results/${season}/drivers`, { cache, refresh:force || previous?.standingsIncomplete === true }));
+    const $t = load(await getHtml(`${BASE}/en/results/${season}/team`, { cache, refresh:force || previous?.standingsIncomplete === true }));
     const parse = ($, kind) => {
       const rows = [];
       $("table tbody tr").each((_, tr) => {
@@ -825,12 +1290,18 @@ export async function fetchSeason(year, { log = () => {}, cache = true } = {}) {
       });
       return rows;
     };
-    standings = { drivers: parse($d, "drivers"), teams: parse($t, "teams") };
+    const parsed = { drivers: parse($d, "drivers"), teams: parse($t, "teams") };
+    if (parsed.drivers.length && (season < 1958 || parsed.teams.length)) {
+      standings = parsed;
+      standingsCheckedAt = new Date().toISOString();
+      standingsIncomplete = false;
+    }
+    }
   } catch {
     /* 1950 之前没有车队榜 */
   }
 
-  const data = backfillSeason({ year: season, races, standings, teamColors: {} }, season);
+  const data = backfillSeason({ year: season, races, standings, standingsCheckedAt, standingsIncomplete, teamColors: {} }, season);
   if (sessionsComplete) data.sessionResultsVersion = SESSION_RESULTS_VERSION;
 
   // 车队颜色：结果表里能拿到的（当代）优先，历史车队用内置颜色表补。

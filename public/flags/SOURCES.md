@@ -1,0 +1,7 @@
+# Country flags
+
+The native circular SVG files in this directory come from [HatScripts/circle-flags](https://github.com/HatScripts/circle-flags/tree/0f94d537e974943ed747e05f9f2c97b4320f85b4/flags), pinned at revision `0f94d537e974943ed747e05f9f2c97b4320f85b4` (2026-12-01). They are used under the MIT license; the original copyright and full terms from `LICENSE.md` are preserved in `LICENSE.txt`. Run `node scripts/sync-country-flags.mjs` to restore these files.
+
+These are the upstream's circular flag illustrations with square `512 × 512` view boxes, used without editing their artwork. Their symbols are composed for a circular icon, rather than center-cropping a rectangular flag. The application displays the complete SVG at its native aspect ratio. See the [upstream gallery](https://hatscripts.github.io/circle-flags/gallery) for the icon set.
+
+Flags identify a circuit's host country using current flag designs. Event titles such as San Marino, Luxembourg, Pacific and Europe do not always name the host country. The European Grand Prix year mapping is documented by [GP Racing Stats](https://gpracingstats.com/grands-prix/europe/). The [1982 Swiss Grand Prix result](https://www.formula1.com/en/results/1982/races/450/switzerland/race-result) identifies Dijon-Prenois, France; the [FIA 2020 Eifel preview](https://www.fia.com/sites/default/files/2020_eifel_grand_prix_preview.pdf) records the Luxembourg events at the Nürburgring.

@@ -26,7 +26,7 @@ const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const slash = path => path.replaceAll('\\', '/');
 const log = message => console.log(`[distribute] ${message}`);
 const mediaExtensions = new Set(['.png', '.jpg', '.jpeg', '.webp', '.avif', '.gif', '.svg', '.ico', '.m4a', '.wav', '.mp3', '.ogg', '.mp4', '.webm', '.woff', '.woff2', '.ttf']);
-const dataDirectories = new Set(['cards', 'circuits', 'drivers', 'patterns', 'predict', 'schedules', 'season-visuals']);
+const dataDirectories = new Set(['cards', 'circuits', 'drivers', 'flags', 'hall-of-fame', 'patterns', 'predict', 'schedules', 'season-visuals']);
 const adminCode = /\/admin\/(?:rounds|users|redeem-codes|cards|media)|RACE CONTROL · ADMIN|后台管理|Admin(?:Page|Users|RedeemCodes|Cards|ImageInput)/;
 
 export function within(parent, child) {
@@ -136,6 +136,7 @@ function productionPackages(metadata, mainInputs) {
 function thirdPartyLicenses(metadata, mainInputs) {
   const sections = ['OverPitted — third-party software licenses\n\nSee THIRD_PARTY_NOTICES.md for the current software, media and reference-project acknowledgements.\nElectron and Chromium licenses are preserved separately as LICENSE and LICENSES.chromium.html.'];
   sections.push('FastF1 — historical team color data\nhttps://github.com/theOehrly/Fast-F1\n\n' + readFileSync(join(root, 'public/third-party/FastF1-LICENSE.txt'), 'utf8'));
+  sections.push('circle-flags — circular country flags\nhttps://github.com/HatScripts/circle-flags\n\n' + readFileSync(join(root, 'public/flags/LICENSE.txt'), 'utf8'));
   const packages = productionPackages(metadata, mainInputs);
   for (const [path, info] of packages) {
     const directory = dirname(path);

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import CardBack from './CardBack.vue';
 
 const props = withDefaults(defineProps<{
   phase: 'pack' | 'tear' | 'burst' | 'deal' | 'ready' | 'closing';
@@ -63,8 +64,7 @@ const fragments = [
 
       <div class="pop-cards">
         <div v-for="n in cardCount" :key="n" class="pop-card" :style="{ '--n': n - 1, '--fan': n - 1 - (cardCount - 1) / 2 }">
-          <i class="back-frame"></i><i class="back-track"></i>
-          <span class="back-brand">OP</span><small>PADDOCK<br />COLLECTION</small><i class="back-glint"></i>
+          <CardBack /><i class="back-glint"></i>
         </div>
       </div>
       <div class="foil-fragments"><i v-for="(fragment, i) in fragments" :key="i" :style="{ '--fx': `${fragment.x}px`, '--fy': `${fragment.y}px`, '--fr': `${fragment.turn}deg`, '--fd': `${fragment.delay}ms`, '--fs': `${fragment.size}px` }"></i></div>
@@ -132,9 +132,7 @@ const fragments = [
 .pack-mouth { position:absolute; z-index:6; top:13%; left:6%; right:6%; height:5%; border-radius:50%; background:#05080d; box-shadow:0 -2px 0 #ebf7ffb3,0 3px 10px #0b0d13; transform:scaleY(0); transform-origin:50% 0; opacity:0; }
 .pop-cards { position:absolute; z-index:3; inset:0; perspective:1000px; pointer-events:none; }
 .pop-card { position:absolute; width:77%; aspect-ratio:.7; left:11.5%; top:6%; opacity:0; overflow:hidden; border-radius:5px; border:1px solid #b4c5d0; background:radial-gradient(ellipse at 85% 0,#485a68,#263746 42%,#14222e); box-shadow:inset 0 0 0 3px #253745,inset 0 0 0 4px #b4c4d040,0 12px 24px #0007; transform:translate3d(0,45px,-15px) rotateY(0) rotateZ(0) scale(.7); backface-visibility:hidden; }
-.back-frame { position:absolute; inset:8%; border:1px solid #c9d9e258; border-radius:2px; }.back-frame::after { content:''; position:absolute; inset:5px; border:1px solid #cadce51a; }
-.back-track { position:absolute; top:-25%; left:35%; width:30%; height:150%; border:1px solid #c8d8e522; transform:rotate(35deg); background:repeating-linear-gradient(90deg,transparent 0 9px,#a7c0ce0c 10px 11px); }
-.back-brand { position:absolute; top:35%; left:0; right:0; text-align:center; color:#d3dfe7; font:900 clamp(37px,6.5vmin,56px)/1 var(--font-latin,var(--font,sans-serif)); letter-spacing:-.08em; text-shadow:0 2px 0 #07101a; }.pop-card>small { position:absolute; top:60%; left:0; right:0; text-align:center; font:700 6px/1.6 sans-serif; letter-spacing:.26em; color:#d8e3e9ab; }.back-glint { position:absolute; inset:-20% -60%; background:linear-gradient(110deg,transparent 40%,#cce8f726 50%,transparent 60%); transform:translateX(-35%); }
+.back-glint { position:absolute; inset:-20% -60%; background:linear-gradient(110deg,transparent 40%,#cce8f726 50%,transparent 60%); transform:translateX(-35%); }
 .foil-fragments { position:absolute; z-index:9; left:50%; top:13%; }.foil-fragments>i { position:absolute; width:var(--fs); height:calc(var(--fs)*2.3); opacity:0; clip-path:polygon(18% 0,100% 14%,78% 100%,0 77%); background:linear-gradient(105deg,#f0f7ff,#5e788f 46%,#c3d9e8); }.foil-fragments>i:nth-child(3n) { background:linear-gradient(#f4655b,#9d252a); }
 .opening-flare { position:absolute; z-index:7; left:-95%; top:-25%; width:290%; height:70%; opacity:0; background:radial-gradient(ellipse at 50% 50%,#e3f8ff91,#bbe8f026 21%,#86c2dc0a 40%,transparent 64%); mix-blend-mode:screen; }
 .opening-ring { position:absolute; z-index:0; left:-45%; top:-11%; width:190%; aspect-ratio:1; border:1px solid #b4d8e54d; border-radius:50%; box-shadow:0 0 45px 9px #aedce010,inset 0 0 40px #d6f6ff0b; opacity:0; transform:scale(.35); }

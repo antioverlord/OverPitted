@@ -1,10 +1,20 @@
 // Packaged gacha UI regression checks, with isolated saved data. --normal-motion checks animation/audio.
-const { app } = require('electron');
+const { app, ipcMain } = require('electron');
 const assert = require('node:assert/strict');
-const { existsSync, mkdirSync, readFileSync, writeFileSync } = require('node:fs');
+const { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } = require('node:fs');
 const { resolve } = require('node:path');
 const normal = process.argv.includes('--normal-motion');
 const landscapeOnly = process.argv.includes('--landscape-only');
+const hidden = process.argv.includes('--hidden');
+const argument = name => {
+  const index = process.argv.indexOf(name);
+  if (index < 0) return undefined;
+  const value = process.argv[index + 1];
+  assert.ok(value && !value.startsWith('--'), `${name} requires a value`);
+  return value;
+};
+const target = argument('--target');
+const main = target ? resolve(target, 'resources/app.asar/main.cjs') : resolve(__dirname, '../release/OverPitted/resources/app/main.cjs');
 const out = resolve('.cache/gacha-smoke', landscapeOnly ? normal ? 'landscape-normal' : 'landscape-reduced' : normal ? 'normal' : 'reduced');
 const catalog = JSON.parse(readFileSync('src/data/topps-cards.json', 'utf8'));
 const effectsPath = resolve('src/data/card-effects.json');
@@ -19,16 +29,18 @@ const originalCatalogPath = resolve('.cache/card-expansion/baseline-24.json');
 const originalCatalog = existsSync(originalCatalogPath) ? JSON.parse(readFileSync(originalCatalogPath, 'utf8')).cards : [];
 const checks = [];
 mkdirSync(out, { recursive: true });
-app.setPath('userData', resolve(out, 'profile'));
+app.setPath('userData', mkdtempSync(resolve(out, 'profile-')));
 if (!normal) app.commandLine.appendSwitch('force-prefers-reduced-motion', 'reduce');
 const timeout = setTimeout(() => finish(1, 'Gacha UI check timed out'), 150000);
 function finish(code, error) {
   clearTimeout(timeout);
-  writeFileSync(resolve(out, 'result.json'), JSON.stringify({ passed: code === 0, normalMotion: normal, cardCount: catalog.length, checks, error }, null, 2));
+  writeFileSync(resolve(out, 'result.json'), JSON.stringify({ passed: code === 0, main, hidden, normalMotion: normal, cardCount: catalog.length, checks, error }, null, 2));
   app.exit(code);
 }
 app.on('browser-window-created', (_event, win) => {
-  win.show = () => win.showInactive();
+  // Hidden UI checks release the startup visibility gate without exposing a native window.
+  // Startup visibility itself is covered by smoke-startup.cjs.
+  win.show = hidden ? () => win.emit('show') : () => win.showInactive();
   win.webContents.setAudioMuted(true);
   const rendererErrors = [];
   win.webContents.on('render-process-gone', (_event, details) => rendererErrors.push(details));
@@ -37,6 +49,7 @@ app.on('browser-window-created', (_event, win) => {
   });
   const js = code => win.webContents.executeJavaScript(code, true);
   const delay = ms => new Promise(r => setTimeout(r, ms));
+  const animatedSample = selector => js(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});return {phase:document.querySelector('dialog')?.dataset.phase,visibility:document.visibilityState,transform:getComputedStyle(e).transform,animation:getComputedStyle(e).animation,animations:e.getAnimations().map(a=>({time:a.currentTime,state:a.playState,start:a.startTime,timeline:a.timeline?.currentTime})),now:performance.now()}})()`);
   const wait = async condition => {
     for (let i = 0; i < 150; i++) { if (await js(condition)) return; await delay(70); }
     const state = await js(`(() => ({url:location.href,ready:document.readyState,visible:document.visibilityState,page:document.querySelector('h1')?.textContent,gacha:!!document.querySelector('.gacha-page'),inert:document.querySelector('.main')?.inert,shutter:document.querySelector('.shutter')?.outerHTML.slice(0,450),dialog:document.querySelector('dialog')?.dataset.phase}))()`);
@@ -51,7 +64,7 @@ app.on('browser-window-created', (_event, win) => {
   const input = (selector, value, event = 'input') => js(`(() => {const e=document.querySelector(${JSON.stringify(selector)});e.value=${JSON.stringify(value)};e.dispatchEvent(new Event(${JSON.stringify(event)},{bubbles:true}))})()`);
   const reset = async (snapshot = null, coins = 5000) => {
     await js(`localStorage.${snapshot ? 'setItem' : 'removeItem'}('overpitted.gacha.v1'${snapshot ? ', ' + JSON.stringify(JSON.stringify(snapshot)) : ''});
-      localStorage.setItem('overpitted.pitcoins.v1', JSON.stringify({coins:${coins}}));localStorage.setItem('overpitted.coins',String(${coins}));localStorage.setItem('overpitted.page-turn-sound','true');`);
+      localStorage.setItem('overpitted.pitcoins.v1', JSON.stringify({coins:${coins}}));localStorage.setItem('overpitted.coins',String(${coins}));localStorage.setItem('overpitted.page-turn-sound','true');localStorage.setItem('overpitted.sound.v1',JSON.stringify({interfaceEnabled:true,cardEnabled:true,volume:100}));`);
     await win.loadURL('ovp://app/?page=gacha'); await waitPage();
   };
   const roll = rarity => js(`void (Math.random=()=>${tierRoll[rarity]})`);
@@ -62,6 +75,20 @@ app.on('browser-window-created', (_event, win) => {
   const boardFits = async () => {
     const fits = await js(`(() => {const g=document.querySelector('.reveal-grid'),r=g.getBoundingClientRect();return {width:g.clientWidth,scrollWidth:g.scrollWidth,height:g.clientHeight,scrollHeight:g.scrollHeight,all:[...g.querySelectorAll('.reveal-card')].every(e=>{const b=e.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1&&b.top>=r.top-1&&b.bottom<=r.bottom+1})}})()`);
     assert.ok(fits.scrollWidth<=fits.width+1&&fits.scrollHeight<=fits.height+1&&fits.all,'all ten result cards and captions fit without scrolling: '+JSON.stringify(fits));
+  };
+  const cardBackLayout = async (selector, expected) => {
+    await wait(`[...document.querySelectorAll(${JSON.stringify(selector)})].length===${expected}&&[...document.querySelectorAll(${JSON.stringify(selector)})].every(e=>e.querySelector('.back-emblem img')?.complete&&e.querySelector('.back-emblem img')?.naturalWidth>0)`);
+    const result = await js(`(()=>[...document.querySelectorAll(${JSON.stringify(selector)})].map(e=>{const box=n=>{const s=getComputedStyle(n);return {x:parseFloat(s.left),y:parseFloat(s.top),w:parseFloat(s.width),h:parseFloat(s.height)}},parts=['.back-emblem','.back-circuit'].map(s=>box(e.querySelector(s)));return {width:e.clientWidth,height:e.clientHeight,image:e.querySelector('img').getAttribute('src'),parts}}))()`);
+    for (const back of result) {
+      assert.equal(back.image, '/branding/overpitted-tire.svg', 'card backs use the shipped OverPitted tire icon');
+      assert.ok(back.width > 0 && back.height > 0, 'card back fills a measurable slot');
+      for (let i=0;i<back.parts.length;i++) {
+        const p=back.parts[i];
+        assert.ok(p.x>=-1&&p.y>=-1&&p.x+p.w<=back.width+1&&p.y+p.h<=back.height+1, 'emblem and circuit stay inside the card');
+        if(i) assert.ok(back.parts[i-1].y+back.parts[i-1].h<=p.y+1, 'circuit sits below the emblem without overlap');
+      }
+    }
+    return result;
   };
   const bottomAlbum = async name => {
     await wait(`document.querySelectorAll('.album-card').length===${catalog.length}`);await delay(120);
@@ -111,6 +138,18 @@ app.on('browser-window-created', (_event, win) => {
   win.webContents.on('did-finish-load',async()=>{
     if(started)return;started=true;
     try{
+      if(hidden){ipcMain.removeHandler('win:when-visible');ipcMain.handle('win:when-visible',()=>{});}
+      win.webContents.debugger.attach('1.3');
+      await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:normal?'no-preference':'reduce'}]});
+      if(hidden&&normal){
+        // A never-shown native window may leave compositor animations waiting for
+        // their first painted frame (running/currentTime=0/startTime=null). Keep
+        // sampling real frames so normal-motion assertions exercise actual CSS.
+        let capturing=false;
+        const frames=setInterval(async()=>{if(capturing||win.isDestroyed())return;capturing=true;try{await win.webContents.capturePage()}catch{}finally{capturing=false}},40);
+        win.once('closed',()=>clearInterval(frames));
+        assert.equal(win.isVisible(),false,'normal-motion fixture keeps the native window hidden');
+      }
       await reset();assert.equal(await js('!!navigator.locks&&window.isSecureContext'),true);assert.equal(await balance(),5000);
       assert.match(await js("document.querySelector('[data-testid=gacha-draw-one]').textContent"),/160/);assert.match(await js("document.querySelector('[data-testid=gacha-draw-ten]').textContent"),/1600/);assert.equal(await js("!!document.querySelector('[data-testid=gacha-draw-ten] s')"),false);
       const missing=await js(`Promise.all(${JSON.stringify(catalog.map(c=>({id:c.id,image:versionedAsset(c.image,effects[c.id]?.imageVersion),orientation:c.orientation||'portrait'})))}.map(async card=>{const i=new Image();i.src=card.image;try{await Promise.race([i.decode(),new Promise((_,reject)=>setTimeout(()=>reject(Error('timeout')),10000))]);if(!i.naturalWidth||(i.naturalWidth>i.naturalHeight)!==(card.orientation==='landscape'))return card.id+': orientation mismatch';return null}catch{return card.id+': decode failed'}})).then(a=>a.filter(Boolean))`);assert.deepEqual(missing,[]);
@@ -125,13 +164,13 @@ app.on('browser-window-created', (_event, win) => {
       if(normal){
         await js(`window.audioStats={contexts:0,starts:0,decodes:0};const Native=window.AudioContext;window.AudioContext=class extends Native{constructor(...a){super(...a);audioStats.contexts++}async decodeAudioData(...a){const b=await super.decodeAudioData(...a);audioStats.decodes++;return b}createBufferSource(){const s=super.createBufferSource(),f=s.start.bind(s);s.start=(...a)=>{audioStats.starts++;return f(...a)};return s}};window.phaseTrace=[];new MutationObserver(()=>{const phase=document.querySelector('dialog')?.dataset.phase;if(phase&&phaseTrace.at(-1)?.phase!==phase)phaseTrace.push({phase,at:performance.now()})}).observe(document.querySelector('.gacha-page'),{subtree:true,attributes:true,attributeFilter:['data-phase']})`);
         await roll('common');await js("document.querySelector('[data-testid=gacha-draw-ten]').click();document.querySelector('[data-testid=gacha-draw-ten]').click()");await wait("document.querySelector('dialog')?.open");
-        assert.equal(await js("document.querySelector('[data-testid=gacha-draw-one]').disabled&&document.querySelector('[data-testid=gacha-draw-ten]').disabled"),true);await shot('opening-pack');await wait("document.querySelector('dialog')?.dataset.phase==='tear'");const tearStart=await js("getComputedStyle(document.querySelector('.pack-strip')).transform");await delay(150);const tearEnd=await js("getComputedStyle(document.querySelector('.pack-strip')).transform");assert.notEqual(tearStart,tearEnd,'the packet seam physically tears');await shot('opening-tear');await wait("document.querySelector('dialog')?.dataset.phase==='burst'");const burstStart=await js("getComputedStyle(document.querySelector('.pop-card')).transform");await delay(150);assert.notEqual(await js("getComputedStyle(document.querySelector('.pop-card')).transform"),burstStart,'card backs pop from the packet');assert.equal(await js("document.querySelectorAll('.pop-card').length"),10);assert.equal(await js("document.querySelectorAll('.pop-card img').length"),0);await shot('opening-burst');await board(10);
+        assert.equal(await js("document.querySelector('[data-testid=gacha-draw-one]').disabled&&document.querySelector('[data-testid=gacha-draw-ten]').disabled"),true);await shot('opening-pack');await wait("document.querySelector('dialog')?.dataset.phase==='tear'");const tearStart=await animatedSample('.pack-strip');await delay(150);const tearEnd=await animatedSample('.pack-strip');writeFileSync(resolve(out,'tear-samples.json'),JSON.stringify({tearStart,tearEnd},null,2));assert.notEqual(tearStart.transform,tearEnd.transform,'the packet seam physically tears');await shot('opening-tear');await wait("document.querySelector('dialog')?.dataset.phase==='burst'");const burstStart=await js("getComputedStyle(document.querySelector('.pop-card')).transform");await delay(150);assert.notEqual(await js("getComputedStyle(document.querySelector('.pop-card')).transform"),burstStart,'card backs pop from the packet');assert.equal(await js("document.querySelectorAll('.pop-card').length"),10);await cardBackLayout('.pop-card .collection-back',10);await shot('opening-burst');await board(10);
         const phases=await js('phaseTrace');assert.deepEqual(phases.filter(x=>['pack','tear','burst','deal','ready'].includes(x.phase)).map(x=>x.phase),['pack','tear','burst','deal','ready']);
         const r=await js("(()=>{const r=document.querySelector('dialog').getBoundingClientRect();return{x:r.x,y:r.y,w:r.width,h:r.height,iw:innerWidth,ih:innerHeight}})()");assert.ok(Math.abs(r.x)<2&&Math.abs(r.y)<2&&Math.abs(r.w-r.iw)<2&&Math.abs(r.h-r.ih)<2,'results cover the whole desktop');
-        assert.equal((await saved()).history.length,1);assert.equal(await js("document.querySelectorAll('.reveal-caption.visible').length"),0);assert.equal(await js("document.querySelectorAll('.reveal-card .new-tag,.reveal-card .duplicate-stamp').length"),0);await shot('ten-sealed');
+        assert.equal((await saved()).history.length,1);assert.equal(await js("document.querySelectorAll('.reveal-caption.visible').length"),0);assert.equal(await js("document.querySelectorAll('.reveal-card .new-tag,.reveal-card .duplicate-stamp').length"),0);await cardBackLayout('.card-back .collection-back',10);await boardFits();await shot('ten-sealed');
         const commonStart=Date.now();await click('.reveal-card');assert.equal(await js("document.querySelectorAll('.reveal-caption.visible').length"),0,'captions wait for card turn');await wait("document.querySelectorAll('.reveal-caption.visible').length===1");const commonFlipMs=Date.now()-commonStart;assert.ok(commonFlipMs>=600);assert.ok((await js('audioStats')).starts>0,'bundled recordings reach audio output');
-        await click('[data-testid="gacha-sound-toggle"]');assert.equal(await js("localStorage.getItem('overpitted.page-turn-sound')"),'false');const n=(await js('audioStats')).starts;await revealAll(10);await delay(200);assert.equal((await js('audioStats')).starts,n,'muted flips start no sources');await boardFits();await shot('ten-revealed');win.setSize(1024,700);await delay(180);await boardFits();await shot('ten-revealed-compact');win.setSize(1280,860);
-        await click('[data-testid="gacha-results-close"]');assert.equal(await js("document.querySelector('dialog').dataset.phase"),'closing');await wait("!document.querySelector('dialog')?.open");const guarded=await js("(()=>{const b=document.querySelector('[data-testid=gacha-draw-ten]');const down=new KeyboardEvent('keydown',{key:'Enter',repeat:true,bubbles:true,cancelable:true}),up=new KeyboardEvent('keyup',{key:' ',bubbles:true,cancelable:true});b.dispatchEvent(down);b.dispatchEvent(up);return down.defaultPrevented&&up.defaultPrevented})()");assert.equal(guarded,true,'held keyboard input after closing is guarded');assert.equal((await saved()).history.length,1);await delay(480);const audio=await js('audioStats');await win.loadURL('ovp://app/?page=gacha');await waitPage();assert.equal(await js("localStorage.getItem('overpitted.page-turn-sound')"),'false');
+        await click('[data-testid="gacha-sound-toggle"]');assert.equal(await js("JSON.parse(localStorage.getItem('overpitted.sound.v1')).cardEnabled"),false);const n=(await js('audioStats')).starts;await revealAll(10);await delay(200);assert.equal((await js('audioStats')).starts,n,'muted flips start no sources');await boardFits();await shot('ten-revealed');win.setSize(1024,700);await delay(180);await boardFits();await shot('ten-revealed-compact');win.setSize(1280,860);
+        await click('[data-testid="gacha-results-close"]');assert.equal(await js("document.querySelector('dialog').dataset.phase"),'closing');await wait("!document.querySelector('dialog')?.open");const guarded=await js("(()=>{const b=document.querySelector('[data-testid=gacha-draw-ten]');const down=new KeyboardEvent('keydown',{key:'Enter',repeat:true,bubbles:true,cancelable:true}),up=new KeyboardEvent('keyup',{key:' ',bubbles:true,cancelable:true});b.dispatchEvent(down);b.dispatchEvent(up);return down.defaultPrevented&&up.defaultPrevented})()");assert.equal(guarded,true,'held keyboard input after closing is guarded');assert.equal((await saved()).history.length,1);await delay(480);const audio=await js('audioStats');await win.loadURL('ovp://app/?page=gacha');await waitPage();assert.equal(await js("JSON.parse(localStorage.getItem('overpitted.sound.v1')).cardEnabled"),false);
         writeFileSync(resolve(out,'animation-trace.json'),JSON.stringify({phases,audio,commonFlipMs},null,2));checks.push('pack/tear/burst/deal/ready transitions, delayed captions, full desktop results, double-click guard and persistent audio mute pass');
         await effectDetail(catalog.find(c=>c.rarity==='uncommon'));await effectDetail(catalog.find(c=>effects[c.id]?.signatureMask&&c.orientation==='landscape'));
         await effectDetail(catalog.find(c=>c.id==='chrome-2024-cms-ham'));
@@ -143,7 +182,7 @@ app.on('browser-window-created', (_event, win) => {
       }
       if(originalCatalog.length){const previous=seed(originalCatalog,{legendary:12,skin:7},5);await fund(previous);assert.deepEqual(await saved(),previous);await win.loadURL('ovp://app/?page=gacha');await waitPage();assert.deepEqual(await saved(),previous);assert.equal(await balance(),5000);checks.push(`${originalCatalog.length} original card IDs, collection entries, spending and pity counters remain unchanged after catalog expansion and reload`);await reset()}
       await shot('draw');const emptyRules=await rulesTable();await click('[data-testid="gacha-rules"]');const rules=await js("document.querySelector('.rules-body').textContent");for(const n of ['80','12','5','2.5','0.4','0.1','400','200','180','360'])assert.ok(rules.includes(n));await shot('rules');await click('.modal-close');
-      await draw('common',10);let snapshot=await saved();const repeats=9,refund=repeats*20;assert.equal(snapshot.version,3);assert.equal(snapshot.totalDraws,10);assert.equal(snapshot.localSpent,1600);assert.equal(snapshot.recycledCount,repeats);assert.equal(snapshot.recycledCoins,refund);assert.deepEqual(snapshot.pity,{legendary:10,skin:10});assert.equal(snapshot.history[0].economy,'fixed-v1');assert.equal(Object.keys(snapshot.collection).length,1);assert.equal(new Set(snapshot.history[0].cards.map(c=>c.cardId)).size,1);assert.equal(await balance(),3400+refund);assert.equal(await js("document.querySelectorAll('.reveal-caption.visible').length"),0);await revealAll(10);await shot('ten-revealed');await closeBoard();checks.push('fixed tier draws can repeat owned cards while others are missing; ten identical common picks credit nine refunds and increment both pity counters');
+      await draw('common',10);let snapshot=await saved();const repeats=9,refund=repeats*20;assert.equal(snapshot.version,3);assert.equal(snapshot.totalDraws,10);assert.equal(snapshot.localSpent,1600);assert.equal(snapshot.recycledCount,repeats);assert.equal(snapshot.recycledCoins,refund);assert.deepEqual(snapshot.pity,{legendary:10,skin:10});assert.equal(snapshot.history[0].economy,'fixed-v1');assert.equal(Object.keys(snapshot.collection).length,1);assert.equal(new Set(snapshot.history[0].cards.map(c=>c.cardId)).size,1);assert.equal(await balance(),3400+refund);assert.equal(await js("document.querySelectorAll('.reveal-caption.visible').length"),0);const backs=await cardBackLayout('.card-back .collection-back',10);await boardFits();await shot('ten-sealed');win.setSize(1024,700);await delay(180);const compactBacks=await cardBackLayout('.card-back .collection-back',10);await boardFits();await shot('ten-sealed-compact');win.setSize(1280,860);writeFileSync(resolve(out,'card-back-layout.json'),JSON.stringify({full:backs,compact:compactBacks},null,2));checks.push('ten sealed branded card backs decode and fit at full and compact sizes without text or emblem overlap');await revealAll(10);await shot('ten-revealed');await closeBoard();checks.push('fixed tier draws can repeat owned cards while others are missing; ten identical common picks credit nine refunds and increment both pity counters');
       await click('[data-testid="gacha-collection"]');await wait(`document.querySelectorAll('.album-card').length===${catalog.length}`);await order();assert.deepEqual(await js("[...document.querySelector('.filters select').options].slice(1).map(o=>o.value)"),tierOrder,'flash quality is listed above epic and has the lower fixed draw probability');assert.equal(await js("!!document.querySelector('[data-testid=gacha-favorite],.zoom-hint,.zoom-body,.filters option[value=favorites]')"),false);
       const effectClasses=await js("[...document.querySelectorAll('.album-card')].map(e=>({id:e.dataset.cardId,foil:e.querySelector('.card-face').classList.contains('has-foil'),signature:e.querySelector('.card-face').classList.contains('has-signature')}))");for(const face of effectClasses){const c=catalog.find(c=>c.id===face.id);assert.equal(face.foil,c.rarity==='uncommon');assert.equal(face.signature,!!effects[c.id]?.signatureMask)}
       await effectDetail(catalog.find(c=>c.rarity==='common'));await effectDetail(catalog.find(c=>c.rarity==='uncommon'));await effectDetail(catalog.find(c=>effects[c.id]?.signatureMask&&c.orientation!=='landscape'));await effectDetail(catalog.find(c=>effects[c.id]?.signatureMask&&c.orientation==='landscape'));checks.push('foil applies only to uncommon cards, signature highlights only to annotated ink masks; original faces and native mask dimensions remain intact with static reduced-motion effects');
@@ -162,6 +201,7 @@ app.on('browser-window-created', (_event, win) => {
     }catch(error){try{await shot('failure')}catch{}finish(1,String(error.stack||error))}
   });
 });
-require('../release/OverPitted/resources/app/main.cjs');
+try { assert.ok(existsSync(main), `Player main entry not found: ${main}`); require(main); }
+catch(error) { finish(1,String(error.stack||error)); }
 
 

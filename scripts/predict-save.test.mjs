@@ -18,7 +18,9 @@ test("submission enforces deadline, all answers and unique podium; settlement is
   t.after(() => { if (previous) Object.defineProperty(globalThis, "localStorage", previous); else delete globalThis.localStorage; });
   store.official.schedule = snapshot.schedule;
   store.official.games["2026:23"] = structuredClone(snapshot.games[23]);
-  const race = store.f1.data.races.find(r => r.slug === "abu-dhabi");
+  const sourceRace = store.f1.data.races.find(r => r.slug === "abu-dhabi");
+  // 固定为赛前场景，避免实时赛果快照更新后把这项提交测试判为已结算。
+  const race = { ...sourceRace, results: { ...sourceRace.results, race: [] } };
   const qs = store.officialQuestions(snapshot.games[23]);
   const answers = Object.fromEntries(qs.map(q => [q.id, q.options.slice(0, q.multi).map(o => o.value).join("|")]));
   const deadline = Date.parse(store.deadlineOf(race));

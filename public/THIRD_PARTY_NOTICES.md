@@ -23,9 +23,10 @@ OverPitted 是非官方爱好者工具，与 Formula 1、FIA、车队、车手�
 
 - **Formula 1**：赛历、成绩、车手与车队资料、头像、队徽、赛道图、赛道照片及部分背景纹理主要来自 [formula1.com](https://www.formula1.com/) 的公开页面与媒体资源。赛道照片的原文、图片地址和署名记录在 [赛道来源表](https://github.com/antioverlord/OverPitted/blob/main/plugins/circuit-photos.mjs)，应用介绍页提供对应来源入口。
 - **F1 Predict**：官方预测读取 [F1 Predict](https://f1predict.formula1.com/) 公开题库和答案。OverPitted 的本地答卷、奖励与胡闹预测服务独立于该站点。
+- **F1 名人堂**：世界冠军名单、冠军年份和照片来自 [Formula 1 Hall of Fame](https://www.formula1.com/en/drivers/hall-of-fame) 及其人物页面；应用根据人物经历编写原创中文生平，并非官网传记的全文翻译。人物资料来源、逐图来源和可用摄影署名保存在 `src/data/hall-of-fame.json`，图片权利归原摄影师及权利人所有。
 - **F1 COSMOS**：新闻列表、正文和新闻图片通过 [F1 COSMOS](https://f1cosmos.com/zh/dashboard/news) 获取，保留新闻来源和原始报道入口；原始报道与图片仍归其作者和发布者所有。
 - **Formula 1 Dashboard**：实时计时通过 [Formula 1 Dashboard](https://app.formula1dashboard.com/live-timing/) 展示，适用原站条款；其服务和数据可用性由原站决定。
-- **Topps 卡面**：数字卡片使用 Topps Formula 1 的 Chrome、Finest、NOW 卡面。来源包括 Topps 商品/发布页面，以及 Grid Cards、Grid Garage、Checklist Insider 等公开图文资料。逐张来源、人物、系列和卡号见 [卡片目录](https://github.com/antioverlord/OverPitted/blob/main/src/data/topps-cards.json) 与 [素材来源记录](https://github.com/antioverlord/OverPitted/blob/main/public/cards/topps/SOURCES.md)。相关卡面、美术、照片、商标和人物权利归 Topps 及相应权利人所有。
+- **Topps 卡面**：数字卡片使用 Topps Formula 1 的 Chrome、Finest、NOW 卡面。来源包括 Topps 商品/发布页面与公开图片 CDN，以及 Grid Cards、Grid Garage、Checklist Insider、PrintRun 等公开图文资料。逐张来源、人物、系列和卡号见 [卡片目录](https://github.com/antioverlord/OverPitted/blob/main/src/data/topps-cards.json) 与 [素材来源记录](https://github.com/antioverlord/OverPitted/blob/main/public/cards/topps/SOURCES.md)。相关卡面、美术、照片、商标和人物权利归 Topps 及相应权利人所有。
 - **FastF1 车队配色数据**：历史车队配色参考 [FastF1](https://github.com/theOehrly/Fast-F1) 的 plotting constants，来源记录在 [配色表](https://github.com/antioverlord/OverPitted/blob/main/plugins/season-team-colors.json)。FastF1 使用 [MIT License](https://github.com/theOehrly/Fast-F1/blob/master/LICENSE)，Copyright (c) 2026 Philipp Schäfer。
 - **直播来源**：企鹅体育、哔哩哔哩及用户自行添加的媒体或网页适用各自服务条款。OverPitted 提供来源选择和播放界面，不授予直播内容的转播、下载或再分发权。
 
@@ -33,6 +34,7 @@ OverPitted 是非官方爱好者工具，与 Formula 1、FIA、车队、车手�
 
 ## 字体与图标
 
+- **circle-flags 圆形国旗**：日程与成绩页面使用 [HatScripts/circle-flags](https://github.com/HatScripts/circle-flags) 专为圆形设计的 SVG 图标（MIT），完整显示原始图形；固定版本及来源见 `public/flags/SOURCES.md`，原许可保存在 `public/flags/LICENSE.txt`，桌面发行包同时将全文收入 `THIRD_PARTY_LICENSES.txt`。
 - **Noto Sans SC**：通过 `@fontsource/noto-sans-sc` 提供，署名 Google Inc.，适用 [SIL Open Font License 1.1](https://openfontlicense.org/open-font-license-official-text/)。该字体的原始许可随依赖许可一起提供。
 - **Formula1 Regular / Bold / Black**：来源于 Formula 1 网站资源，用于拉丁文字、数字和图标字形。其权利归相应权利人所有；项目未提供可确认的自由再分发许可，不将这些字体归入上述 MIT、Apache 或 OFL 许可。
 - **系统字体回退**：设备上的 Microsoft YaHei、PingFang 等字体受其自身许可约束，本项目不会因调用系统字体而授予字体使用权。

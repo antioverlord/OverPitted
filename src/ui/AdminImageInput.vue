@@ -16,7 +16,7 @@ async function upload(event: Event) {
   const file = input.files?.[0];
   if (!file) return;
   error.value = '';
-  if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type) || file.size > 2 * 1024 * 1024) { error.value = '请选择不超过 2 MB 的 PNG、JPEG、WebP 或 GIF 图片。'; input.value = ''; return; }
+  if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type) || file.size >= 1_000_000) { error.value = '请选择小于 1 MB 的 PNG、JPEG、WebP 或 GIF 图片。'; input.value = ''; return; }
   uploading.value = true; emit('busy', true);
   try {
     const dataUrl = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(new Error('读取图片失败')); reader.readAsDataURL(file); });
@@ -32,7 +32,7 @@ async function upload(event: Event) {
 <template>
   <div class="image-editor">
     <label><span>{{ label }}</span><input class="ui-input" type="text" :aria-label="`${label}地址`" :value="modelValue" placeholder="HTTPS 图片地址，或上传本地图片" :disabled="disabled || uploading" @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)" /></label>
-    <div class="image-actions"><label class="ui-btn small upload" :class="{ disabled: disabled || uploading }">{{ uploading ? '上传中…' : '上传图片' }}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" :aria-label="`上传${label}`" :disabled="disabled || uploading" @change="upload" /></label><button type="button" class="ui-btn ghost small" :disabled="disabled || uploading || !modelValue" @click="emit('update:modelValue','')">清除图片</button><small>PNG / JPEG / WebP / GIF · ≤ 2 MB</small></div>
+    <div class="image-actions"><label class="ui-btn small upload" :class="{ disabled: disabled || uploading }">{{ uploading ? '上传中…' : '上传图片' }}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" :aria-label="`上传${label}`" :disabled="disabled || uploading" @change="upload" /></label><button type="button" class="ui-btn ghost small" :disabled="disabled || uploading || !modelValue" @click="emit('update:modelValue','')">清除图片</button><small>PNG / JPEG / WebP / GIF · 小于 1 MB</small></div>
     <img v-if="preview && !imageFailed" :src="preview" :alt="`${label}预览`" referrerpolicy="no-referrer" @error="imageFailed = true" />
     <p v-if="imageFailed" role="status">图片预览加载失败，请检查地址或重新上传。</p>
     <p v-if="error" role="alert">{{ error }}</p>

@@ -95,6 +95,8 @@ app.on('browser-window-created', (_event, win) => {
     return {
       brand: title?.getAttribute('aria-label') ?? title?.textContent,
       logoReady: !!logo && logo.complete && logo.naturalWidth > 0,
+      logoVisibility: logo && getComputedStyle(logo).visibility,
+      logoAnimations: logo?.getAnimations().length,
       logoFits: !!logoBox && logoBox.left >= 0 && logoBox.right <= innerWidth && logoBox.top >= 0 && logoBox.bottom <= innerHeight,
       lettersVisible: letters.map(letter => letter.textContent).join('') === 'verPitted' && letters.every(letter => getComputedStyle(letter).opacity === '1'),
       logoReplacesO: title?.firstElementChild === logo && !!logoBox && !!box && Math.abs((logoBox.top + logoBox.bottom - box.top - box.bottom) / 2) < 2,
@@ -143,6 +145,92 @@ app.on('browser-window-created', (_event, win) => {
     for (const url of await js("performance.getEntriesByType('resource').map(entry => entry.name)")) recordChunk(url);
   };
   const cleanRenderer = () => assert.deepEqual(report.rendererErrors, [], 'no uncaught renderer or page chunk error');
+  // Observe real frames without pausing/seeking the animation or capturing screenshots.
+  const sampleStartup = () => js(`(() => {
+    const trace = window.__startupMotion = { samples: [], roll: null, finishedAt: null, revealAt: null };
+    const began = performance.now();
+    const frame = () => {
+      const shutter = document.querySelector('.shutter');
+      const logo = shutter?.querySelector('.startup-logo');
+      const elapsed = performance.now() - began;
+      if (!logo || !shutter.classList.contains('opening')) {
+        trace.interactiveAt = elapsed;
+        return;
+      }
+      const style = getComputedStyle(logo);
+      const matrix = new DOMMatrixReadOnly(style.transform);
+      const animation = logo.getAnimations()[0];
+      const timing = animation?.effect.getTiming();
+      if (animation && !trace.roll) {
+        const frames = animation.effect.getKeyframes();
+        const from = new DOMMatrixReadOnly(frames[0].transform);
+        const to = new DOMMatrixReadOnly(frames.at(-1).transform);
+        const box = logo.getBoundingClientRect();
+        const width = parseFloat(style.width);
+        trace.roll = {
+          duration: timing.duration, easing: timing.easing,
+          fromX: from.e, toX: to.e, radius: width / 2,
+          startRight: (box.left + box.right) / 2 - matrix.e + from.e + width / 2,
+          shutterLeft: shutter.getBoundingClientRect().left,
+        };
+      }
+      const coverX = new DOMMatrixReadOnly(getComputedStyle(shutter.querySelector('.over')).transform).e;
+      if (Math.abs(coverX) > 0.5 && trace.revealAt === null) trace.revealAt = elapsed;
+      if (animation && Number(animation.currentTime) >= Number(timing.duration) - 0.1 && trace.finishedAt === null) trace.finishedAt = elapsed;
+      trace.samples.push({
+        elapsed, time: animation ? Number(animation.currentTime) : null,
+        x: matrix.e, angle: Math.atan2(matrix.b, matrix.a), coverX,
+        visibility: style.visibility,
+        inert: document.querySelector('.main').inert && document.querySelector('.side').inert,
+      });
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  })()`);
+  const verifyStartupMotion = trace => {
+    assert.ok(trace.samples.length > 5, 'startup is observed across multiple rendered frames');
+    assert.ok(trace.samples.every(sample => sample.inert), 'navigation remains inert throughout startup');
+    if (reduced) {
+      assert.equal(trace.roll, null, 'reduced motion does not create a rolling animation');
+      assert.ok(trace.samples.every(sample => sample.x === 0 && sample.angle === 0 && sample.visibility === 'visible'), 'reduced motion keeps the complete brand static');
+      report.checks.push('reduced motion keeps the tire stationary and visible');
+      return;
+    }
+    const roll = trace.roll;
+    assert.ok(roll, 'the startup tire has a rolling animation');
+    assert.equal(roll.duration, 2200, 'the tire rolls for 2200 ms');
+    assert.equal(roll.easing.replace(/\s/g, ''), 'cubic-bezier(0.22,1,0.36,1)', 'rolling uses the deceleration curve');
+    assert.ok(Math.abs(roll.startRight - roll.shutterLeft) < 1, 'the tire begins immediately outside the left edge');
+    assert.equal(roll.toX, 0, 'the tire targets its reserved O position');
+    const rolling = trace.samples.filter(sample => sample.time !== null && sample.coverX === 0);
+    assert.ok(rolling[0].x < roll.fromX * 0.5, 'the first observed frame is still near the left edge');
+    assert.ok(rolling.every(sample => sample.visibility === 'visible'), 'the tire remains visible during its roll');
+    let clockwiseSamples = 0;
+    for (let i = 1; i < rolling.length; i++) {
+      const previous = rolling[i - 1], sample = rolling[i];
+      const travel = sample.x - previous.x;
+      assert.ok(travel >= -0.1, 'the tire moves right without reversing or overshooting');
+      const angle = Math.atan2(Math.sin(sample.angle - previous.angle), Math.cos(sample.angle - previous.angle));
+      const expected = travel / roll.radius;
+      const mismatch = Math.atan2(Math.sin(angle - expected), Math.cos(angle - expected));
+      assert.ok(Math.abs(mismatch) < 0.02, 'rotation follows travel distance without sliding');
+      if (expected > 0.01 && expected < Math.PI - 0.1) {
+        assert.ok(angle > 0, 'the tire rotates clockwise while moving right');
+        clockwiseSamples++;
+      }
+    }
+    assert.ok(clockwiseSamples > 3, 'clockwise rolling is observed across multiple frames');
+    const at = fraction => rolling.reduce((best, sample) => Math.abs(sample.time - roll.duration * fraction) < Math.abs(best.time - roll.duration * fraction) ? sample : best);
+    const landmarks = [0.1, 0.3, 0.5, 0.7, 0.9].map(at);
+    const speeds = landmarks.slice(1).map((sample, i) => (sample.x - landmarks[i].x) / (sample.time - landmarks[i].time));
+    assert.ok(speeds.every(speed => speed > 0), 'the tire continues advancing until it settles');
+    assert.ok(speeds.every((speed, i) => i === 0 || speed < speeds[i - 1] * 0.8), 'the tire progressively slows over successive intervals');
+    const stopped = rolling.find(sample => sample.time >= roll.duration - 0.1);
+    assert.ok(stopped && Math.abs(stopped.x) < 0.1 && Math.abs(stopped.angle) < 0.001, 'the tire settles upright exactly in its reserved position');
+    assert.ok(trace.revealAt !== null && trace.finishedAt !== null && trace.revealAt - trace.finishedAt >= 300, 'the complete brand rests before the shutter reveals');
+    report.rollSpeedsPxPerMs = speeds;
+    report.checks.push('tire rolls clockwise from the left edge, progressively decelerates, and rests upright before reveal');
+  };
 
   let started = false;
   win.show = () => {
@@ -163,25 +251,33 @@ app.on('browser-window-created', (_event, win) => {
       assert.equal(hidden.fits, true);
       assert.equal(hidden.logoReady, true, 'the startup logo has decoded');
       assert.equal(hidden.logoReplacesO, true, 'the tire replaces the first O on the same line');
-      assert.equal(hidden.logoFits, true, 'the startup logo is not clipped');
+      assert.equal(hidden.logoFits, true, 'the reserved startup logo position is not clipped');
+      assert.equal(hidden.logoVisibility, reduced ? 'visible' : 'hidden', 'the tire waits to roll until the native window is visible');
+      assert.equal(hidden.logoAnimations, 0, 'rolling has not started in the hidden window');
       assert.equal(hidden.lettersVisible, true, 'every brand letter is fully visible');
       assert.equal(hidden.lettersStatic, true, 'the brand does not wait for staggered letter animation');
       assert.equal(hidden.panelOpacity, '1', 'the desktop panel does not fade in over the brand');
       assert.equal(hidden.reduced, reduced, 'requested motion mode is effective');
       assert.deepEqual(report.backgroundRequests, [], 'F1 data and season synchronization must not start behind the startup cover');
       report.hiddenState = hidden;
-      report.checks.push('decoded logo and complete static brand cover the inert interface throughout the delayed show');
+      report.checks.push('decoded logo reserves its place while the brand covers the inert interface throughout the delayed show');
 
+      await sampleStartup();
       const shownAt = performance.now();
       win.showInactive();
       assert.equal(win.isVisible(), true);
-      writeFileSync(join(out, 'startup-brand.jpg'), (await win.webContents.capturePage()).toJPEG(85));
-      report.brandCapture = 'startup-brand.jpg';
-      report.timingNote = 'This visual smoke includes screenshot capture; use the separate startup benchmark for timing.';
       // News may be offline; its actual page and navigation must still be usable.
-      await ready('news', 1500);
+      const startupDeadline = reduced ? 1500 : 4500;
+      await ready('news', startupDeadline);
       report.enteredAfterShowMs = Math.round(performance.now() - shownAt);
-      assert.ok(performance.now() - shownAt <= 1500, 'news becomes interactive within 1500 ms after the requested brand dwell');
+      assert.ok(report.enteredAfterShowMs <= startupDeadline, 'news becomes interactive within the startup animation budget');
+      assert.ok(report.enteredAfterShowMs >= (reduced ? 650 : 2650), 'the requested rolling and brand dwell finish before interaction');
+      report.motionTrace = await js('window.__startupMotion');
+      verifyStartupMotion(report.motionTrace);
+      // Screenshot work happens only after frame and timing assertions have completed.
+      writeFileSync(join(out, 'startup-ready.jpg'), (await win.webContents.capturePage()).toJPEG(85));
+      report.readyCapture = 'startup-ready.jpg';
+      report.timingNote = 'Frame sampling and interaction timing finish before screenshot capture; use the separate startup benchmark for cold-launch timing.';
       await collectResourceChunks();
       assert.ok(pageChunks.has('NewsPage'), 'startup loads the real news page chunk');
       for (const page of ['live', 'data', 'profile', 'settings']) {
@@ -189,7 +285,7 @@ app.on('browser-window-created', (_event, win) => {
       }
       cleanRenderer();
       report.startupPageChunks = [...pageChunks];
-      report.checks.push('news is interactive within 1500 ms without loading live, data, profile or settings chunks');
+      report.checks.push(`news is interactive within ${startupDeadline} ms without loading live, data, profile or settings chunks`);
       const backgroundDeadline = performance.now() + 3000;
       while (!report.backgroundRequests.some(request => request.path === '/f1/data') && performance.now() < backgroundDeadline) await delay(20);
       assert.ok(report.backgroundRequests.some(request => request.path === '/f1/data'), 'background F1 synchronization starts after startup');

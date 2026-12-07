@@ -7,7 +7,7 @@ import { createReadStream, existsSync, statSync } from "node:fs";
 import { join, normalize } from "node:path";
 
 import { fileURLToPath } from "node:url";
-import { fetchCircuit, fetchF1, fetchSeason, probeSite } from "../plugins/f1-fetch.mjs";
+import { checkF1, fetchCircuit, fetchF1, fetchSeason, probeSite } from "../plugins/f1-fetch.mjs";
 import { proxyStream } from "../plugins/f1-stream.mjs";
 import { fetchPrediction } from "../plugins/f1-predict.mjs";
 import { handleNewsRequest } from "../plugins/f1-news.mjs";
@@ -62,14 +62,18 @@ const MIME = {
   ".wav": "audio/wav",
 };
 
-const TTL = 10 * 60 * 1000;
 let cache = { at: 0, data: null };
 let running = null;
+let runningForce = false;
 
 async function grab(force = false) {
-  if (!force && cache.data && Date.now() - cache.at < TTL) return cache.data;
-  if (running) return running;
-  running = fetchF1({ log: (m) => writeLog(`[f1] ${m}`) })
+  if (!force) return fetchF1({localOnly:true});
+  if (running) {
+    if (!force || runningForce) return running;
+    await running.catch(() => {});
+  }
+  runningForce = force;
+  running = fetchF1({ force, log: (m) => writeLog(`[f1] ${m}`) })
     .then((data) => {
       cache = { at: Date.now(), data };
       return data;
@@ -122,6 +126,12 @@ const server = createServer(async (req, res) => {
       sendJson(res, 200, await grab(true));
       return;
     }
+    if (path === '/f1/check' && req.method === 'POST') {
+      const checked = await checkF1({log:message=>writeLog(`[f1] ${message}`)});
+      cache = {at:Date.now(),data:checked.data};
+      sendJson(res,200,checked);
+      return;
+    }
     if (path === "/f1/hls") {
       const target = url.searchParams.get("url");
       if (!target) sendJson(res, 400, { error: "missing url" });
@@ -129,7 +139,7 @@ const server = createServer(async (req, res) => {
       return;
     }
     if (path === "/f1/season") {
-      sendJson(res, 200, await fetchSeason(Number(url.searchParams.get("year") ?? 2026)));
+      sendJson(res, 200, await fetchSeason(Number(url.searchParams.get("year") ?? 2026), {force:url.searchParams.get('force') === '1'}));
       return;
     }
     if (path === "/f1/circuit") {

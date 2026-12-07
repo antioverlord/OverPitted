@@ -17,6 +17,13 @@ export interface ResultRow {
   teamLogo: string;
   laps: string;
   time: string;
+  /** 单圈或进站发生的圈次，与已完成圈数 laps 区分。 */
+  lap?: string;
+  timeOfDay?: string;
+  avgSpeed?: string;
+  stops?: string;
+  total?: string;
+  gap?: string;
   points: string;
   q1: string;
   q2: string;
@@ -32,6 +39,18 @@ export interface RaceResults {
   sprint: ResultRow[];
   sprintQualifying: ResultRow[];
   practice: ResultRow[];
+  /** 旧快照可能尚未包含以下分站结果。 */
+  practice1?: ResultRow[];
+  practice2?: ResultRow[];
+  practice3?: ResultRow[];
+  practice4?: ResultRow[];
+  warmup?: ResultRow[];
+  qualifying1?: ResultRow[];
+  qualifying2?: ResultRow[];
+  startingGrid?: ResultRow[];
+  sprintStartingGrid?: ResultRow[];
+  fastestLaps?: ResultRow[];
+  pitStops?: ResultRow[];
 }
 
 export interface Race {
@@ -49,6 +68,21 @@ export interface Race {
   sprint: boolean;
   sessions: Session[];
   results: RaceResults;
+  /** 官网实际提供的结果页地址，保留历史场次路径与命名。 */
+  resultSources?: Partial<Record<keyof RaceResults, string>>;
+  /** 原表头决定该年份实际公开的列，旧年份可能没有时刻或平均速度。 */
+  resultHeaders?: Partial<Record<keyof RaceResults, string[]>>;
+  /** 官网结果表下的处罚、申诉或其他说明，保持原文。 */
+  resultNotes?: Partial<Record<keyof RaceResults, string>>;
+  resultsProvisional?: boolean;
+  raceResultCheckedAt?: string;
+  raceResultIncomplete?: boolean;
+  /** 某个官网结果页面读取失败，保留已有表格并允许再次补齐。 */
+  resultsIncomplete?: boolean;
+  /** 分站独立记录解析版本，当前年已结束赛事也可永久复用。 */
+  sessionResultsVersion?: number;
+  resultsCheckedAt?: string;
+  scheduleIncomplete?: boolean;
 }
 
 export interface StandingDriver {
@@ -168,10 +202,14 @@ export interface Team {
 export interface F1Data {
   season: number;
   syncedAt: string;
+  resultsSyncedAt?: string;
+  sessionResultsVersion?: number;
   tookMs: number;
   source: Record<string, string>;
   races: Race[];
   standings: { drivers: StandingDriver[]; teams: StandingTeam[] };
+  standingsCheckedAt?: string;
+  standingsIncomplete?: boolean;
   teamColors: Record<string, string>;
   teamLogos: Record<string, string>;
   teamAccents: Record<string, string>;

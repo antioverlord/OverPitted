@@ -1857,5 +1857,419 @@
     ],
     "pillowVersion": "13.0.0",
     "maxSize": 1200
+  },
+  "now-2026-033": {
+    "sourceSha256": "7c4f4f078241a77223369259b6d776002c4087c2558025995b687a32b019be32",
+    "assetSha256": "7418ef32c5a9c55e922b7c4b3af4a07d4483f7de1327cbc911ff5594db3da1bc",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-034": {
+    "sourceSha256": "83f136936756b123c49c311d90045b5d7ea739ef6e1c0b02bb49137c22caac01",
+    "assetSha256": "096a62c1fcac5ad18237607fdfa50142ab0b3088185270f854101c5d2e08a45d",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-036": {
+    "sourceSha256": "75f8334a0c92a174e419b848972ad99151cb91ccfe5068e2baaf431899f317d8",
+    "assetSha256": "fc16be7ffd43c16f3b40530e9e322f68715ba2e1f3b3f77d621b2b82e6181fd2",
+    "assetSize": [
+      1000,
+      714
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-037": {
+    "sourceSha256": "41d1ddd68135f207793aed54c3c9bb9c3103363eb018e32097a6733404f59005",
+    "assetSha256": "a1db5b03872ab89421799e2cdd2407da59a322974b10a31861419668559cc8ed",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-038": {
+    "sourceSha256": "bfecf09fe07b968df182b2438490a1b138850b3d3ce4c281deb105619be9c011",
+    "assetSha256": "3a28448420a8208f3cb35a6a40f48a4fe56e53f9c39f5bd4ba5201ce43741d2a",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-039": {
+    "sourceSha256": "16058d3cada4a74159b40799dd628251bcc0038a6cc272917d9370d56b431306",
+    "assetSha256": "20c35434a9865e094d77c7d49296f50df518d3821ddc78cd903b541376ec56d2",
+    "assetSize": [
+      1000,
+      714
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-040": {
+    "sourceSha256": "87095f1cfff201b94bea8083961ae3b566854dc884c72f1bdb1c4fe0fc8f8f5b",
+    "assetSha256": "5cd64e2eab02bfcf4ea376ecc242b95e8c2d7ccb8a35c3b913209d37b576284a",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-041": {
+    "sourceSha256": "198b4388a20747859cb60415c9ecbd44ed605ed9477f37d15656c7a6fc228c4e",
+    "assetSha256": "6eae214d0eccfa3e689ff90165d21700088cfcecc43370f7d5e6b61abf132055",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-042": {
+    "sourceSha256": "178436b7d34f4369d4c171cdfb4ac6c31a23e275b94106944f17d028089c8bfd",
+    "assetSha256": "6ad96d882aa8ab41a2ee5b2ac3d8e72f355437aabdc236609b8c0b6e005f82d5",
+    "assetSize": [
+      1000,
+      714
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-043": {
+    "sourceSha256": "a8576383ab48d3489b95736fefeb436b7d305e52a61175367e88ebc54590c813",
+    "assetSha256": "3989a0e6394d54b47cac8101747af85cc79047994d2ee6edfad71e48ac1f5253",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-044": {
+    "sourceSha256": "cc32f78cb42d74726690c979f24f50b36d93c3ea033ec81555b83db3f6cadd4b",
+    "assetSha256": "c46c570668e521ac6a8c564dfc1efd80114ca53b756c870c69172f4434ee87fd",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-045": {
+    "sourceSha256": "9909bc20c183a65779a518098dd892141d626eab212c168e2de8080fc454db9a",
+    "assetSha256": "2a2561a05475e7e9c19b49c39a7bc720b4bf980b2acb258e20f96a5d6e17e88e",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-046": {
+    "sourceSha256": "859da714ad907d59f80737e80412cbe6b3c3bb1bacd4b15ae7a519271ae66de9",
+    "assetSha256": "e5dde333fd813a50e04b8130d42abd6350218ab10357f87fbd0790862ca4148c",
+    "assetSize": [
+      1000,
+      714
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-047": {
+    "sourceSha256": "a4b878d25fd8371c6167c33cd9beebf8856791fcd7719ce940a0b99cac317755",
+    "assetSha256": "34d0843a09d8d8eab85b880d0649c6be0ca8fccfeb9424d2294bed7438134ecc",
+    "assetSize": [
+      1000,
+      714
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-048": {
+    "sourceSha256": "0067fe6374a62ea342b65bad04eaf92a98ab2ada99c1932dc24407a765df1103",
+    "assetSha256": "96536c5ea121c130e5e5ba09733269f4ea35a7625813b24062f6ea26e1fcc631",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-049": {
+    "sourceSha256": "11a8d1235a8fc255d5778407d8ac776ccd1b700d996cde220af938dc447fa16e",
+    "assetSha256": "5c245deeeec29adc772299e739e0859e515a767b99b17fee1c401601e56a1eda",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-050": {
+    "sourceSha256": "70526105f19baf4ef4f7cfb521d2554b0fecf335a17966272d6ccabed88d9649",
+    "assetSha256": "73100a87237a88fbfae915557404274ca7fc71a0f45932b88a806fbc10e67d3c",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-051": {
+    "sourceSha256": "fc6cf0ae61d3972eecbd7e309e8e56b10d95dc3b278f7f6b8dba9f5cc3d81f03",
+    "assetSha256": "fe7b50071b5927ecc731f0e3a15c2a0ce13e8386a8aafbb2ebce8c9e5ddcadf4",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-052": {
+    "sourceSha256": "6b6602e444bfd5dbe30f183eee5b16954f3768f5b6b952264e47712b2ed415d8",
+    "assetSha256": "71fd7a8de95d9ce239fc04fd0b637850ef04e03b900bd073b14744f3bef8849f",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-053": {
+    "sourceSha256": "cd83f4cb3e78f3fb2eb9e2be4b5e087b4650ff3f4be647e7cb5d2882f32d21e9",
+    "assetSha256": "6e3498c3a2cd5b45a19b8d48a91d20e186186dd639d584beff749078189f69c2",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-054": {
+    "sourceSha256": "ec5716079c5eb1e6a06364cd8d6c3938e83af1ad7823b6987a49ca2e16304ae8",
+    "assetSha256": "f4e271f3f1583c48976ef892af48a1fef7e1fbbeadd119c563bde6b99e429d11",
+    "assetSize": [
+      1000,
+      714
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-056": {
+    "sourceSha256": "1f957bc80977157a5779a74de33bf1a1738f41b0bf98d6d6911deb13226b0be6",
+    "assetSha256": "7555c159f4b85ab90ac5f54b9203776a8311a123402e6eab01a2cbeb474fa6e2",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-057": {
+    "sourceSha256": "e12d217057d44caa9455f21bf2e9442fe7922ee3c964c99fcbf0af159e60a7f9",
+    "assetSha256": "26491d8b3e77b1489173cc8a1374c3f4fef1e3ac28c9dfe75f6cf61d7acba0c9",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-058": {
+    "sourceSha256": "632db8723e5f3d82716e85c471f93ae7b6405c0875c427c8533942265e7f943e",
+    "assetSha256": "2b3f9b900c2e954349b8368804c111d3bb134b8d367e9fae4f64d7d98e0d7c7a",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-059": {
+    "sourceSha256": "c462c6293eb6949d349a9f99505b704eeeaf30d2a7f0de9321c457b123cf5e47",
+    "assetSha256": "da1219aebef549d3778dcaf6ea15507aa89d9d70659661f6d6b30ea073581b27",
+    "assetSize": [
+      1000,
+      714
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-060": {
+    "sourceSha256": "a3e07f30b92618c13b011b44631f6677ceaed95cbdf07e3e2de84f6a43c59a13",
+    "assetSha256": "228ce7da0b781e1fb09f18a1e19c8b88e84c8828b141dd87a39540e677490b11",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-062": {
+    "sourceSha256": "96d66b155c97ea5fd83f6e52d40a5fb2d73d5b16de1ac1eea8de1f84d0aa8ae0",
+    "assetSha256": "dc81a8da6c8e1cfb8d039652f69b2a90fbe4ce3683e21cf13def96733f31cb65",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-063": {
+    "sourceSha256": "8bdb5bb1e57b2a1894d906848d1f9e1f8bf08e48f3c664d41b84e331e0202d46",
+    "assetSha256": "d2e518d56715c138034f914221fe97c1072e2498491cd25e45388ac64ccf2624",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-064": {
+    "sourceSha256": "1d8c1cb4886189b22bffc5254c9d3d3a54461de81c830f13d8c2d82b6c4a9621",
+    "assetSha256": "4b6526ff84b994720f2058b850fedd11f536be8cafb16e91584f3bc1f7a03ea2",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-065": {
+    "sourceSha256": "6e26d74eed2ebb6e1a308df6587f99e2d4ebb30c0b7375782717b0e8cb66ac1a",
+    "assetSha256": "0b9a320c7e8255c3f2ebd698e60652cad4ec316868334bcb08dcce0e3e8b27ee",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-066": {
+    "sourceSha256": "535aa9adea4fabb497983a9a4117ba011eb9cd405769875d23e43a445c0d8c8f",
+    "assetSha256": "de1ddb97381a1d4c139c94e0ca3a7f5f8255dea89250a59d8a1e1034c2928280",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-067": {
+    "sourceSha256": "04ea4a8234be81567abdfa1b07602b661ad8d70dc01b71f47ab48c6b4ff9d997",
+    "assetSha256": "c6d278b1d3d985b663eac2b7892de9eaec217d713d5c720afb21ab39080a546a",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-068": {
+    "sourceSha256": "981eb4c94f0909cb6756872c3cbc2ed90753fbc83a6c2cf10d6f635f709516f3",
+    "assetSha256": "6393940de398fa8a94cc0b3643de0027ca26f140f02144ec80c16129fdc92bb0",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-069": {
+    "sourceSha256": "8e1f87836eebc465ea01557eaa93d880322e62c06578c7c0e1523d91b0da51a9",
+    "assetSha256": "bc6f80f0c12147fc9924ecbc5574fb31bf8099273b6f61dfcdce20353b7070c5",
+    "assetSize": [
+      1000,
+      714
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-070": {
+    "sourceSha256": "ce31fa3d54d33b33d675b771d0de8993e06c2b94fdc8d4305ab3465958fe8d41",
+    "assetSha256": "3de1515c452918f3a537376c0e0b93b7b505285fe9bb48b9d65200422f8a96ff",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-071": {
+    "sourceSha256": "59cf50f4541cd99c9db0c266421badb3a2e7e1835f475aea979b284ed13d72f3",
+    "assetSha256": "07b835569735252091e413e8120302326f9de431924e9e1d4116bef334bdc237",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-072": {
+    "sourceSha256": "3667752e9a36cd96cd2c4dfad7ebc438bc41d87c9d31861ffa9a8099aa4ca3c3",
+    "assetSha256": "ab9fc0c48b53aeeeab19b1fc6b10438c94194f016402206424d9743bd2e0b897",
+    "assetSize": [
+      1000,
+      714
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-073": {
+    "sourceSha256": "9604e6d41d8c0301c7a4327497366f73f41f613a000d8aefadb968ca4bdb6df4",
+    "assetSha256": "bef1e8acc0b595c8ecf7d865537f0ef8eb2b73a5b7fcb490b9c9300ee3bddeca",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-074": {
+    "sourceSha256": "13e97698b1fc14bb2385c013ca007c68558104e7deb5a7a9f5430744f70df9f9",
+    "assetSha256": "d2aeb6a9f48735a3e0de8c63fc4c49b4c895df6526d627e7d1080b44a11ee615",
+    "assetSize": [
+      1000,
+      714
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-075": {
+    "sourceSha256": "2ab18994a7e88ae48d706d5f12068cabf7c0e26ba06e69f2c293114f5399df2a",
+    "assetSha256": "8c7b0bbd40bfae123cec4e1087219742a23955d8dea0b99806255a83f03b23b3",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-076": {
+    "sourceSha256": "d00b86ff2f8e693ffc6dab535e427ef48eaf5ece797ba02ae0b99faf2f9a0eb7",
+    "assetSha256": "cf3bb24fce962355a7c94065148e638c4aa8cc5a191cb2dff71f58d473571acc",
+    "assetSize": [
+      1000,
+      714
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-077": {
+    "sourceSha256": "ce5e06d2ca7a967684bdcd537b97f88373cc83bb7d7dd7909b33b207263cfd0b",
+    "assetSha256": "1d97591fc430d8dc90992131c732646306dd62745ae50913a9af9a5d8394958b",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-078": {
+    "sourceSha256": "b9630dbb6753d762a50a4df794ad5ce24c6c3a07ca2f42964223b6c2261b1624",
+    "assetSha256": "244fb57b21eb7a9ac1f2c4609b08d6ee62852ee7a9f4da5b13272a094b6926d2",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-079": {
+    "sourceSha256": "45e7e8a4d837bf48494504061ab365d5b189134d31d639c7cb8dbacb4067a293",
+    "assetSha256": "4278ce59a4a721e5d79a8fb61522f60fd677957c9a2762da2439ad911ebad36b",
+    "assetSize": [
+      1000,
+      714
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-080": {
+    "sourceSha256": "52524204e97954d77e078bbd00834ac47377fde423e00e09fcc9ef741257f658",
+    "assetSha256": "653c4dc9eb4bc8c19042c62fe02802f344396b8a3a7ec432d3e9b48d452b4a12",
+    "assetSize": [
+      714,
+      1000
+    ],
+    "pillowVersion": "13.0.0"
+  },
+  "now-2026-081": {
+    "sourceSha256": "526ca4013906a06b10c7cfb2da7152b97cbc7da88879a248d9e791cc041dcb23",
+    "assetSha256": "de443a91aa4f3758bb0e3a58cc4041569c12c23d3fd01f1b86b1233045cf88d2",
+    "assetSize": [
+      1000,
+      714
+    ],
+    "pillowVersion": "13.0.0"
   }
 }

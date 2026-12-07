@@ -13,11 +13,15 @@ const RIGHT = "translateX(112%)";
 const OPEN = { revealMs: 180, lagMs: 0 };
 const TURN = { revealMs: 420, lagMs: 44 };
 const COVER_MS = 420;
+const ROLL_MS = 2200;
+const ROLL_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 
 const root = ref<HTMLElement>();
 const under = ref<HTMLElement>();
 const over = ref<HTMLElement>();
+const startupLogo = ref<HTMLImageElement>();
 let held: Animation[] = [];
+let rolling: Animation | undefined;
 /** 每次合上都 +1，让标题的字母重新升起。 */
 const take = ref(0);
 let revealing = false;
@@ -39,10 +43,24 @@ function sweep(first: HTMLElement, second: HTMLElement, from: string, to: string
 }
 
 /** 面板刚打开的第一帧就处在遮挡状态。 */
-function hold() {
-  take.value++;
+async function hold() {
   show(true);
   held = [under.value!, over.value!].map((el) => el.animate([{ transform: HOME }], { duration: 0, fill: "forwards" }));
+  const logo = startupLogo.value;
+  if (!logo || reducedMotion.value) return;
+  // 等本地字体和图片就绪再量最终位置，避免滚动途中品牌宽度变化。
+  await Promise.allSettled([document.fonts.load('800 112px "Formula1"'), logo.decode()]);
+  if (!logo.isConnected || !root.value || reducedMotion.value) return;
+  const box = logo.getBoundingClientRect();
+  const distance = Math.max(0, box.right - root.value.getBoundingClientRect().left);
+  // 从左边界外滚到 O 的位置；位移与转角共用缓动，按半径换算避免打滑。
+  rolling = logo.animate([
+    { visibility: "visible", transform: `translateX(${-distance}px) rotate(${-distance / (box.width / 2)}rad)` },
+    { visibility: "visible", transform: "translateX(0) rotate(0rad)" },
+  ], { duration: ROLL_MS, easing: ROLL_EASE, fill: "both" });
+  await settled([rolling], ROLL_MS + 220);
+  // 后台计时兜底也必须落在最终位置，才能继续停留和揭幕。
+  if (rolling.playState !== "idle") rolling.finish();
 }
 
 async function cover() {
@@ -55,6 +73,7 @@ async function cover() {
 /** rewind() 把横幅送回时返回 true，此时页面仍被遮着。 */
 async function reveal(opening: boolean): Promise<boolean> {
   if (reducedMotion.value) {
+    rolling?.cancel();
     held.forEach((a) => a.cancel());
     held = [];
     show(false);
@@ -72,6 +91,7 @@ async function reveal(opening: boolean): Promise<boolean> {
   held.forEach((a) => a.cancel());
   held = [];
   show(false);
+  rolling?.cancel();
   return false;
 }
 
@@ -81,7 +101,10 @@ function rewind() {
   held.forEach((a) => a.reverse());
 }
 
-onBeforeUnmount(() => held.forEach((animation) => animation.cancel()));
+onBeforeUnmount(() => {
+  held.forEach((animation) => animation.cancel());
+  rolling?.cancel();
+});
 
 defineExpose({ hold, cover, reveal, rewind });
 </script>
@@ -92,7 +115,7 @@ defineExpose({ hold, cover, reveal, rewind });
     <div ref="over" class="band over">
       <span :key="take" class="title">
         <b :aria-label="opening ? title : undefined">
-          <img v-if="opening" class="startup-logo" src="/branding/overpitted-tire.svg?v=1.1.6" alt="" width="96" height="96" />
+          <img v-if="opening" ref="startupLogo" class="startup-logo" src="/branding/overpitted-tire.svg?v=1.1.7" alt="" width="96" height="96" />
           <i v-for="(c, n) in [...(opening ? title.slice(1) : title)]" :key="n" :style="{ '--n': n }">{{ c }}</i>
         </b>
         <small v-if="label">{{ label }}</small>
@@ -130,6 +153,7 @@ defineExpose({ hold, cover, reveal, rewind });
   animation: none;
 }
 .startup-logo {
+  visibility: hidden;
   width: .9em;
   height: .9em;
   flex-shrink: 0;
@@ -188,6 +212,9 @@ defineExpose({ hold, cover, reveal, rewind });
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .startup-logo {
+    visibility: visible;
+  }
   .title i {
     animation: none;
   }

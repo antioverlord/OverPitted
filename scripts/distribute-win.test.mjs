@@ -16,6 +16,7 @@ test('release paths cannot alias or escape the permitted parent', () => {
 });
 
 test('client allowlist keeps runtime resources and excludes source, secrets and unused material', () => {
+  for (const path of ['flags/gb.svg', 'hall-of-fame/nino-farina.webp']) assert.equal(clientFileAllowed(path), true, path);
   for (const path of ['index.html', 'client-config.json', 'branding/overpitted-tire.svg', 'branding/overpitted-icon.png', 'cards/topps/chrome-2026-test.webp', 'cards/effects/signature.png', 'schedules/2026.json', 'predict/snapshot.json', 'assets/index-123.js']) assert.equal(clientFileAllowed(path), true, path);
   for (const path of ['server/db.json', 'admin/users.json', '.env', 'assets/index.js.map', 'assets/unused.woff', 'assets/F1_tire_Pirelli_PZero_Pink.svg-test.webp', 'branding/manifest.json', 'branding/overpitted-tire.png', 'cards/topps/SOURCES.md', 'probe.html', 'predict/private.json', 'schedules/users.json', 'src/main.ts']) assert.equal(clientFileAllowed(path), false, path);
   assert.equal(clientFileAllowed('assets/used.woff2', 'url(used.woff2)'), true);

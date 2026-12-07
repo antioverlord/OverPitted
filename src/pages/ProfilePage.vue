@@ -4,11 +4,13 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import type { Driver, Team } from "../data/types";
 import { driverPic, teamPic, ZH_NAME } from "../data/pic";
 import { f1 } from "../stores/f1";
+import { contentImage } from '../data/content-overrides';
 import { loadSeason, racesOf } from "../stores/season";
 import { ui } from "../stores/ui";
 import Icon from "../ui/Icon.vue";
+import HallOfFame from "./HallOfFame.vue";
 
-type Tab = "drivers" | "teams" | "circuits";
+type Tab = "drivers" | "teams" | "circuits" | "hallOfFame";
 const circuitTarget = ui.circuitTarget;
 ui.circuitTarget = null;
 const tab = ref<Tab>(circuitTarget ? "circuits" : "drivers");
@@ -26,15 +28,16 @@ const cardColors = (team: string) => ({
 });
 const failedLogos = ref(new Set<string>());
 const logoOf = (team: string) => {
-  const url = f1.data.teamLogos?.[team] ?? "";
-  return failedLogos.value.has(url) ? "" : url;
+  return [contentImage(f1.data.season, 'team-logo', team), f1.data.teamLogos?.[team] || '']
+    .find(url => url && !failedLogos.value.has(url)) || '';
 };
 const teamPoints = (name: string) =>
   Number(f1.data.standings.teams.find((t) => t.team === name)?.points ?? 0) ||
   Number(teams.value.find((t) => t.name === name)?.season.points ?? 0);
 
-const driverImg = (d: Driver) => driverPic(d) || d.headshot;
-const teamImg = (t: Team) => teamPicOf(t) || t.carImage;
+const failedPhotos = ref(new Set<string>());
+const driverImg = (d: Driver) => [driverPic(d), d.headshot].find(url => url && !failedPhotos.value.has(url)) || '';
+const teamImg = (t: Team) => [teamPicOf(t), t.carImage].find(url => url && !failedPhotos.value.has(url)) || '';
 const teamPicOf = (t: Team) => teamPic(t);
 
 /** 车队按积分降序；队内两位正式车手在前，第三位起（替补）整体排到最后。 */
@@ -201,11 +204,11 @@ watch(
 <template>
   <section class="page">
     <header class="ui-page-header">
-      <span class="ui-page-eyebrow">{{ tab === 'circuits' ? circuitYear : f1.data.season }} SEASON · PROFILE</span>
+      <span class="ui-page-eyebrow">{{ tab === 'hallOfFame' ? 'WORLD CHAMPIONS · HALL OF FAME' : `${tab === 'circuits' ? circuitYear : f1.data.season} SEASON · PROFILE` }}</span>
       <div class="ui-page-title-row">
         <h1 class="ui-page-title">介绍</h1>
-        <span class="ui-tag light">{{ drivers.length }} 车手</span>
-        <span class="ui-tag light">{{ teams.length }} 车队</span>
+        <span v-if="tab !== 'hallOfFame'" class="ui-tag light">{{ drivers.length }} 车手</span>
+        <span v-if="tab !== 'hallOfFame'" class="ui-tag light">{{ teams.length }} 车队</span>
       </div>
     </header>
 
@@ -213,7 +216,10 @@ watch(
       <button type="button" class="ui-tab" :class="{ on: tab === 'drivers' }" @click="tab = 'drivers'">车手</button>
       <button type="button" class="ui-tab" :class="{ on: tab === 'teams' }" @click="tab = 'teams'">车队</button>
       <button type="button" class="ui-tab" :class="{ on: tab === 'circuits' }" @click="tab = 'circuits'">赛道</button>
+      <button type="button" class="ui-tab" :class="{ on: tab === 'hallOfFame' }" @click="tab = 'hallOfFame'">名人堂</button>
     </div>
+
+    <HallOfFame v-if="tab === 'hallOfFame'" />
 
     <div v-if="tab === 'circuits'" class="circuits">
       <aside ref="circuitList" class="track-list ui-scroll">
@@ -271,7 +277,7 @@ watch(
         @click="openDriver(row.d)"
       >
         <span class="pic">
-          <img v-if="driverImg(row.d)" :src="driverImg(row.d)" :alt="row.d.name" loading="lazy" />
+          <img v-if="driverImg(row.d)" :src="driverImg(row.d)" :alt="row.d.name" loading="lazy" @error="failedPhotos.add(driverImg(row.d))" />
           <i v-else class="no-pic">{{ row.d.code || row.d.name.slice(0, 2) }}</i>
           <i
             v-if="row.d.numberImage" class="num-img" aria-hidden="true"
@@ -302,7 +308,7 @@ watch(
         :style="cardColors(t.name)" @click="openTeam(t)"
       >
         <span class="car">
-          <img v-if="teamImg(t)" :src="teamImg(t)" :alt="t.name" loading="lazy" />
+          <img v-if="teamImg(t)" :src="teamImg(t)" :alt="t.name" loading="lazy" @error="failedPhotos.add(teamImg(t))" />
           <i v-else class="no-pic">{{ t.name.slice(0, 2) }}</i>
         </span>
         <span class="meta">
@@ -332,7 +338,7 @@ watch(
         <template v-if="activeDriver">
           <header class="who-head" :style="{ '--team': colorOf(activeDriver.team) }">
             <span class="pic big">
-              <img v-if="driverImg(activeDriver)" :src="driverImg(activeDriver)" :alt="activeDriver.name" />
+              <img v-if="driverImg(activeDriver)" :src="driverImg(activeDriver)" :alt="activeDriver.name" @error="failedPhotos.add(driverImg(activeDriver))" />
               <i v-else class="no-pic">{{ activeDriver.code }}</i>
               <i
                 v-if="activeDriver.numberImage" class="num-img big" aria-hidden="true"
@@ -372,7 +378,7 @@ watch(
         <template v-else-if="activeTeam">
           <header class="who-head" :style="{ '--team': colorOf(activeTeam.name) }">
             <span class="car big">
-              <img v-if="teamImg(activeTeam)" :src="teamImg(activeTeam)" :alt="activeTeam.name" />
+              <img v-if="teamImg(activeTeam)" :src="teamImg(activeTeam)" :alt="activeTeam.name" @error="failedPhotos.add(teamImg(activeTeam))" />
               <i v-else class="no-pic">{{ activeTeam.name.slice(0, 2) }}</i>
             </span>
             <div>

@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CATALOG = ROOT / "src/data/topps-cards.json"
 MANIFEST = ROOT / "scripts/topps-image-manifest.json"
 MAX_BYTES = 25 * 1024 * 1024
+MAX_ASSET_BYTES = 1_000_000
 
 
 def sha256(data: bytes) -> str:
@@ -40,6 +41,8 @@ def target_path(card: dict) -> Path:
 def validate_asset(card: dict, entry: dict) -> None:
     target = target_path(card)
     data = target.read_bytes()
+    if not 128 < len(data) < MAX_ASSET_BYTES:
+        raise ValueError(f"Card image must be smaller than 1 MB: {target.name}")
     if sha256(data) != entry["assetSha256"]:
         raise ValueError(f"Asset checksum mismatch: {target.name}")
     with Image.open(BytesIO(data)) as image:
@@ -81,6 +84,8 @@ def import_card(card: dict, entry: dict, refresh: bool, verify_only: bool, origi
         encoded = BytesIO()
         image.save(encoded, format="WEBP", quality=90, method=6)
     result = encoded.getvalue()
+    if len(result) >= MAX_ASSET_BYTES:
+        raise ValueError(f"Encoded card image must be smaller than 1 MB: {card['id']}")
     if sha256(result) != entry["assetSha256"]:
         raise ValueError(f"Encoder output differs for {card['id']}; use Pillow {entry['pillowVersion']} for exact reproduction")
     target.parent.mkdir(parents=True, exist_ok=True)

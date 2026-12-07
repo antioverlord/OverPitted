@@ -98,7 +98,7 @@ sudo bash -c 'set -e; umask 077; install -d -m 0700 /var/backups/overpitted; sys
 
 把备份另存一份到服务器之外。然后上传新包、校验 SHA256，并按前面的 \`mktemp\` 步骤解压到全新目录，执行不带域名和邮箱参数的安装命令。安装会短暂重启服务；程序文件更新，持久化数据保留。同一数据目录只运行一个服务进程。
 
-已有 HTTPS 时，保留现有 Nginx 与证书配置，只将站点代理 \`location /\` 中的 \`client_max_body_size\` 调整为 \`3m\`，以容纳 2 MB 图片的 JSON 上传。执行 \`sudo nginx -t && sudo systemctl reload nginx\` 验证并重载；普通升级不要重复传域名运行证书配置步骤。没有 Nginx、仅用 SSH 隧道测试时无需此项。
+已有 HTTPS 时，保留现有 Nginx 与证书配置，只将站点代理 \`location /\` 中的 \`client_max_body_size\` 调整为 \`3m\`，以容纳小于 1 MB 图片的 Base64 JSON 上传。执行 \`sudo nginx -t && sudo systemctl reload nginx\` 验证并重载；普通升级不要重复传域名运行证书配置步骤。没有 Nginx、仅用 SSH 隧道测试时无需此项。
 
 运行数据、密钥和备份不要上传 GitHub。更多功能和环境变量见 [多人服务说明](multiplayer.md)、[玩家资产与图片](server-assets.md) 与 [服务端说明](../server/README.md)；玩家操作见 [使用指南](USER_GUIDE.md)。
 `;

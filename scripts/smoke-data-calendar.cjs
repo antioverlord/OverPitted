@@ -17,6 +17,7 @@ const snapshot = JSON.parse(readFileSync('src/data/f1.json', 'utf8'));
 const catalog = JSON.parse(readFileSync('src/data/season-visuals.json', 'utf8'));
 const seasons = new Map(), requests = [], responses = [], checks = [], measurements = [], rendererErrors = [], blockedExternal = [];
 const delays = new Map();
+const failOnce = new Set();
 const fixedDate = '2026-12-06T02:00:00.000Z'; // 10:00 in China: between Abu Dhabi qualifying and the race.
 const pause = ms => new Promise(done => setTimeout(done, ms));
 const teamLabel = name => ({ 'red bull':'Red Bull Racing', 'racing bulls':'Racing Bulls', 'aston martin':'Aston Martin', haas:'Haas F1 Team' }[name] || name.replace(/\b\w/g, c => c.toUpperCase()));
@@ -42,8 +43,23 @@ function fixtureSeason(year) {
     teams: Object.keys(visual.teams).map((team,index)=>({pos:String(index+1),team:teamLabel(team),points:String(600-index*31)})),
   };
   for (const race of data.races) {
+    delete race.resultHeaders;
     const rows = data.standings.drivers.slice(0,8).map((driver,index)=>({pos:String(index+1),no:String(index+1),driver:driver.name,code:driver.code,team:driver.team,teamLogo:'',laps:'58',time:`FIX${year} +${index}s`,points:String(Math.max(0,25-index*3)),q1:'1:20.100',q2:'1:19.200',q3:`1:18.${String(100+index*80).padStart(3,'0')}`,img:'',color:'',cells:[]}));
     race.results = {race:rows,qualifying:structuredClone(rows),sprint:[],sprintQualifying:[],practice:[]};
+    if (race.slug === 'australia' || race.slug === 'china') {
+      race.results.practice1 = rows.map(row => ({ ...row, time:'1:21.500', laps:'24', points:'' }));
+      if (race.slug === 'australia') {
+        race.resultsIncomplete = year === 2026;
+        race.results.practice2 = rows.map(row => ({ ...row, time:'1:20.500', laps:'28', points:'' }));
+        race.results.practice3 = rows.map(row => ({ ...row, time:'1:19.500', laps:'19', points:'' }));
+      } else {
+        race.results.sprint = structuredClone(rows);
+        race.results.sprintStartingGrid = rows.map(row => ({ ...row, time:'1:19.800', points:'' }));
+      }
+      race.results.startingGrid = rows.map(row => ({ ...row, time:'1:18.500', points:'' }));
+      race.results.fastestLaps = Array.from({length:22},(_,index)=>({ ...rows[index%rows.length], pos:String(index+1), lap:'53', timeOfDay:'16:24:08', time:'1:22.123', avgSpeed:'234.567', points:'' }));
+      race.results.pitStops = [1,2].map(stops=>({ ...rows[0], pos:'', stops:String(stops), lap:String(stops*18), timeOfDay:'15:23:45', time:'23.456', total:stops===1?'23.456':'46.912', points:'' }));
+    }
   }
   seasons.set(year, data);
   return data;
@@ -182,6 +198,60 @@ async function calendarOrdering() {
   checks.push('Dec6 between sessions labels AbuDhabi 本站R23; midsummer labels 本站R09 and 下一站R10 and orders current→next→future→past without false live session');
 }
 
+async function completeWeekendResults() {
+  failOnce.add(2025);
+  await navigate('data',2025,'australia');
+  await wait("!!document.querySelector('.retry-season')");
+  await click('.retry-season');
+  await raceSelected('australia',2025);
+  assert.equal(await js("!!document.querySelector('.retry-season')"),false,'fallback schedule can recover its results without restarting');
+  await navigate('data',2026,'australia');
+  await wait("!!document.querySelector('.results-incomplete button')");
+  await click('.results-incomplete button');
+  await wait("!document.querySelector('.results-incomplete')");
+  assert.equal(requests.at(-1).year,2026,'partial current-season results can be retried');
+  for (const [label,expected,absent] of [
+    ['练习赛 1',['最快圈 / 差距','圈数'],['积分']],
+    ['练习赛 2',['最快圈 / 差距','圈数'],['积分']],
+    ['练习赛 3',['最快圈 / 差距','圈数'],['积分']],
+    ['发车格',['发车位','排位时间'],['圈数','积分']],
+    ['最快圈',['所在圈','完成时刻','最快圈时间','平均速度 (km/h)'],['积分']],
+    ['进站时间',['进站次数','进站圈','进站时刻','进站用时','累计用时'],['名次','积分']],
+  ]) {
+    await clickText('.kinds button',label);
+    const headers=await js("[...document.querySelectorAll('.tbl th')].map(el=>el.textContent.trim())");
+    assert.ok(await js("[...document.querySelectorAll('.tbl tbody tr')].every(el=>el.getBoundingClientRect().height<=56)"),'official-style compact rows');
+    for(const text of expected)assert.ok(headers.includes(text),label+': missing '+text);
+    for(const text of absent)assert.ok(!headers.includes(text),label+': unexpected '+text);
+    if(label==='最快圈') {
+      assert.equal(await js("document.querySelectorAll('.tbl tbody tr').length"),22,'keep more than20 fastest laps');
+      assert.match(await js("document.querySelector('.tbl tbody tr').textContent"),/16:24:08[\s\S]*1:22.123[\s\S]*234.567/);
+      await shot('fastest-laps');
+    }
+    if(label==='进站时间') {
+      assert.equal(await js("document.querySelectorAll('.tbl tbody tr').length"),2);
+      assert.deepEqual(await js("[...document.querySelectorAll('.tbl tbody .pos-badge')].map(el=>el.textContent)"),['1','2']);
+      assert.equal(await js("document.querySelectorAll('.tbl tbody .gold,.tbl tbody .silver').length"),0);
+      await shot('pit-stops');
+    }
+    assert.equal(await js("document.querySelector('.result-meta a')"),null,'official result link removed');
+  }
+  await wait("[...document.querySelectorAll('.rr .country-flag')].every(el=>el.complete&&el.naturalWidth>0)");
+  assert.equal(await js("document.querySelectorAll('.race-head .country-flag').length"),0);
+  assert.equal(await js("document.querySelectorAll('.rr.on .country-flag').length"),1);
+  assert.equal(await js("document.querySelectorAll('.rr-main small .country-flag,.race-head h2 .country-flag').length"),0);
+  await yearTo(2025);
+  await clickText('.kinds button','练习赛 3');
+  await clickText('.rr .rr-main b','Chinese');
+  const labels=await js("[...document.querySelectorAll('.kinds button')].map(el=>el.textContent.trim())");
+  assert.ok(!labels.includes('练习赛 2')&&!labels.includes('练习赛 3'),'sprint weekend does not invent FP2/FP3');
+  await clickText('.kinds button','冲刺发车格');
+  assert.equal(await js("document.querySelector('.tbl th').textContent"),'发车位');
+  await click('nav [aria-label="日程"]');await ready('schedule');
+  assert.ok(await js("document.querySelectorAll('.country-flag').length>=2"));
+  checks.push('all weekend result kinds render correct columns and compact rows; partial current results retry successfully; all22 fastest laps survive; repeated pit stops have unique rows/no podium medals; no external result link; year switching, sprint FP availability and local flags verified');
+}
+
 async function previewImage(imageSelector,year,name,close='escape',keyboard=false) {
   await wait(`(()=>{const i=document.querySelector(${JSON.stringify(imageSelector)});return i?.complete&&i.naturalWidth>0;})()`);
   const before=await js(`(()=>{const img=document.querySelector(${JSON.stringify(imageSelector)}),button=img.closest('button');if(!button)throw Error('Image has no keyboard button');document.querySelectorAll('[data-smoke-preview]').forEach(el=>el.removeAttribute('data-smoke-preview'));button.setAttribute('data-smoke-preview','');button.scrollIntoView({block:'center'});button.focus();return {src:img.getAttribute('src'),alt:img.alt,label:button.getAttribute('aria-label'),width:img.getBoundingClientRect().width,height:img.getBoundingClientRect().height};})()`);
@@ -245,9 +315,11 @@ app.whenReady().then(async()=>{
     const json=data=>{res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store');res.end(JSON.stringify(data));};
     if(url.pathname==='/f1/season') {
       const year=Number(url.searchParams.get('year'));requests.push({year,at:Date.now()});
-      setTimeout(()=>{responses.push({year,at:Date.now()});json(fixtureSeason(year));},delays.get(year)||20);return;
+      if(failOnce.delete(year)){res.statusCode=503;json({error:'Simulated one-time offline result service'});return;}
+      setTimeout(()=>{responses.push({year,at:Date.now()});const data=structuredClone(fixtureSeason(year));for(const race of data.races)race.resultsIncomplete=false;json(data);},delays.get(year)||20);return;
     }
     if(url.pathname==='/f1/data'||url.pathname==='/f1/sync'){json(currentFixture);return;}
+    if(url.pathname==='/f1/check'){json({data:currentFixture,changed:false,offline:false});return;}
     if(url.pathname.startsWith('/f1/')){json({ok:true,status:200});return;}
     if(url.pathname.startsWith('/api/')){res.statusCode=503;json({error:'Offline UI fixture'});return;}
     const file=resolve(distribution,'.'+(url.pathname==='/'?'/index.html':decodeURIComponent(url.pathname)));
@@ -278,7 +350,7 @@ app.whenReady().then(async()=>{
   await win.webContents.debugger.sendCommand('Emulation.setTimezoneOverride',{timezoneId:'Asia/Shanghai'});
   console.log('timezone configured');
   try {
-    await preservedSelection();await calendarOrdering();await imagePreviews();
+    await preservedSelection();await calendarOrdering();await imagePreviews();await completeWeekendResults();
     assert.deepEqual(rendererErrors,[],'unexpected renderer errors');
     await finish(0);
   }catch(error){await finish(1,String(error.stack||error));}

@@ -111,6 +111,53 @@ test('malformed server collection is rejected without resetting confirmed wallet
   await assert.rejects(store.refreshOnline(),/存档/);assert.equal(store.availableCoins.value,10000);assert.equal(store.cloudReady.value,false);
 });
 
+test('online rules update displayed odds and draw version while offline mode keeps its defaults', async t => {
+  const env = await fixture(t), { store } = env;
+  const config = { revision: 4, rates: { common: 50, rare: 20, epic: 15, uncommon: 10, skin: 4, legendary: 1 }, pity: { skin: 50, legendary: 100 } };
+  await env.login(alice, { ...env.economy(), gachaConfig: config });
+  assert.deepEqual(plain(store.activeGachaConfig.value), config);
+  env.respond(call => {
+    assert.equal(call.body.configRevision, 4);
+    const result = env.drawn(call.body); result.economy.gachaConfig = config;
+    return response(result);
+  });
+  assert.equal((await store.drawCards(1)).ok, true);
+  assert.deepEqual(plain(store.activeGachaConfig.value), config);
+  store.online.token = ''; store.online.user = null;
+  assert.equal(store.activeGachaConfig.value.rates.common, 80);
+  assert.equal(store.activeGachaConfig.value.pity.skin, 200);
+});
+
+test('changed server rules block stale draw, refresh displayed configuration and retain balance', async t => {
+  const env = await fixture(t), { store } = env;
+  const config = { revision: 4, rates: { common: 50, rare: 20, epic: 15, uncommon: 10, skin: 4, legendary: 1 }, pity: { skin: 50, legendary: 100 } };
+  await env.login(alice, { ...env.economy(), gachaConfig: config });
+  const updated = { ...config, revision: 5, pity: { skin: 20, legendary: 40 } };
+  env.respond(call => call.url.endsWith('/state') ? response(env.state(alice, { ...env.economy(), gachaConfig: updated })) : response({ error: '抽卡概率或保底已更新' }, 409));
+  assert.equal((await store.drawCards(1)).ok, false);
+  assert.deepEqual(plain(store.activeGachaConfig.value), updated);
+  assert.equal(store.availableCoins.value, 10000); assert.equal(store.pendingDrawCount.value, null);
+});
+
+test('out-of-order wallet and rule responses retain both independently increasing revisions', async t => {
+  const env = await fixture(t), { store } = env;
+  const config = { revision: 4, rates: { common: 50, rare: 20, epic: 15, uncommon: 10, skin: 4, legendary: 1 }, pity: { skin: 50, legendary: 100 } };
+  await env.login(alice, { ...env.economy(), gachaConfig: config });
+  const pending = deferred(), started = deferred();
+  env.respond(() => { started.resolve(); return pending.promise; });
+  const oldRefresh = store.refreshOnline(); await started.promise;
+  const newer = { ...config, revision: 5, pity: { skin: 20, legendary: 40 } };
+  env.respond(() => response(env.state(alice, { ...env.economy(), gachaConfig: newer })));
+  await store.refreshOnline();
+  pending.resolve(response(env.state(alice, { ...env.economy(), gachaConfig: config }))); await oldRefresh;
+  assert.equal(store.activeGachaConfig.value.revision, 5);
+  const session = store.currentOnlineSession();
+  store.applyEconomy({ ...env.economy(9800, 2), gachaConfig: config }, session, alice.id);
+  assert.equal(store.availableCoins.value, 9800); assert.equal(store.activeGachaConfig.value.revision, 5);
+  store.applyEconomy({ ...env.economy(), gachaConfig: { ...newer, revision: 6 } }, session, alice.id);
+  assert.equal(store.availableCoins.value, 9800); assert.equal(store.activeGachaConfig.value.revision, 6);
+});
+
 test('topbar and collection react when login state arrives after an intermediate render', async t => {
   const env = await fixture(t), { store } = env;
   const pending = deferred(), started = deferred();

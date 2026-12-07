@@ -16,6 +16,23 @@ var RARITIES = [
   { id: "skin", label: "\u73CD\u85CF", color: "#da729d", weight: 0.4 },
   { id: "legendary", label: "\u4F20\u5947", color: "#d7a444", weight: 0.1 }
 ];
+var defaultGachaConfig = () => ({ revision: 1, rates: baseRates(), pity: { ...PITY_LIMITS } });
+function parseGachaConfig(value) {
+  const bad = () => new Error("\u62BD\u5361\u914D\u7F6E\u65E0\u6548\uFF1A\u6982\u7387\u9700\u4E3A 0\u2013100 \u7684\u6570\u5B57\uFF08\u6700\u591A\u4E24\u4F4D\u5C0F\u6570\uFF09\uFF0C\u5408\u8BA1 100%\uFF1B\u4FDD\u5E95\u9700\u4E3A 0\u2013100000 \u7684\u6574\u6570\u3002");
+  if (!record(value) || Object.keys(value).some((key) => !["revision", "rates", "pity"].includes(key)) || !integer(value.revision) || value.revision < 1 || !record(value.rates) || !record(value.pity) || Object.keys(value.rates).length !== RARITIES.length || Object.keys(value.pity).length !== 2) throw bad();
+  const rates = {};
+  let total = 0;
+  for (const tier of RARITIES) {
+    const rate = value.rates[tier.id];
+    if (typeof rate !== "number" || !Number.isFinite(rate) || rate < 0 || rate > 100 || Math.abs(rate * 100 - Math.round(rate * 100)) > 1e-8) throw bad();
+    total += Math.round(rate * 100);
+    rates[tier.id] = Math.round(rate * 100) / 100;
+  }
+  if (total !== 1e4) throw bad();
+  const pity = { legendary: value.pity.legendary, skin: value.pity.skin };
+  if (!integer(pity.legendary) || !integer(pity.skin) || pity.legendary > 1e5 || pity.skin > 1e5) throw bad();
+  return { revision: value.revision, rates, pity };
+}
 var emptyGacha = () => ({
   version: 3,
   revision: 0,
@@ -67,6 +84,7 @@ function parseGacha(raw, cards = []) {
   for (const batch of value.history) {
     if (!record(batch) || !safeId(batch.id) || batchIds.has(batch.id) || !integer(batch.at) || batch.count !== 1 && batch.count !== 10 || batch.economy !== void 0 && !["resonance-v1", "fixed-v1"].includes(String(batch.economy)) || !resonance && batch.economy !== void 0 || batch.cost !== (batch.economy !== void 0 ? batch.count * SINGLE_COST : batch.count === 1 ? 50 : 450) || !Array.isArray(batch.cards) || batch.cards.length !== batch.count) throw corrupt();
     batchIds.add(batch.id);
+    if (batch.gachaConfig !== void 0) parseGachaConfig(batch.gachaConfig);
     historyCount += batch.count;
     historyCost += Number(batch.cost);
     let credits = 0;
@@ -129,15 +147,16 @@ function baseRates() {
 function effectiveRates(_cards, _collection) {
   return baseRates();
 }
-function pickCard(cards, random = Math.random, _collection = {}, pity = { legendary: 0, skin: 0 }) {
+function pickCard(cards, random = Math.random, _collection = {}, pity = { legendary: 0, skin: 0 }, config) {
+  const rules = config ? parseGachaConfig(config) : defaultGachaConfig();
   if (RARITIES.some((rarity2) => !cards.some((card) => card.rarity === rarity2.id))) throw new Error("\u5361\u6C60\u5C1A\u672A\u51C6\u5907\u597D\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002");
   const roll = unitRandom(random);
   let rarity = "common";
+  const guaranteed = ["legendary", "skin"].find((tier2) => rules.pity[tier2] > 0 && pity[tier2] + 1 >= rules.pity[tier2]);
   let edge = 0;
   for (const tier2 of [...RARITIES].reverse()) {
-    edge += Math.round(tier2.weight * 100);
-    const guaranteed = (tier2.id === "legendary" || tier2.id === "skin") && pity[tier2.id] + 1 >= PITY_LIMITS[tier2.id];
-    if (guaranteed || roll < edge / 1e4) {
+    edge += Math.round(rules.rates[tier2.id] * 100);
+    if (guaranteed ? tier2.id === guaranteed : roll < edge / 1e4) {
       rarity = tier2.id;
       break;
     }
@@ -145,7 +164,7 @@ function pickCard(cards, random = Math.random, _collection = {}, pity = { legend
   const tier = cards.filter((card) => card.rarity === rarity);
   return tier[Math.floor(unitRandom(random) * tier.length)];
 }
-function prepareDraw(current, count, cards, wallet, random = Math.random, at = Date.now(), batchId = `${at}-${current.revision + 1}`) {
+function prepareDraw(current, count, cards, wallet, random = Math.random, at = Date.now(), batchId = `${at}-${current.revision + 1}`, config) {
   if (count !== 1 && count !== 10) throw new Error("\u8BF7\u9009\u62E9\u5355\u62BD\u6216\u5341\u8FDE\u3002");
   const cost = count === 1 ? SINGLE_COST : TEN_COST;
   if (spendable(current, wallet) < cost) throw new Error("Pitcoins \u4E0D\u8DB3\uFF0C\u53C2\u4E0E\u9884\u6D4B\u53EF\u83B7\u5F97\u66F4\u591A\u3002");
@@ -155,7 +174,7 @@ function prepareDraw(current, count, cards, wallet, random = Math.random, at = D
   if (wallet.account && localCost < cost) next.onlineSpent[wallet.account] = (next.onlineSpent[wallet.account] ?? 0) + cost - localCost;
   const drawn = [];
   for (let i = 0; i < count; i++) {
-    const card = pickCard(cards, random, next.collection, next.pity);
+    const card = pickCard(cards, random, next.collection, next.pity, config);
     const owned = next.collection[card.id];
     const recycledCoins = owned ? RECYCLE_COINS[card.rarity] : 0;
     drawn.push({ key: `${batchId}:${i}`, cardId: card.id, isNew: !owned, recycledCoins });
@@ -167,6 +186,7 @@ function prepareDraw(current, count, cards, wallet, random = Math.random, at = D
     for (const tier of ["legendary", "skin"]) next.pity[tier] = card.rarity === tier ? 0 : next.pity[tier] + 1;
   }
   const batch = { id: batchId, at, count, cost, economy: "fixed-v1", recycledCoins: drawn.reduce((sum, card) => sum + card.recycledCoins, 0), cards: drawn };
+  if (config) batch.gachaConfig = parseGachaConfig(config);
   next.revision++;
   next.totalDraws += count;
   next.history = [batch, ...next.history].slice(0, HISTORY_LIMIT);
@@ -181,9 +201,11 @@ export {
   SINGLE_COST,
   TEN_COST,
   baseRates,
+  defaultGachaConfig,
   effectiveRates,
   emptyGacha,
   parseGacha,
+  parseGachaConfig,
   pickCard,
   prepareDraw,
   spendable

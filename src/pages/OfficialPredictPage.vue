@@ -57,9 +57,10 @@ const orderedRaces = computed(() => {
 });
 const game = computed(() => selected.value ? gameFor(selected.value) : undefined);
 const questions = computed<Question[]>(() => community.value
-  ? (onlineRound.value?.questions ?? []).map(q => communityQuestion(q, onlineRound.value?.result?.[q.id]))
+  ? (onlineRound.value?.questions ?? []).map(q => communityQuestion(q, onlineRound.value?.result?.[q.id], onlineRound.value?.multiplier ?? 1))
   : game.value ? officialQuestions(game.value) : []);
 const current = computed(() => questions.value[index.value]);
+const currentMultiplier = computed(() => community.value ? (onlineRound.value?.multiplier ?? 1) * (onlineRound.value?.questions[index.value]?.multiplier ?? 1) : 1);
 const failedImages = ref(new Set<string>());
 const questionImage = computed(() => community.value ? resolveServerImage(current.value?.image) : '');
 function imageFailed(event: Event) {
@@ -281,12 +282,14 @@ const shortName = (value: string) => value.split(" ").map((p) => p[0]).join("").
         <div v-if="phase(selected) === 'open'" class="countdown" :title="`截止 ${localStamp(deadline).full}`"><span v-for="(value, i) in countdown" :key="i"><b>{{ value }}</b><small>{{ ['天', '时', '分'][i] }}</small></span></div><span v-else class="ui-tag light">{{ onlineRound?.result ? '已结算' : '已截止 · 只读' }}</span>
       </div>
       <p v-if="community && !online.user" class="notice">登录后即可作答</p>
+      <p v-if="community && (onlineRound?.multiplier ?? 1) > 1" class="notice">活动奖励 ×{{ onlineRound?.multiplier }} · 本场全部题目生效</p>
       <p v-if="community && onlineRound && revision !== onlineRound.revision && !onlineRound.result" class="notice">题目已更新。<button class="ui-btn small" @click="loadOnlineDraft">载入最新题目</button></p>
       <template v-if="current">
         <div ref="quizScroll" class="quiz-scroll ui-scroll">
         <section class="quiz" :data-question="current.id">
           <div class="question-copy"><span class="q-number">Q{{ index + 1 }}</span><h2 :title="current.originalLabel">{{ current.label }}</h2><p>{{ current.hint }}</p><img v-if="questionImage && !failedImages.has(questionImage)" class="question-image" :src="questionImage" :alt="`${current.label}配图`" referrerpolicy="no-referrer" @error="imageFailed" /><small v-else-if="questionImage" class="image-unavailable">题目配图暂不可用</small></div>
           <div class="answer-area">
+            <p v-if="currentMultiplier > 1" class="multiplier-note">本题积分 ×{{ currentMultiplier }} · 下方奖励已包含倍数，双倍卡及名次奖励另计</p>
             <div v-if="current.presentation === 'podium' || current.presentation === 'picker'" class="slots" :class="{ podium: current.presentation === 'podium' }">
               <div v-for="slot in slotOrder" :key="slot" class="podium-place" :class="`place-${slot + 1}`">
                 <button type="button" class="driver-slot" :class="{ filled: picked[slot] }" :disabled="!editable" :aria-label="current.ordered ? `选择第 ${slot + 1} 名车手` : `选择${current.kind === 'team' ? '车队' : '车手'}`" :style="{ '--team': colorFor(picked[slot] ?? '') }" @click="openPicker(slot)">
@@ -329,6 +332,7 @@ const shortName = (value: string) => value.split(" ").map((p) => p[0]).join("").
 </template>
 
 <style scoped>
+.multiplier-note { font-size:12px; line-height:1.6; text-align:center; color:var(--c-700); margin:0 0 12px; }
 .image-unavailable { display:block; margin-top:12px; color:var(--ink-3); font-size:12px; }
 .question-image { display:block; width:100%; max-height:220px; object-fit:contain; margin:16px auto 0; border-radius:12px; }
 .range-option-image { display:block; max-width:100%; height:110px; object-fit:contain; margin:0 auto 12px; }

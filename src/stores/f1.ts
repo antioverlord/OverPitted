@@ -11,7 +11,7 @@ const SOURCE_URLS = {
   teams: "https://www.formula1.com/en/teams",
 };
 
-/** 只读快照 + 运行时状态。数据来自 src/data/f1.json（pnpm sync 生成），dev 下可换成实时抓取。 */
+/** 先显示随包和本地数据，后台核对官网，只有变化时替换。 */
 export const f1 = reactive({
   data: snapshot as unknown as F1Data,
   /** 数据是随包快照还是刚抓的。 */
@@ -129,45 +129,55 @@ export const raceWindow = (race: Race) => {
   return `${a.date} – ${b.date}`;
 };
 
-/** 数据快照与官网刷新。 */
+let dataRevision = 0;
+let checking: Promise<void> | undefined;
+
+/** 用户主动同步或补齐数据时，让较早的后台响应失效。 */
+export function markCurrentDataChanged(): void { dataRevision += 1; }
+
+/** 联网后轻量核对；网络失败仍保留当前可见的本地数据。 */
 export async function probeSite(): Promise<void> {
   if (!hasF1Service) {
     f1.sync = { state: 'snapshot', checkedAt: Date.now(), ms: 0, detail: '网页使用随包赛事数据；实时官网数据由桌面客户端同步' };
     return;
   }
-  f1.sync.state = "unknown";
-  const t0 = performance.now();
-  try {
-    const res = await fetch("/f1/status", { cache: "no-store" });
-    if (res.ok) {
-      const body = (await res.json()) as { ok?: boolean; status?: number; ms?: number };
-      f1.sync = {
-        state: body.ok ? "synced" : "offline",
-        checkedAt: Date.now(),
-        ms: body.ms ?? Math.round(performance.now() - t0),
-        detail: `formula1.com · HTTP ${body.status ?? 0}`,
-      };
-      return;
-    }
-    throw new Error(`HTTP ${res.status}`);
-  } catch {
-    // 没有本地接口（生产构建）：直连探一次，能拿到响应就算通。
+  if (f1.busy) return;
+  if (checking) return checking;
+  const revision = dataRevision;
+  checking = (async () => {
+    f1.sync.state = "unknown";
+    const t0 = performance.now();
     try {
-      await fetch(`https://www.formula1.com/en/racing/${f1.data.season}`, { mode: "no-cors", cache: "no-store" });
-      f1.sync = { state: "synced", checkedAt: Date.now(), ms: Math.round(performance.now() - t0), detail: "formula1.com" };
+      const res = await fetch("/f1/check", { method: "POST", cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const body = await res.json() as { data?: F1Data; checkedAt?: string | number; changed?: boolean; offline?: boolean };
+      if (!body.data?.races?.length) throw new Error('官网核对返回异常');
+      if (revision !== dataRevision) return;
+      if (body.changed && !body.offline) {
+        f1.data = body.data;
+        f1.live = true;
+        markCurrentDataChanged();
+      }
+      f1.sync = {
+        state: body.offline ? "offline" : "synced", checkedAt: Date.now(),
+        ms: Math.round(performance.now() - t0),
+        detail: body.offline ? "官网暂不可用，继续使用本地数据" : body.changed ? "官网有更新，已保存到本地" : "已核对官网，继续使用本地数据",
+      };
     } catch {
-      f1.sync = { state: "offline", checkedAt: Date.now(), ms: Math.round(performance.now() - t0), detail: "无法连接 formula1.com" };
+      if (revision === dataRevision) f1.sync = { state: "offline", checkedAt: Date.now(), ms: Math.round(performance.now() - t0), detail: "官网暂不可用，继续使用本地数据" };
     }
-  }
+  })().finally(() => { checking = undefined; });
+  return checking;
 }
 
-/** dev 下抓一次实时数据；生产构建会失败并保留快照。 */
+/** 手动同步可核对官网索引无法反映的详细表格修订。 */
 export async function syncNow(): Promise<void> {
   if (!hasF1Service) {
     f1.error = '此网页使用随包赛事数据，请在桌面客户端同步官网数据。';
     return;
   }
   f1.busy = true;
+  markCurrentDataChanged();
   f1.error = "";
   try {
     const res = await fetch("/f1/sync", { method: "POST" });
@@ -177,29 +187,32 @@ export async function syncNow(): Promise<void> {
     f1.sync = { state: "synced", checkedAt: Date.now(), ms: 0, detail: "已重新抓取 formula1.com" };
   } catch (e) {
     f1.error = `抓取失败：${String((e as Error)?.message ?? e)}`;
-    await probeSite();
+    f1.sync = { state: "offline", checkedAt: Date.now(), ms: 0, detail: "同步未完成，继续使用本地数据" };
   } finally {
     f1.busy = false;
   }
 }
 
-/** 启动：先试实时数据（dev），失败就用快照，然后探一次站点。 */
+/** 启动先读取本地文件；数据立即可见，随后在后台核对官网。 */
 export async function boot(): Promise<void> {
   if (!hasF1Service) { await probeSite(); return; }
+  const revision = dataRevision;
   try {
     const res = await fetch("/f1/data", { cache: "no-store" });
     if (res.ok) {
       const body = (await res.json()) as F1Data;
-      if (body?.races?.length) {
+      if (body?.races?.length && revision === dataRevision) {
         f1.data = body;
         f1.live = true;
       }
     }
   } catch {
-    /* 生产构建没有 /f1/data，用快照 */
+    /* 本地接口不可用时继续显示随包快照。 */
   }
   await probeSite();
 }
+
+if (typeof window !== 'undefined') window.addEventListener('online', () => { void probeSite(); });
 
 export const fmtSyncedAt = (iso: string) => {
   const d = new Date(iso);

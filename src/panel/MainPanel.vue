@@ -100,7 +100,7 @@ const turning = ref(false);
 const timingExpanded = ref(false);
 let alive = true;
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const OPEN_TIMING = { dwell: 700, rise: 0 };
+const OPEN_TIMING = { dwell: 350, rise: 0 };
 const TURN_TIMING = { dwell: 50, rise: 80 };
 
 async function loadPage(target: PageId): Promise<boolean> {
@@ -116,7 +116,9 @@ async function loadPage(target: PageId): Promise<boolean> {
 const reloadPage = () => location.reload();
 
 async function settle(opening = false) {
-  const { dwell, rise: riseDelay } = opening ? OPEN_TIMING : TURN_TIMING;
+  const { dwell, rise: riseDelay } = opening
+    ? { ...OPEN_TIMING, dwell: reducedMotion.value ? 700 : OPEN_TIMING.dwell }
+    : TURN_TIMING;
   while (alive) {
     const target = ui.page;
     const loaded = await loadPage(target);
@@ -218,7 +220,8 @@ onMounted(async () => {
     void loadPage(ui.page);
     await window.ovp?.whenVisible?.();
     if (!alive) return;
-    shutter.value?.hold();
+    await shutter.value?.hold();
+    if (!alive) return;
     await settle(true);
   } finally {
     opening.value = false;
@@ -326,7 +329,7 @@ const winClose = () => (window.ovp ? window.ovp.close() : closePanel());
 
       <aside class="side" :inert="opening">
         <div class="logo" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @lostpointercapture="up">
-          <img class="logo-mark" src="/branding/overpitted-tire.svg?v=1.1.6" alt="OverPitted 粉色轮胎标志" width="64" height="64" draggable="false" />
+          <img class="logo-mark" src="/branding/overpitted-tire.svg?v=1.1.7" alt="OverPitted 粉色轮胎标志" width="64" height="64" draggable="false" />
           <span class="logo-word">OVERPITTED</span>
         </div>
 

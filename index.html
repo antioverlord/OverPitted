@@ -3,18 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/svg+xml" href="/branding/overpitted-tire.svg?v=1.1.6" />
-    <link rel="alternate icon" type="image/x-icon" href="/branding/overpitted-icon.ico?v=1.1.6" />
+    <link rel="icon" type="image/svg+xml" href="/branding/overpitted-tire.svg?v=1.1.7" />
+    <link rel="alternate icon" type="image/x-icon" href="/branding/overpitted-icon.ico?v=1.1.7" />
     <title>OverPitted · F1 2026</title>
     <style>
       /* Paint the brand before the application modules and saved account state load. */
       .startup-placeholder { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--c-500, #E10600); color: var(--on-accent, #fff); }
       .startup-placeholder b { display: flex; align-items: center; font: 800 clamp(32px, 8vw, 112px)/.9 "Formula1", Arial, sans-serif; }
-      .startup-placeholder img { width: .9em; height: .9em; flex-shrink: 0; margin-right: .02em; }
+      .startup-placeholder img { width: .9em; height: .9em; flex-shrink: 0; margin-right: .02em; visibility: hidden; }
+      @media (prefers-reduced-motion: reduce) { .startup-placeholder img { visibility: visible; } }
     </style>
   </head>
   <body>
-    <div id="app"><div class="startup-placeholder" role="status" aria-label="正在启动 OverPitted"><b aria-label="OverPitted"><img src="/branding/overpitted-tire.svg?v=1.1.6" width="96" height="96" alt="" />verPitted</b></div></div>
+    <div id="app"><div class="startup-placeholder" role="status" aria-label="正在启动 OverPitted"><b aria-label="OverPitted"><img src="/branding/overpitted-tire.svg?v=1.1.7" width="96" height="96" alt="" />verPitted</b></div></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -2,9 +2,10 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import Icon from '../ui/Icon.vue';
 import CardFace from '../ui/CardFace.vue';
+import CardBack from '../ui/CardBack.vue';
 import PackOpening from '../ui/PackOpening.vue';
 import names from '../data/names-zh.json';
-import { CARDS, LOCAL_CARDS, RARITIES, RECYCLE_COINS, PITY_LIMITS, SINGLE_COST, TEN_COST, availableCoins, busy, drawCards, gacha, storageError, cloudMode, cloudReady, cloudAccount, economyMessage, refreshGacha, pendingDrawCount, type DrawnCard } from '../stores/gacha';
+import { CARDS, LOCAL_CARDS, RARITIES, RECYCLE_COINS, activeGachaConfig, SINGLE_COST, TEN_COST, availableCoins, busy, drawCards, gacha, storageError, cloudMode, cloudReady, cloudAccount, economyMessage, refreshGacha, pendingDrawCount, type DrawnCard } from '../stores/gacha';
 import { go } from '../stores/ui';
 import { reducedMotion } from '../stores/env';
 import { soundSettings, setCardSound } from '../stores/sound';
@@ -32,7 +33,7 @@ const dealOffsets = ref<Record<string, { x: number; y: number; rotate: number }>
 const flippingAll = ref(false);
 const spotlight = ref<string | null>(null);
 const sceneBusy = computed(() => busy.value || phase.value !== 'idle');
-const pityRows = [{ id: 'skin' as const, label: '珍藏', hard: PITY_LIMITS.skin }, { id: 'legendary' as const, label: '传奇', hard: PITY_LIMITS.legendary }];
+const pityRows = computed(() => [{ id: 'skin' as const, label: '珍藏', hard: activeGachaConfig.value.pity.skin }, { id: 'legendary' as const, label: '传奇', hard: activeGachaConfig.value.pity.legendary }].filter(row => row.hard > 0));
 const failedImages = ref(new Set<string>());
 watch(() => poolCards.value.map(card => [card.id, card.image] as const), (next, previous) => {
   const images = new Map(next), before = new Map(previous ?? []);
@@ -228,7 +229,7 @@ onBeforeUnmount(() => { ++scene; cancelJobs(); stopGachaSounds(); dialog.value?.
       </section>
 
       <section class="draw-dock" aria-label="抽卡操作">
-        <div class="pity-gauges"><div v-for="row in pityRows" :key="row.id" class="pity-gauge" :data-pity="row.id"><span>{{ row.label }}保底 <b>{{ gacha.pity[row.id] }} / {{ row.hard }}</b></span><div role="progressbar" :aria-label="`${row.label}保底进度`" :aria-valuenow="Math.min(gacha.pity[row.id], row.hard)" :aria-valuemin="0" :aria-valuemax="row.hard"><i :style="{ width: `${Math.min(100, gacha.pity[row.id] / row.hard * 100)}%` }"></i></div><small>最多还需 {{ Math.max(1, row.hard - gacha.pity[row.id]) }} 抽</small></div><span v-if="!pityRows.length" class="pity-done">珍藏与传奇已集齐</span></div>
+        <div class="pity-gauges"><div v-for="row in pityRows" :key="row.id" class="pity-gauge" :data-pity="row.id"><span>{{ row.label }}保底 <b>{{ gacha.pity[row.id] }} / {{ row.hard }}</b></span><div role="progressbar" :aria-label="`${row.label}保底进度`" :aria-valuenow="Math.min(gacha.pity[row.id], row.hard)" :aria-valuemin="0" :aria-valuemax="row.hard"><i :style="{ width: `${Math.min(100, gacha.pity[row.id] / row.hard * 100)}%` }"></i></div><small>最多还需 {{ Math.max(1, row.hard - gacha.pity[row.id]) }} 抽</small></div><span v-if="!pityRows.length" class="pity-done">本卡池未启用保底</span></div>
         <div class="balance"><span>可用 Pitcoins</span><b><Icon name="coin" :size="22" />{{ availableCoins.toLocaleString('en-US') }}</b><small>可抽 {{ Math.floor(availableCoins / SINGLE_COST) }} 次</small></div>
         <div class="draw-actions">
           <button class="ui-btn draw-button" data-testid="gacha-draw-one" :disabled="sceneBusy || (cloudMode && !cloudReady) || (pendingDrawCount !== 1 && availableCoins < SINGLE_COST)" @keydown="guardDrawKey" @keyup="guardDrawKeyUp" @click="draw(1)"><span>{{ pendingDrawCount === 1 ? '确认上次单抽' : '抽取 1 张' }}</span><small><Icon name="coin" :size="14" />{{ SINGLE_COST }}</small></button>
@@ -276,7 +277,7 @@ onBeforeUnmount(() => { ++scene; cancelJobs(); stopGachaSounds(); dialog.value?.
           <p class="reveal-hint" aria-live="polite">{{ phase !== 'ready' ? (phase === 'closing' ? '收藏已保存' : '') : allRevealed ? `${newCount} 张新卡${recycledCoins ? ` · 分解 +${recycledCoins} Pitcoins` : ''}` : `点击翻开 · ${settled.length} / ${results.length}` }}</p>
           <div v-if="results.length" class="reveal-grid ui-scroll" :class="{ single: results.length === 1 }">
             <button v-for="(drawn, index) in results" :key="drawn.key" class="reveal-card" :class="{ flipped: revealed.includes(drawn.key), settled: settled.includes(drawn.key), quiet: quiet.includes(drawn.key) }" :data-card-id="drawn.cardId" :style="{ '--rarity': settled.includes(drawn.key) ? rarity(card(drawn.cardId)?.rarity ?? 'common').color : 'transparent', '--index': index, '--flip-ms': `${revealed.includes(drawn.key) ? flipDuration(drawn.key, quiet.includes(drawn.key)) : 640}ms`, '--deal-x': `${dealOffsets[drawn.key]?.x ?? 0}px`, '--deal-y': `${dealOffsets[drawn.key]?.y ?? 0}px`, '--deal-rotate': `${dealOffsets[drawn.key]?.rotate ?? 0}deg` }" :disabled="phase !== 'ready' || flippingAll" :aria-label="settled.includes(drawn.key) ? `${card(drawn.cardId)?.driver}，${card(drawn.cardId)?.name}` : '翻开卡片'" :aria-pressed="revealed.includes(drawn.key)" @click="settled.includes(drawn.key) ? inspectReveal(drawn.key) : flip(drawn.key)">
-              <span class="flip-space"><span class="flip-inner"><span class="card-back"><span class="back-mark">OP<span>PADDOCK<br />COLLECTION</span></span><Icon name="spark" :size="28" /><small>点击揭晓</small></span><span class="card-front" :aria-hidden="!settled.includes(drawn.key)"><CardFace v-if="card(drawn.cardId) && !failedImages.has(drawn.cardId)" :card="card(drawn.cardId)!" presentation="portrait" :effects-active="settled.includes(drawn.key)" :alt="settled.includes(drawn.key) ? card(drawn.cardId)!.name : ''" @error="broken(drawn.cardId)" /><span v-else class="image-fallback">卡面暂不可用</span><i v-if="drawn.isNew && settled.includes(drawn.key)" class="new-tag">NEW</i><i v-else-if="settled.includes(drawn.key)" class="duplicate-stamp">重复 · 已分解</i></span></span><span v-if="settled.includes(drawn.key)" class="reveal-ring" aria-hidden="true"></span></span>
+              <span class="flip-space"><span class="flip-inner"><span class="card-back"><CardBack /></span><span class="card-front" :aria-hidden="!settled.includes(drawn.key)"><CardFace v-if="card(drawn.cardId) && !failedImages.has(drawn.cardId)" :card="card(drawn.cardId)!" presentation="portrait" :effects-active="settled.includes(drawn.key)" :alt="settled.includes(drawn.key) ? card(drawn.cardId)!.name : ''" @error="broken(drawn.cardId)" /><span v-else class="image-fallback">卡面暂不可用</span><i v-if="drawn.isNew && settled.includes(drawn.key)" class="new-tag">NEW</i><i v-else-if="settled.includes(drawn.key)" class="duplicate-stamp">重复 · 已分解</i></span></span><span v-if="settled.includes(drawn.key)" class="reveal-ring" aria-hidden="true"></span></span>
               <span class="reveal-caption" :class="{ visible: settled.includes(drawn.key) }" :aria-hidden="!settled.includes(drawn.key)"><template v-if="settled.includes(drawn.key)"><span class="rarity-label">{{ rarity(card(drawn.cardId)?.rarity ?? 'common').label }}</span><b>{{ card(drawn.cardId)?.driver }}</b><small v-if="drawn.recycledCoins" class="recycle-label">已分解 +{{ drawn.recycledCoins }} Pitcoins</small><small v-else>{{ card(drawn.cardId)?.number }}</small></template></span>
             </button>
           </div>
@@ -291,8 +292,8 @@ onBeforeUnmount(() => { ++scene; cancelJobs(); stopGachaSounds(); dialog.value?.
         </div>
 
         <div v-else-if="modal === 'rules'" class="rules-body ui-scroll">
-          <table><thead><tr><th>品质</th><th>卡片种数</th><th>固定概率</th><th>重复分解</th></tr></thead><tbody><tr v-for="r in RARITIES" :key="r.id"><td><span class="rarity-dot" :style="{ background: r.color }"></span>{{ r.label }}</td><td>{{ poolCards.filter(c => c.rarity === r.id).length }}</td><td>{{ r.weight }}%</td><td>+{{ RECYCLE_COINS[r.id] }}</td></tr></tbody></table>
-          <ul><li>单抽 {{ SINGLE_COST }} Pitcoins，十连 {{ TEN_COST }} Pitcoins。</li><li>基础概率固定，同品质卡片等概率，重复卡自动分解。</li><li>珍藏 {{ PITY_LIMITS.skin }} 抽、传奇 {{ PITY_LIMITS.legendary }} 抽独立保底，命中对应品质后归零；保底抽取优先于基础概率，同时触发时优先传奇。</li></ul>
+          <table><thead><tr><th>品质</th><th>卡片种数</th><th>基础概率</th><th>重复分解</th></tr></thead><tbody><tr v-for="r in RARITIES" :key="r.id"><td><span class="rarity-dot" :style="{ background: r.color }"></span>{{ r.label }}</td><td>{{ poolCards.filter(c => c.rarity === r.id).length }}</td><td>{{ activeGachaConfig.rates[r.id] }}%</td><td>+{{ RECYCLE_COINS[r.id] }}</td></tr></tbody></table>
+          <ul><li>单抽 {{ SINGLE_COST }} Pitcoins，十连 {{ TEN_COST }} Pitcoins。</li><li>{{ cloudMode ? '使用服务器当前配置' : '使用内置默认概率' }}，同品质卡片等概率，收藏进度不影响概率；重复卡自动分解。</li><li>珍藏：{{ activeGachaConfig.pity.skin ? `${activeGachaConfig.pity.skin} 抽保底` : '未启用保底' }}；传奇：{{ activeGachaConfig.pity.legendary ? `${activeGachaConfig.pity.legendary} 抽保底` : '未启用保底' }}。命中对应品质后归零，同时触发时优先传奇，珍藏进度继续保留。</li><li v-if="cloudMode">配置调整保留累计进度，新的抽取按最新规则进行；历史记录保留当时的规则。</li></ul>
           <button class="ui-btn primary" @click="closeModal">知道了</button>
         </div>
       </div>
@@ -419,7 +420,7 @@ h2, h3, .gacha-content p, .gacha-dialog p { margin: 0; }
 .reveal-card:focus-visible { outline: 2px solid var(--c-500); outline-offset: 6px; border-radius: 8px; }
 .reveal-card.settled .flip-space { filter: drop-shadow(0 3px 8px color-mix(in srgb, var(--rarity) 24%, transparent)); }
 .card-back, .card-front { display: flex; position: absolute; inset: 0; border-radius: 7px; backface-visibility: hidden; overflow: hidden; }
-.card-back { transform: rotateY(180deg); background: repeating-linear-gradient(135deg, #ffffff04 0 1px, transparent 1px 9px), linear-gradient(145deg, #343948, #141721); color: #e8d5ad; box-shadow: inset 0 0 0 1px #f2d6a557, inset 0 0 0 6px #141721, inset 0 0 0 7px #f2d6a52b; flex-direction: column; align-items: center; justify-content: space-around; padding: 18px 8px; box-sizing: border-box; }
+.card-back { transform: rotateY(180deg); padding: 0; }
 .back-mark { font: 900 26px var(--font-latin); }
 .back-mark > span { display: block; font: 400 6px/1.7 var(--font-latin); letter-spacing: 1px; margin-top: 7px; }
 .card-back > small { font-size: 9px; color: #b4b6c0; }

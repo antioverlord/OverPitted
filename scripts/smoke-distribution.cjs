@@ -2,17 +2,52 @@
 const { app } = require('electron');
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
-const { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } = require('node:fs');
+const { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } = require('node:fs');
 const { join, relative, resolve } = require('node:path');
 const metadata = JSON.parse(readFileSync('package.json', 'utf8'));
 const argument = name => { const n = process.argv.indexOf(name); return n < 0 ? null : process.argv[n + 1]; };
 const target = resolve(argument('--target') || resolve('..', `OverPitted-${metadata.version}-Windows-x64`, 'OverPitted'));
+const officialCache = argument('--official-html-cache');
+const initialF1Cache = argument('--initial-f1-cache');
 const archive = join(target, 'resources', 'app.asar');
 const out = resolve('.cache/distribution-smoke');
 mkdirSync(out, { recursive: true });
-app.setPath('userData', join(out, 'profile'));
+app.setPath('userData', join(out, `profile-${Date.now()}`));
+if (initialF1Cache) for (const folder of ['data','season']) {
+  const destination = join(app.getPath('userData'), 'cache', folder);
+  mkdirSync(destination, {recursive:true});
+  cpSync(join(initialF1Cache,folder,'2026.json'),join(destination,'2026.json'));
+}
 app.commandLine.appendSwitch('force-prefers-reduced-motion', 'reduce');
 const report = { target, archive, checks: [], rendererErrors: [] };
+const sourceRequests = [];
+report.sourceRequests = sourceRequests;
+const introductionRequests = [];
+report.introductionRequests = introductionRequests;
+const originalFetch = globalThis.fetch;
+let releaseRaceClassification;
+globalThis.fetch = (...args) => {
+  const url = String(args[0]?.url ?? args[0]);
+  // The introduction tab separately requests Australia's circuit profile.
+  // Keep that UI fixture out of the season-cache request count.
+  if (officialCache && url === 'https://www.formula1.com/en/racing/2026/australia') {
+    introductionRequests.push(url);
+    return Promise.resolve(new Response('<main>Circuit profile unavailable in this offline UI fixture</main>'));
+  }
+  if (/formula1\.com\/en\/(?:results|racing)\//.test(url)) {
+    sourceRequests.push(url);
+    if (officialCache) {
+      const name = createHash('sha1').update(url).digest('hex').slice(0, 16) + '.html';
+      const path = join(officialCache, name);
+      if (!existsSync(path)) throw new Error('Unexpected detailed official request: ' + url);
+      if (initialF1Cache && url.endsWith('/1302/abu-dhabi/race-result')) return new Promise(resolve => {
+        releaseRaceClassification = () => resolve(new Response(readFileSync(path, 'utf8')));
+      });
+      return Promise.resolve(new Response(readFileSync(path, 'utf8')));
+    }
+  }
+  return originalFetch(...args);
+};
 const watchdog = setTimeout(() => finish(1, 'Distribution check timed out'), 120000);
 function finish(code, error) {
   clearTimeout(watchdog);
@@ -99,6 +134,28 @@ app.on('browser-window-created', (_event, win) => {
       assert.deepEqual(nav, ['新闻', '日程', '数据', '介绍', '直播', '实时', '预测', '抽卡', '排名', '设置']);
       assert.equal(await js("new URL(document.querySelector('.logo img').src).pathname"), '/branding/overpitted-tire.svg');
       await wait("!!document.querySelector('.logo img')?.naturalWidth");
+      if (initialF1Cache) {
+        await win.loadURL('ovp://app/?page=data&tab=races&race=abu-dhabi');
+        await ready();
+        await wait("document.querySelectorAll('.tbl tbody tr').length===22");
+        const classification = () => js("[...document.querySelectorAll('.tbl tbody tr')].slice(3,5).map(tr=>({driver:tr.querySelector('.c-driver b').textContent.trim(),cells:[...tr.querySelectorAll('td')].map(td=>td.textContent.trim())}))");
+        const before = await classification();
+        assert.equal(before[0].driver,'George Russell','newer bundled classification repairs the older local cache before the network responds');
+        assert.deepEqual(before[1].cells.slice(-2),['+13.790s','10']);
+        for (let n=0;n<140&&!releaseRaceClassification;n++) await delay(75);
+        assert.ok(releaseRaceClassification,'recent R23 full classification is requested');
+        releaseRaceClassification();
+        const rechecked=await js("fetch('/f1/check',{method:'POST'}).then(response=>response.json())");
+        assert.equal(rechecked.offline,false);
+        assert.equal(rechecked.data.races.find(race=>race.round===23).results.race[3].driver,'George Russell');
+        const after = await classification();
+        assert.equal(after[0].cells.at(-1),'12');
+        assert.equal(after[1].driver,'Lando Norris');
+        assert.deepEqual(after[1].cells.slice(-2),['+13.790s','10']);
+        assert.equal(await js("document.querySelector('.result-provisional')?.textContent.trim()"),'官方成绩仍待最终裁定');
+        writeFileSync(join(out,'r23-updated.jpg'),(await win.webContents.capturePage()).toJPEG(88));
+        report.checks.push({r23Migration:true,localFirst:true,before,after,provisional:true});
+      }
       for (const [label, condition] of [
         ['新闻', "!!document.querySelector('.news-page')"],
         ['日程', "document.querySelectorAll('.race').length>0"],
@@ -150,6 +207,27 @@ app.on('browser-window-created', (_event, win) => {
       assert.equal(resolve(process.env.OVP_CACHE_DIR), resolve(app.getPath('userData'), 'cache'), 'network cache resolves inside the isolated user profile');
       assert.equal(existsSync(join(target, '.cache')), false, 'running the player ASAR never creates a cache in the published folder');
       report.cache = { path: process.env.OVP_CACHE_DIR, userData: app.getPath('userData'), targetCacheAbsent: true };
+      const current = await js("fetch('/f1/data').then(response => response.json())");
+      assert.equal(current.races.length, JSON.parse(readFileSync('src/data/f1.json', 'utf8')).races.length);
+      if (officialCache) {
+        const checked = await js("fetch('/f1/check',{method:'POST'}).then(response=>response.json())");
+        assert.equal(checked.offline, false);
+        assert.equal(checked.changed, false);
+        const detailRequests=sourceRequests.filter(url=>url.endsWith('/race-result'));
+        assert.equal(sourceRequests.length, 5, 'repeated page loads share four official index checks and one R23 classification check');
+        assert.deepEqual(detailRequests,['https://www.formula1.com/en/results/2026/races/1302/abu-dhabi/race-result'],'only recently completed R23 is revalidated');
+        assert.ok(existsSync(join(process.env.OVP_CACHE_DIR, 'data', `${current.season}.json`)), 'current data is saved in the user cache');
+        assert.ok(existsSync(join(process.env.OVP_CACHE_DIR, 'season', `${current.season}.json`)), 'season data is saved in the user cache');
+        for (const folder of ['data','season']) {
+          const persisted=JSON.parse(readFileSync(join(process.env.OVP_CACHE_DIR,folder,'2026.json'),'utf8')).data;
+          const r23=persisted.races.find(race=>race.round===23);
+          assert.equal(r23.results.race[3].driver,'George Russell');
+          assert.equal(r23.results.race[4].points,'10');
+          assert.equal(r23.resultsProvisional,true);
+        }
+        report.checks.push({ cachedSeason: current.season, indexRequests: 4, detailRequests: 1, persistent: true });
+      }
+      report.cache.sourceRequests = sourceRequests;
       assert.deepEqual(report.rendererErrors, []);
       finish(0);
     } catch (error) {

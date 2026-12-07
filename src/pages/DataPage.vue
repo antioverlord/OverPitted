@@ -1,15 +1,17 @@
 <script setup lang="ts">
-// 数据页：积分榜（车手 / 车队）与每站成绩（正赛、排位、冲刺）。
+// 数据页：积分榜（车手 / 车队）与完整比赛周末成绩。
 import { computed, ref, watch } from "vue";
 import type { Race, ResultRow } from "../data/types";
 import { sameTeam, seasonPortraitCandidates, seasonLogoCandidates, seasonTeamColor } from "../data/season-visuals";
 import { f1, picked } from "../stores/f1";
-import { RESULT_YEARS, loadSeason, racesOf, season, standingsOf } from "../stores/season";
+import { RESULT_YEARS, loadSeason, retrySeasonResults, racesOf, season, standingsOf } from "../stores/season";
+import { hasF1Service } from '../stores/runtime';
 import { seasonChampions } from "../data/season-champions";
 import DriverH2H from "./DriverH2H.vue";
 import ImagePreview from "../ui/ImagePreview.vue";
+import CountryFlag from "../ui/CountryFlag.vue";
 
-type Kind = "race" | "qualifying" | "sprint" | "sprintQualifying";
+type Kind = "race" | "qualifying" | "qualifying1" | "qualifying2" | "sprint" | "sprintQualifying" | "practice1" | "practice2" | "practice3" | "practice4" | "warmup" | "startingGrid" | "sprintStartingGrid" | "fastestLaps" | "pitStops";
 type Tab = "standings" | "races" | "h2h";
 
 /** 深链：?tab=races 直接打开分站成绩。 */
@@ -24,7 +26,7 @@ const selectedRace = computed(() => {
   const key = picked.slug.trim().toLowerCase();
   return key ? races.value.find(r => r.slug.toLowerCase() === key || r.title.toLowerCase().includes(key)) : undefined;
 });
-const raceOptions = computed(() => races.value.filter(r => r.results.race.length || (r === selectedRace.value && Object.values(r.results).some(rows => rows.length))));
+const raceOptions = computed(() => races.value.filter(r => r.resultsIncomplete || Object.values(r.results).some(rows => Array.isArray(rows) && rows.length)));
 const current = computed<Race | undefined>(() => {
   if (picked.slug.trim()) return selectedRace.value;
   return raceOptions.value[raceOptions.value.length - 1] ?? races.value[0];
@@ -40,15 +42,73 @@ const kinds = computed<{ id: Kind; label: string; rows: ResultRow[] }[]>(() => {
   if (!r) return [];
   return [
     { id: "race" as Kind, label: "正赛", rows: r.results.race },
-    { id: "qualifying" as Kind, label: "排位", rows: r.results.qualifying },
+    { id: "qualifying" as Kind, label: r.results.qualifying1?.length || r.results.qualifying2?.length ? "综合排位" : "排位", rows: r.results.qualifying },
+    { id: "qualifying1" as Kind, label: "排位 1", rows: r.results.qualifying1 ?? [] },
+    { id: "qualifying2" as Kind, label: "排位 2", rows: r.results.qualifying2 ?? [] },
     { id: "sprint" as Kind, label: "冲刺赛", rows: r.results.sprint },
     { id: "sprintQualifying" as Kind, label: "冲刺排位", rows: r.results.sprintQualifying },
+    { id: "practice1" as Kind, label: "练习赛 1", rows: r.results.practice1 ?? r.results.practice ?? [] },
+    { id: "practice2" as Kind, label: "练习赛 2", rows: r.results.practice2 ?? [] },
+    { id: "practice3" as Kind, label: "练习赛 3", rows: r.results.practice3 ?? [] },
+    { id: "practice4" as Kind, label: "练习赛 4", rows: r.results.practice4 ?? [] },
+    { id: "warmup" as Kind, label: "热身赛", rows: r.results.warmup ?? [] },
+    { id: "startingGrid" as Kind, label: "发车格", rows: r.results.startingGrid ?? [] },
+    { id: "sprintStartingGrid" as Kind, label: "冲刺发车格", rows: r.results.sprintStartingGrid ?? [] },
+    { id: "fastestLaps" as Kind, label: "最快圈", rows: r.results.fastestLaps ?? [] },
+    { id: "pitStops" as Kind, label: "进站时间", rows: r.results.pitStops ?? [] },
   ].filter((k) => k.rows.length > 0);
 });
 const activeKind = computed(() => kinds.value.find((k) => k.id === kind.value) ?? kinds.value[0]);
 const rows = computed(() => activeKind.value?.rows ?? []);
-const showQualiCols = computed(() => activeKind.value?.id === "qualifying" || activeKind.value?.id === "sprintQualifying");
-const hasQualiStages = computed(() => rows.value.some(row => row.q1 || row.q2 || row.q3));
+const isPitStops = computed(() => activeKind.value?.id === 'pitStops');
+const isGrid = computed(() => activeKind.value?.id === 'startingGrid' || activeKind.value?.id === 'sprintStartingGrid');
+const officialHeaders = computed(() => activeKind.value && current.value?.resultHeaders?.[activeKind.value.id]);
+const normalizedHeader = (header: string) => header.toLowerCase().replace(/[\s./]/g, '');
+const showRaceNumber = computed(() => !officialHeaders.value?.length || officialHeaders.value.some(header => ['no', 'number'].includes(normalizedHeader(header))));
+const resultsUnavailable = computed(() => season.cache[season.year]?.resultsUnavailable === true);
+type ResultColumn = { key: string; label: string; index?: number };
+const resultColumns = computed<ResultColumn[]>(() => {
+  const id = activeKind.value?.id;
+  if (officialHeaders.value?.length) {
+    const labels: Record<string, [string, string]> = {
+      laps: ['laps', '圈数'], lap: ['lap', isPitStops.value ? '进站圈' : '所在圈'],
+      timeofday: ['timeOfDay', isPitStops.value ? '进站时刻' : '完成时刻'],
+      time: ['time', isPitStops.value ? '进站用时' : id === 'fastestLaps' ? '最快圈时间' : isGrid.value || id?.startsWith('qualifying') ? '排位时间' : '用时'],
+      timegap: ['time', id?.startsWith('practice') || id === 'warmup' ? '最快圈 / 差距' : '用时 / 差距'],
+      timeretired: ['time', '时间 / 退赛'], avgspeed: ['avgSpeed', '平均速度 (km/h)'],
+      total: ['total', '累计用时'], gap: ['gap', '差距'], pts: ['points', '积分'], points: ['points', '积分'],
+      q1: ['q1', 'Q1'], q2: ['q2', 'Q2'], q3: ['q3', 'Q3'],
+    };
+    return officialHeaders.value.flatMap((header, index) => {
+      const normalized = normalizedHeader(header);
+      if (['pos', 'position', 'no', 'number', 'driver', 'team', 'car', 'stops'].includes(normalized)) return [];
+      const match = labels[normalized];
+      return [{ key: match?.[0] || `source-${index}`, label: match?.[1] || header, index }];
+    });
+  }
+  if (id?.startsWith('qualifying') || id === 'sprintQualifying') {
+    const columns: { key: keyof ResultRow; label: string }[] = rows.value.some(row => row.q1 || row.q2 || row.q3)
+      ? [{ key: 'q1', label: 'Q1' }, { key: 'q2', label: 'Q2' }, { key: 'q3', label: 'Q3' }]
+      : [{ key: 'time', label: '排位时间' }];
+    if (rows.value.some(row => row.laps)) columns.push({ key: 'laps', label: '圈数' });
+    return columns;
+  }
+  if (id?.startsWith('practice') || id === 'warmup') return rows.value.some(row => row.gap)
+    ? [{ key: 'time', label: '最快圈' }, { key: 'gap', label: '差距' }, { key: 'laps', label: '圈数' }]
+    : [{ key: 'time', label: '最快圈 / 差距' }, { key: 'laps', label: '圈数' }];
+  if (isGrid.value) return [{ key: 'time', label: '排位时间' }];
+  if (id === 'fastestLaps') return [
+    { key: 'lap', label: '所在圈' }, { key: 'timeOfDay', label: '完成时刻' },
+    { key: 'time', label: '最快圈时间' }, { key: 'avgSpeed', label: '平均速度 (km/h)' },
+  ];
+  if (id === 'pitStops') return [
+    { key: 'lap', label: '进站圈' }, { key: 'timeOfDay', label: '进站时刻' },
+    { key: 'time', label: '进站用时' }, { key: 'total', label: '累计用时' },
+  ];
+  return [{ key: 'laps', label: '圈数' }, { key: 'time', label: '时间 / 退赛' }, { key: 'points', label: '积分' }];
+});
+const resultValue = (row: ResultRow, column: ResultColumn) => column.index !== undefined
+  ? row.cells[column.index] ?? '' : row[column.key as keyof ResultRow] || '—';
 
 // picked.slug 变化时切到那一站
 watch(
@@ -95,6 +155,7 @@ const teamLogos = computed(() => Object.fromEntries(standingsTeams.value.map(({ 
   if (season.year === f1.data.season) remote.push(f1.data.teamLogos?.[team] ?? "");
   return [team, seasonLogoCandidates(season.year, team, remote).find(url => !failedLogos.value.has(url)) ?? ""];
 })));
+const resultLogo = (row: ResultRow) => teamLogos.value[row.team] || (row.teamLogo && !failedLogos.value.has(row.teamLogo) ? row.teamLogo : '');
 const h2hColors = computed(() => Object.fromEntries(standingsTeams.value.map((t) => [t.team, teamColor(t.team)])));
 const driverMax = computed(() => Math.max(1, ...standingsDrivers.value.map((d) => Number(d.points) || 0)));
 const teamMax = computed(() => Math.max(1, ...standingsTeams.value.map((t) => Number(t.points) || 0)));
@@ -155,6 +216,7 @@ const shiftYear = (dir: number) => {
       </div>
       <p v-if="season.loading" class="ui-muted">正在抓取 {{ season.year }} 赛季…</p>
       <p v-else-if="season.error" class="ui-error">{{ season.error }}</p>
+      <button v-if="resultsUnavailable && hasF1Service" type="button" class="ui-btn ghost small retry-season" :disabled="season.loading" @click="retrySeasonResults(season.year)">{{ season.loading ? '正在加载…' : '重新加载成绩' }}</button>
     </header>
 
     <div class="tabs">
@@ -226,8 +288,8 @@ const shiftYear = (dir: number) => {
         >
           <span class="rr-round">R{{ pad2(r.round) }}</span>
           <span class="rr-main">
-            <b>{{ shortTitle(r) }}</b>
-            <small>{{ r.city }}</small>
+            <b><span>{{ shortTitle(r) }}</span><CountryFlag :race="r" :year="season.year" /></b>
+            <small><span>{{ r.city || r.country }}</span></small>
           </span>
           <i v-if="r.sprint" class="rr-s" title="冲刺周末">S</i>
         </button>
@@ -242,44 +304,43 @@ const shiftYear = (dir: number) => {
         </div>
         <div v-if="current" class="race-head">
           <div>
-            <span class="ui-eyebrow">ROUND {{ current.round }} · {{ current.country }}</span>
-            <h2>{{ current.title }}</h2>
+            <span class="ui-eyebrow">ROUND {{ current.round }} · {{ current.city || current.country }}</span>
+            <h2><span>{{ current.title }}</span></h2>
           </div>
           <div class="kinds">
             <button
               v-for="k in kinds" :key="k.id" type="button" class="ui-tab small"
-              :class="{ on: k.id === activeKind?.id }" @click="kind = k.id"
+              :class="{ on: k.id === activeKind?.id }" :aria-pressed="k.id === activeKind?.id" @click="kind = k.id"
             >
               {{ k.label }}
             </button>
           </div>
         </div>
 
-        <div v-if="rows.length" class="table-wrap">
+        <div v-if="current?.resultsIncomplete" class="results-incomplete" role="status">
+          <span>部分官方成绩暂时未能加载，已保留现有记录。</span>
+          <button v-if="hasF1Service" type="button" class="ui-btn ghost small" :disabled="season.loading" @click="retrySeasonResults(season.year)">{{ season.loading ? '正在补齐…' : '重试补齐' }}</button>
+        </div>
+        <div v-if="activeKind" class="result-meta">
+          <span>{{ activeKind.label }} · {{ rows.length }} {{ isPitStops ? '条进站记录' : '位车手' }}</span>
+          <span v-if="activeKind.id === 'race' && current?.resultsProvisional" class="result-provisional" role="status">官方成绩仍待最终裁定</span>
+        </div>
+
+        <div v-if="rows.length" class="table-wrap" tabindex="0" :aria-label="`${activeKind?.label}成绩表，可横向滚动查看全部列`">
           <table class="tbl">
             <thead>
               <tr>
-                <th class="c-pos">名次</th>
-                <th class="c-no">车号</th>
+                <th class="c-pos">{{ isPitStops ? '进站次数' : isGrid ? '发车位' : '名次' }}</th>
+                <th v-if="showRaceNumber" class="c-no">车号</th>
                 <th class="c-driver">车手</th>
                 <th class="c-team">车队</th>
-                <template v-if="showQualiCols && hasQualiStages">
-                  <th>Q1</th>
-                  <th>Q2</th>
-                  <th>Q3</th>
-                </template>
-                <th v-else-if="showQualiCols">排位时间</th>
-                <template v-else>
-                  <th class="c-num">圈数</th>
-                  <th class="c-time">时间 / 退赛</th>
-                  <th class="c-pts">积分</th>
-                </template>
+                <th v-for="col in resultColumns" :key="col.key" :class="{ 'c-pts': col.key === 'points' }">{{ col.label }}</th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="row in rows" :key="row.code + row.pos" :class="{ podium: medal(row.pos) }">
-                <td class="c-pos"><span class="pos-badge" :class="medal(row.pos)">{{ row.pos }}</span></td>
-                <td class="c-no">{{ row.no }}</td>
+              <tr v-for="(row, index) in rows" :key="`${activeKind?.id}-${row.no}-${row.driver}-${index}`">
+                <td class="c-pos"><span class="pos-badge">{{ (isPitStops ? row.stops : row.pos) || '—' }}</span></td>
+                <td v-if="showRaceNumber" class="c-no">{{ row.no }}</td>
                 <td class="c-driver">
                   <span class="driver">
                     <button v-if="headshot(row)" type="button" class="image-trigger race-portrait" :style="{ '--portrait-zoom': season.year < 2024 ? 1.8 : 1.3 }"
@@ -288,24 +349,19 @@ const shiftYear = (dir: number) => {
                     </button>
                     <i v-else class="avatar-fallback" :style="{ background: teamColor(row.team), color: textOn(teamColor(row.team)) }">{{ row.code || "?" }}</i>
                     <b>{{ row.driver }}</b>
-                    <small>{{ row.code }}</small>
                   </span>
                 </td>
                 <td class="c-team">
-                  <i class="swatch" :style="{ background: teamColor(row.team) }"></i>
-                  {{ row.team }}
+                  <span class="result-team">
+                    <button v-if="resultLogo(row)" type="button" class="image-trigger result-team-logo" :style="{ background: logoBackground(row.team) }"
+                      :aria-label="`放大查看 ${season.year} ${row.team} 车队标志`" @click="previewTeam(resultLogo(row), row.team, $event)">
+                      <img :src="resultLogo(row)" :alt="row.team" loading="lazy" @error="failedLogos.add(resultLogo(row))" />
+                    </button>
+                    <i v-else class="swatch" :style="{ background: teamColor(row.team) }"></i>
+                    {{ row.team }}
+                  </span>
                 </td>
-                <template v-if="showQualiCols && hasQualiStages">
-                  <td class="mono">{{ row.q1 || "—" }}</td>
-                  <td class="mono">{{ row.q2 || "—" }}</td>
-                  <td class="mono">{{ row.q3 || "—" }}</td>
-                </template>
-                <td v-else-if="showQualiCols" class="mono">{{ row.time || "—" }}</td>
-                <template v-else>
-                  <td class="c-num mono">{{ row.laps }}</td>
-                  <td class="c-time mono">{{ row.time || "—" }}</td>
-                  <td class="c-pts mono">{{ row.points }}</td>
-                </template>
+                <td v-for="col in resultColumns" :key="col.key" class="mono" :class="{ 'c-pts': col.key === 'points' }">{{ resultValue(row, col) }}</td>
               </tr>
             </tbody>
           </table>
@@ -525,7 +581,9 @@ const shiftYear = (dir: number) => {
   min-width: 0;
 }
 .rr-main b {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: var(--fs-body);
   font-weight: 800;
   white-space: nowrap;
@@ -533,7 +591,9 @@ const shiftYear = (dir: number) => {
   text-overflow: ellipsis;
 }
 .rr-main small {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: var(--fs-caption);
   font-weight: 600;
   color: var(--ink-3);
@@ -541,6 +601,7 @@ const shiftYear = (dir: number) => {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.rr-main b > span, .rr-main small > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .rr-s {
   flex: none;
   width: 15px;
@@ -556,10 +617,13 @@ const shiftYear = (dir: number) => {
 .race-body {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
   overflow: auto;
   padding: 10px 20px 22px 16px;
 }
 .race-head {
+  flex: none;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -568,6 +632,9 @@ const shiftYear = (dir: number) => {
   padding-bottom: 10px;
 }
 .race-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
   margin: 3px 0 0;
   font: 800 var(--fs-heading)/1.2 var(--font);
 }
@@ -578,11 +645,16 @@ const shiftYear = (dir: number) => {
 }
 .kinds {
   display: flex;
+  width: 100%;
   gap: 4px;
   flex-wrap: wrap;
 }
+.result-meta { display: flex; flex: none; align-items: center; flex-wrap: wrap; gap: 5px 16px; padding: 0 0 10px; color: var(--ink-3); font-size: 12px; font-weight: 600; }
+.results-incomplete { display: flex; flex: none; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 0; font-size: 13px; color: var(--ink-2); }
 
 .table-wrap {
+  flex: 1;
+  min-height: 0;
   overflow: auto;
 }
 .tbl {
@@ -608,7 +680,7 @@ const shiftYear = (dir: number) => {
   white-space: nowrap;
 }
 .tbl td {
-  padding: 8px 10px;
+  padding: 12px 10px;
   border-top: 1px solid var(--c-100);
   vertical-align: middle;
   white-space: nowrap;
@@ -622,22 +694,7 @@ const shiftYear = (dir: number) => {
 .pos-badge {
   display: inline-block;
   min-width: 24px;
-  padding: 0 6px;
-  border-radius: var(--radius-s);
-  background: var(--c-100);
-  font: 800 var(--fs-label)/20px var(--font-latin);
-  text-align: center;
-}
-.pos-badge.gold {
-  background: var(--gold-soft);
-}
-.pos-badge.silver {
-  background: #eceff3;
-  color: #2a2f36;
-}
-.pos-badge.bronze {
-  background: #f3e2d0;
-  color: #4a2c14;
+  font: 600 var(--fs-label)/24px var(--font-latin);
 }
 .c-no {
   width: 44px;
@@ -645,8 +702,7 @@ const shiftYear = (dir: number) => {
   font-weight: 700;
 }
 .c-driver {
-  min-width: 230px;
-  width: 34%;
+  min-width: 190px;
 }
 .c-team {
   min-width: 150px;
@@ -658,12 +714,12 @@ const shiftYear = (dir: number) => {
   align-items: center;
   gap: 10px;
 }
-/* 车手头像给足尺寸，别裁成小方块。 */
+/* 与官网成绩表一致的小头像和紧凑行距，点击仍可放大。 */
 .race-portrait,
 .avatar-fallback {
-  width: 84px;
-  height: 92px;
-  border-radius: 11px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
   overflow: hidden;
   background: var(--c-100);
   flex: none;
@@ -680,18 +736,17 @@ const shiftYear = (dir: number) => {
 .avatar-fallback {
   display: grid;
   place-items: center;
-  font: 800 18px/1 var(--font-latin);
+  font: 700 9px/1 var(--font-latin);
   color: #fff;
   font-style: normal;
 }
 .driver b {
-  font-size: var(--fs-strong);
-  font-weight: 800;
+  font-size: var(--fs-body);
+  font-weight: 600;
 }
-.driver small {
-  font: 800 var(--fs-caption)/1 var(--font-latin);
-  color: var(--ink-3);
-}
+.result-team { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.result-team-logo { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px; border-radius: 50%; }
+.result-team-logo img { width: 20px; height: 20px; object-fit: contain; }
 .swatch {
   display: inline-block;
   width: 3px;

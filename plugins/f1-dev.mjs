@@ -1,24 +1,28 @@
 /**
  * dev / preview 用的本地接口：
  *   GET  /f1/status → 探测 formula1.com 是否可达（服务端请求，绕开 CORS）
- *   GET  /f1/data   → 实时抓取的数据（10 分钟内复用）
+ *   GET  /f1/data   → 持久缓存；仅更新未完成的数据
  *   POST /f1/sync   → 强制重新抓取
  * 生产构建没有 Node 侧服务，前端读 src/data/f1.json 快照，状态靠直连探测。
  */
-import { fetchCircuit, fetchF1, fetchSeason, probeSite } from "./f1-fetch.mjs";
+import { checkF1, fetchCircuit, fetchF1, fetchSeason, probeSite } from "./f1-fetch.mjs";
 import { proxyStream } from "./f1-stream.mjs";
 import { fetchPrediction } from "./f1-predict.mjs";
 import { handleNewsRequest } from "./f1-news.mjs";
 import { handleLiveRequest } from "./live-api.mjs";
 
-const TTL = 10 * 60 * 1000;
 let cache = { at: 0, data: null };
 let running = null;
+let runningForce = false;
 
 async function grab(force = false) {
-  if (!force && cache.data && Date.now() - cache.at < TTL) return cache.data;
-  if (running) return running;
-  running = fetchF1({ log: (m) => console.log(`[f1] ${m}`) })
+  if (!force) return fetchF1({localOnly:true});
+  if (running) {
+    if (!force || runningForce) return running;
+    await running.catch(() => {});
+  }
+  runningForce = force;
+  running = fetchF1({ force, log: (m) => console.log(`[f1] ${m}`) })
     .then((data) => {
       cache = { at: Date.now(), data };
       return data;
@@ -62,6 +66,12 @@ export function f1Dev() {
         json(res, 200, await grab(true));
         return;
       }
+      if (url === '/f1/check' && req.method === 'POST') {
+        const checked = await checkF1({log:message=>console.log(`[f1] ${message}`)});
+        cache = {at:Date.now(),data:checked.data};
+        json(res,200,checked);
+        return;
+      }
       if (url === "/f1/hls") {
         const q = new URL(req.url, "http://localhost").searchParams;
         if (!q.get("url")) json(res, 400, { error: "missing url" });
@@ -70,7 +80,7 @@ export function f1Dev() {
       }
       if (url === "/f1/season") {
         const q = new URL(req.url, "http://localhost").searchParams;
-        json(res, 200, await fetchSeason(Number(q.get("year") ?? 2026), { log: (m) => console.log(`[f1] ${m}`) }));
+        json(res, 200, await fetchSeason(Number(q.get("year") ?? 2026), { force:q.get('force') === '1', log: (m) => console.log(`[f1] ${m}`) }));
         return;
       }
       if (url === "/f1/circuit") {

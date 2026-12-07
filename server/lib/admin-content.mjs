@@ -67,7 +67,7 @@ export function createAdminContent({ getDb, commit, dataDir }) {
     const match = /^data:image\/(png|jpeg|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$/.exec(body.dataUrl);
     if (!match) fail(400, '仅支持 PNG、JPEG、WebP 和 GIF 图片');
     const bytes = Buffer.from(match[2], 'base64');
-    if (bytes.length > 2 * 1024 * 1024 || bytes.length < 12 || bytes.toString('base64') !== match[2]) fail(400, '图片需为有效文件且不超过 2 MB');
+    if (bytes.length >= 1_000_000 || bytes.length < 12 || bytes.toString('base64') !== match[2]) fail(400, '图片需为有效文件且小于 1 MB（1,000,000 字节）');
     const format = bytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10])) ? 'png'
       : bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255 ? 'jpeg'
       : bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP' ? 'webp'

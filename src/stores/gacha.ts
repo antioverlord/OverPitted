@@ -4,7 +4,7 @@ import { api, applyEconomy, currentOnlineSession, hasCurrentOnlineState, online,
 import { CARDS, refreshCardCatalog } from './card-catalog';
 import builtin from '../data/topps-cards.json';
 import { readPitcoins } from './pitcoins';
-import { emptyGacha, GACHA_KEY, parseGacha, prepareDraw, spendable, type CollectibleCard, type DrawnCard, type GachaSnapshot } from '../data/gacha';
+import { defaultGachaConfig, emptyGacha, GACHA_KEY, parseGacha, prepareDraw, spendable, type CollectibleCard, type DrawnCard, type GachaSnapshot } from '../data/gacha';
 
 export { RARITIES, RECYCLE_COINS, PITY_LIMITS, baseRates, effectiveRates, SINGLE_COST, TEN_COST } from '../data/gacha';
 export type { CollectibleCard, DrawnCard, DrawBatch, Rarity } from '../data/gacha';
@@ -16,6 +16,8 @@ const migrationPending = ref(false);
 export const cloudMode = computed(() => !!online.token || !!online.user);
 export const cloudAccount = computed(() => cloudMode.value ? JSON.stringify([online.server, online.token, online.user?.id ?? '']) : 'local');
 export const cloudReady = computed(() => !!online.token && hasCurrentOnlineState() && online.connected && !!online.state?.economy);
+export const activeGachaConfig = computed(() => cloudMode.value && hasCurrentOnlineState()
+  ? online.state?.economy?.gachaConfig ?? defaultGachaConfig() : defaultGachaConfig());
 export const economyMessage = computed(() => !cloudMode.value ? '未登录 · 本机收藏与余额' : cloudReady.value
   ? `${online.user?.name} · 在线收藏与余额`
   : online.connected && hasCurrentOnlineState() ? '服务器尚未支持在线抽卡，请更新服务端。' : '在线余额尚未同步，请刷新或重新登录。');
@@ -85,7 +87,7 @@ export function refreshGacha(): Promise<void> {
   })().finally(() => { refreshing = undefined; });
   return refreshing;
 }
-interface PendingDraw { count: 1 | 10; revision: number; requestId: string }
+interface PendingDraw { count: 1 | 10; revision: number; requestId: string; configRevision?: number }
 export const pendingDrawCount = ref<1 | 10 | null>(null);
 const pendingKey = (userId: string) => `overpitted.pending-draw:${JSON.stringify([online.server || location.origin, userId])}`;
 watch(cloudAccount, () => {
@@ -105,13 +107,15 @@ async function drawOnline(count: 1 | 10): Promise<{ ok: boolean; cards: DrawnCar
     const raw = localStorage.getItem(key);
     if (raw) {
       const saved = JSON.parse(raw) as PendingDraw;
-      if (![1, 10].includes(saved.count) || !Number.isSafeInteger(saved.revision) || typeof saved.requestId !== 'string') throw new Error('invalid');
+      if (![1, 10].includes(saved.count) || !Number.isSafeInteger(saved.revision) || typeof saved.requestId !== 'string'
+        || (saved.configRevision !== undefined && (!Number.isSafeInteger(saved.configRevision) || saved.configRevision < 1))) throw new Error('invalid');
       request = saved;
     }
   } catch { throw new Error('无法读取待确认抽卡记录，请保留本机数据后重试。'); }
   if (request && request.count !== count) throw new Error(`上次 ${request.count === 1 ? '单抽' : '十连'} 结果尚未确认，请点击同样的抽取按钮重试。`);
   if (!request) {
-    request = { count, revision: online.state!.economy!.revision, requestId: crypto.randomUUID() };
+    const config = online.state!.economy!.gachaConfig;
+    request = { count, revision: online.state!.economy!.revision, requestId: crypto.randomUUID(), ...(config ? { configRevision: config.revision } : {}) };
     try { localStorage.setItem(key, JSON.stringify(request)); } catch { throw new Error('无法保存待确认抽卡记录，本次未扣除 Pitcoins。'); }
     pendingDrawCount.value = count;
   }

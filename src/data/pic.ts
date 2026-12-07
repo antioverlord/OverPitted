@@ -1,3 +1,6 @@
+import { contentImage } from './content-overrides';
+import { f1 } from '../stores/f1';
+
 /**
  * Pic 目录里的图片匹配：文件名就是车手或车队名字（支持中文名、英文名、缩写、slug）。
  * 新增图片后重新启动 dev 即生效；没有匹配时回退到官网头像/车图。
@@ -80,6 +83,8 @@ export function picFor(...candidates: (string | undefined | null)[]): string {
 }
 
 export const driverPic = (d: { name: string; code?: string; slug?: string }) => {
+  const custom = contentImage(f1.data.season, 'driver', d.name);
+  if (custom) return custom;
   // 姓氏相同不代表同一位车手：不能把 Mick / Ralf 的图错配成 Michael。
   for (const candidate of [ZH_NAME[d.name], d.name, d.code, d.slug]) {
     if (candidate && INDEX.has(norm(candidate))) return INDEX.get(norm(candidate))!;
@@ -88,4 +93,4 @@ export const driverPic = (d: { name: string; code?: string; slug?: string }) => 
 };
 
 export const teamPic = (t: { name: string; slug?: string; profile?: { fullName?: string } }) =>
-  picFor(ZH_NAME[t.name], t.name, t.slug, t.profile?.fullName);
+  contentImage(f1.data.season, 'team-car', t.name) || picFor(ZH_NAME[t.name], t.name, t.slug, t.profile?.fullName);

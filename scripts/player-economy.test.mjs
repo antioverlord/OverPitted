@@ -264,7 +264,8 @@ test('HTTP redemption and prediction settlement reconcile wallet revision, witho
 test('HTTP card catalog requires admin, validates image URLs, checks revisions and persists custom cards', async t => {
   const f = await httpFixture(t), alice = await f.register('Alice');
   const catalog = await f.request('/cards');
-  assert.equal(catalog.cards.length, 166); assert.ok(catalog.cards.every(card => card.enabled));
+  const builtin = JSON.parse(readFileSync(new URL('../src/data/topps-cards.json', import.meta.url), 'utf8'));
+  assert.deepEqual(catalog.cards.map(card => card.id), builtin.map(card => card.id)); assert.ok(catalog.cards.every(card => card.enabled));
   const candidate = { revision: catalog.revision, name: 'Test launch card', driver: 'Test Driver', team: 'Test Team', series: 'Launch', number: 'X-1',
     rarity: 'rare', image: 'https://example.com/card.png', orientation: 'portrait', enabled: true, sourceUrl: '' };
   await f.request('/admin/cards', 'POST', candidate, alice.token, 401);

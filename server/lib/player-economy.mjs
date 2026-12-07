@@ -1,5 +1,5 @@
 import { createHash, randomInt } from 'node:crypto';
-import { emptyGacha, parseGacha, prepareDraw, SINGLE_COST } from './gacha-rules.mjs';
+import { emptyGacha, parseGacha, parseGachaConfig, prepareDraw, SINGLE_COST } from './gacha-rules.mjs';
 
 export const INITIAL_COINS = 10_000;
 export const MAX_COINS = 1_000_000_000;
@@ -11,7 +11,7 @@ const fingerprint = value => createHash('sha256').update(JSON.stringify(value)).
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /** All mutations run through the server's synchronous, atomic commit transaction. */
-export function createPlayerEconomy({ getDb, commit, clock = Date.now, cards, rewards = () => 0 }) {
+export function createPlayerEconomy({ getDb, commit, clock = Date.now, cards, rewards = () => 0, rules }) {
   function rewardTotal(db, userId) {
     const total = rewards(db, userId);
     if (!integer(total)) fail(500, '账号奖励数据无效');
@@ -53,7 +53,7 @@ export function createPlayerEconomy({ getDb, commit, clock = Date.now, cards, re
     return saved ? synchronize(db, structuredClone(saved)) : seed(db, userId);
   }
   function publicState(record) {
-    return { revision: record.revision, coins: record.coins, gacha: structuredClone(record.gacha) };
+    return { revision: record.revision, coins: record.coins, gacha: structuredClone(record.gacha), ...(rules ? { gachaConfig: parseGachaConfig(rules()) } : {}) };
   }
   function state(userId) { return publicState(read(getDb(), userId)); }
   /** Call once after a database mutation, before it is saved, to keep reward revisions monotonic. */
@@ -83,14 +83,17 @@ export function createPlayerEconomy({ getDb, commit, clock = Date.now, cards, re
     if (index === -1) db.playerEconomies.push(record); else db.playerEconomies[index] = record;
   }
   function draw(userId, input) {
-    request(input, ['revision', 'count', 'requestId']);
+    request(input, ['revision', 'count', 'requestId', 'configRevision']);
     if (input.count !== 1 && input.count !== 10) fail(400, '请选择单抽或十连');
-    const digest = fingerprint(['draw', input.revision, input.count]);
+    if (input.configRevision !== undefined && (!integer(input.configRevision) || input.configRevision < 1)) fail(400, '抽卡配置版本无效');
+    const digest = fingerprint(input.configRevision === undefined ? ['draw', input.revision, input.count] : ['draw', input.revision, input.count, input.configRevision]);
     const existing = read(getDb(), userId);
     const repeated = receipt(existing, input, digest);
     if (repeated) return { economy: publicState(existing), cards: structuredClone(repeated.cards) };
     return commit(db => {
       const record = read(db, userId);
+      const config = rules ? parseGachaConfig(rules()) : undefined;
+      if (input.configRevision !== undefined && input.configRevision !== (config?.revision ?? 1)) fail(409, '抽卡概率或保底已更新，请查看新规则后重新抽取');
       if (input.revision !== record.revision) fail(409, '账号资产已更新，请刷新后重试');
       if (record.coins < input.count * SINGLE_COST) fail(409, 'Pitcoins 不足，参与预测可获得更多');
       let prepared;
@@ -99,7 +102,7 @@ export function createPlayerEconomy({ getDb, commit, clock = Date.now, cards, re
         // the account balance remains independently adjustable by an administrator.
         prepared = prepareDraw(record.gacha, input.count, cards(), {
           local: record.coins + record.gacha.localSpent - record.gacha.recycledCoins, online: 0, account: null,
-        }, cryptoRandom, clock(), input.requestId);
+        }, cryptoRandom, clock(), input.requestId, config);
       } catch (error) { fail(409, error instanceof Error ? error.message : '卡池暂不可用'); }
       const coins = record.coins - prepared.batch.cost + prepared.batch.recycledCoins;
       if (!integer(coins) || coins > MAX_COINS) fail(409, '抽卡后的余额超出允许范围');

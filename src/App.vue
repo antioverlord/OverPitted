@@ -4,6 +4,7 @@ import { closePanel, isDesktop, openPanel, ui } from "./stores/ui";
 import { boot } from "./stores/f1";
 import { refreshOnline } from './stores/multiplayer';
 import { initSeason } from './stores/season';
+import { refreshSeasonContent } from './stores/season-content';
 
 // Cached HTML parsing can be expensive. Start background updates after the first page is usable.
 let syncStarted = false;
@@ -13,6 +14,7 @@ function startBackgroundSync() {
   setTimeout(() => {
     if (ui.page !== 'admin') void initSeason();
     void boot();
+    void refreshSeasonContent().catch(() => { /* Keep bundled data and the last successful custom content when offline. */ });
     void refreshOnline().catch(() => { /* Prediction pages show connection state and retry automatically. */ });
   }, 0);
 }

@@ -6,6 +6,8 @@ import { f1Rounds, f1Results } from './lib/f1-sync.mjs';
 import { handleNewsRequest } from './lib/f1-news.mjs';
 import { createAdminContent, imageUrl, questionImages } from './lib/admin-content.mjs';
 import { createPlayerEconomy } from './lib/player-economy.mjs';
+import { createGachaConfig } from './lib/gacha-config.mjs';
+import { createSeasonContent, initializeSeasonContent } from './lib/season-content.mjs';
 
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -27,6 +29,7 @@ export function createGameServer({ dataDir, distDir, adminKey, clock = Date.now,
   }
   if (db.cardCatalog === undefined) db.cardCatalog = { revision: 1, cards: [] };
   if (!Number.isSafeInteger(db.cardCatalog?.revision) || !Array.isArray(db.cardCatalog?.cards)) throw new Error('卡池数据库格式错误，请恢复备份');
+  initializeSeasonContent(db);
   let economy;
   const commit = mutate => {
     const next = structuredClone(db);
@@ -92,7 +95,7 @@ export function createGameServer({ dataDir, distDir, adminKey, clock = Date.now,
         seen.add(value);
         correct++;
         points += (q.optionPoints?.[value] ?? q.points ?? 0) *
-          (q.ordered && truth[position] === value ? 2 : 1) * (e.boost === q.id ? 2 : 1);
+          (q.ordered && truth[position] === value ? 2 : 1) * (e.boost === q.id ? 2 : 1) * (q.multiplier ?? 1) * (r.multiplier ?? 1);
       });
     }
     return { points, correct, total };
@@ -113,6 +116,11 @@ export function createGameServer({ dataDir, distDir, adminKey, clock = Date.now,
     }
     const sorted = [...rows.values()].sort((a, b) => b.points - a.points || b.correct - a.correct || a.name.localeCompare(b.name));
     return sorted.map(r => ({ ...r, rank: sorted.findIndex(x => x.points === r.points && x.correct === r.correct) + 1, rate: r.total ? Math.round(100 * r.correct / r.total) : null }));
+  }
+  function multiplier(value) {
+    if (value === undefined) return 1;
+    if (!Number.isInteger(value) || value < 1 || value > 100) fail(400, '积分倍数需为 1–100 的整数');
+    return value;
   }
   function validateQuestions(input) {
     if (!Array.isArray(input) || input.length < 1 || input.length > 30) fail(400, '每场需要 1–30 道题');
@@ -145,7 +153,7 @@ export function createGameServer({ dataDir, distDir, adminKey, clock = Date.now,
       const optionTeams = readMap('optionTeams', '', s => typeof s === 'string' && s.length <= 100);
       const image = imageUrl(q.image);
       const optionImages = questionImages(q.optionImages, q.options);
-      return { id: q.id, label: q.label.trim(), points: q.points, options, kind, presentation, multi, ordered,
+      return { id: q.id, label: q.label.trim(), points: q.points, multiplier: multiplier(q.multiplier), options, kind, presentation, multi, ordered,
         ...(image ? { image } : {}), ...(Object.keys(optionImages).length ? { optionImages: Object.fromEntries(q.options.map((value,i)=>[options[i],optionImages[value]]).filter(([, url])=>url)) } : {}),
         ...(q.hint ? { hint: q.hint.trim() } : {}), ...(optionPoints ? { optionPoints } : {}),
         ...(optionChances ? { optionChances } : {}), ...(optionTeams ? { optionTeams } : {}) };
@@ -156,7 +164,7 @@ export function createGameServer({ dataDir, distDir, adminKey, clock = Date.now,
     const source = b.source ?? 'hunao';
     if (!['hunao', 'official'].includes(source)) fail(400, '预测来源无效');
     const image = imageUrl(b.image);
-    return { title: b.title.trim(), season: b.season, deadline: new Date(b.deadline).toISOString(), source, questions: validateQuestions(b.questions), ...(image ? { image } : {}) };
+    return { title: b.title.trim(), season: b.season, deadline: new Date(b.deadline).toISOString(), source, multiplier: multiplier(b.multiplier), questions: validateQuestions(b.questions), ...(image ? { image } : {}) };
   }
   const hasEntries = r => !!r.hasEntries || db.entries.some(e => e.roundId === r.id);
   function managedUser(u) {
@@ -178,7 +186,10 @@ export function createGameServer({ dataDir, distDir, adminKey, clock = Date.now,
     return data.redemptions.filter(r => r.userId === userId).reduce((sum, r) => sum + r.amount, 0);
   }
   const content = createAdminContent({ getDb: () => db, commit, dataDir });
+  const gachaConfig = createGachaConfig({ getDb: () => db, commit });
+  const seasonContent = createSeasonContent({ getDb: () => db, commit });
   economy = createPlayerEconomy({ getDb: () => db, commit, clock, cards: () => content.catalog().cards.filter(card => card.enabled),
+    rules: () => gachaConfig.state(),
     rewards(data, userId) {
       const rounds = new Map(data.rounds.filter(r => r.published && ranked(r) && r.result).map(r => [r.id, r]));
       return redemptionBalance(data, userId) + data.entries.filter(e => e.userId === userId && rounds.has(e.roundId)).reduce((sum,e)=>sum + score(rounds.get(e.roundId),e).points,0);
@@ -217,6 +228,8 @@ export function createGameServer({ dataDir, distDir, adminKey, clock = Date.now,
         limit(req, 'all', 300);
         if (path === '/api/health' && method === 'GET') return json(res, 200, { ok: true, now: clock() });
         if (path === '/api/cards' && method === 'GET') return json(res, 200, content.catalog());
+        if (path === '/api/gacha/config' && method === 'GET') return json(res, 200, gachaConfig.state());
+        if (path === '/api/season-content' && method === 'GET') return json(res, 200, seasonContent.read());
         if (path === '/api/economy' && method === 'GET') return json(res, 200, economy.state(user(req).id));
         if (path === '/api/gacha/draw' && method === 'POST') {
           const b = await body(req), u = user(req);
@@ -318,6 +331,13 @@ export function createGameServer({ dataDir, distDir, adminKey, clock = Date.now,
         }
         if (path.startsWith('/api/admin/')) {
           admin(req);
+          if (path === '/api/admin/gacha/config' && method === 'GET') return json(res, 200, gachaConfig.state());
+          if (path === '/api/admin/gacha/config' && method === 'PUT') return json(res, 200, gachaConfig.save(await body(req)));
+          if (path === '/api/admin/season-content' && method === 'GET') return json(res, 200, seasonContent.read());
+          if (path === '/api/admin/season-content/schedule' && method === 'PUT') return json(res, 200, seasonContent.saveSchedule(await body(req)));
+          if (path === '/api/admin/season-content/schedule' && method === 'DELETE') return json(res, 200, seasonContent.deleteSchedule(await body(req)));
+          if (path === '/api/admin/season-content/image' && method === 'PUT') return json(res, 200, seasonContent.saveImage(await body(req)));
+          if (path === '/api/admin/season-content/image' && method === 'DELETE') return json(res, 200, seasonContent.deleteImage(await body(req)));
           if (path === '/api/admin/media' && method === 'POST') {
             limit(req, 'media-upload', 30);
             return json(res, 201, content.upload(await body(req, 3 * 1024 * 1024)));
@@ -470,13 +490,24 @@ export function createGameServer({ dataDir, distDir, adminKey, clock = Date.now,
             commit(d => d.rounds.push(r));
             return json(res, 201, r);
           }
-          const match = /^\/api\/admin\/rounds\/([\w-]+)(?:\/(publish|settle|images))?$/.exec(path);
+          const match = /^\/api\/admin\/rounds\/([\w-]+)(?:\/(publish|settle|images|multipliers))?$/.exec(path);
           if (match) {
             const b = await body(req);
             const r = db.rounds.find(r => r.id === match[1]);
             if (!r) fail(404, '比赛不存在');
             if (b?.revision !== r.revision) fail(409, '其他管理员已更新，请重新载入比赛');
-            if (match[2] === 'images' && method === 'PUT') {
+            if (match[2] === 'multipliers' && method === 'PUT') {
+              if (r.result) fail(409, '已结算比赛的积分倍数已锁定');
+              if (Object.keys(b).some(key => !['revision', 'multiplier', 'questions'].includes(key)) || b.multiplier === undefined) fail(400, '请提供整场与单题积分倍数');
+              const roundMultiplier = multiplier(b.multiplier);
+              if (!Array.isArray(b.questions) || b.questions.length !== r.questions.length || new Set(b.questions.map(q => q?.id)).size !== r.questions.length) fail(400, '倍数题目列表与比赛不匹配');
+              const multiples = new Map(b.questions.map(q => {
+                if (!q || !r.questions.some(item => item.id === q.id) || q.multiplier === undefined || Object.keys(q).some(key => !['id', 'multiplier'].includes(key))) fail(400, '单题倍数无效');
+                return [q.id, multiplier(q.multiplier)];
+              }));
+              commit(d => Object.assign(d.rounds.find(item => item.id === r.id), { multiplier: roundMultiplier,
+                questions: r.questions.map(q => ({ ...q, multiplier: multiples.get(q.id) })), revision: r.revision + 1 }));
+            } else if (match[2] === 'images' && method === 'PUT') {
               if (Object.keys(b).some(key => !['revision', 'title', 'image', 'questions'].includes(key))) fail(400, '此接口仅支持修改图片');
               const title = b.title === undefined ? r.title : b.title;
               if (!text(title, 1, 100) || (r.result && title.trim() !== r.title)) fail(400, '已结算比赛不能改名，名称需为 1–100 字');
@@ -492,7 +523,7 @@ export function createGameServer({ dataDir, distDir, adminKey, clock = Date.now,
             } else if (!match[2] && method === 'PUT') {
               const next = validateRound({ ...b, source: b?.source ?? r.source ?? 'hunao' });
               if (r.result) fail(409, '已结算比赛不能修改题目');
-              if (hasEntries(r) && (JSON.stringify(next.questions) !== JSON.stringify(validateQuestions(r.questions)) || next.source !== (r.source ?? 'hunao') || next.season !== r.season || next.deadline !== r.deadline)) fail(409, '已有玩家提交，题目、积分、来源、赛季和截止时间已锁定；请新建比赛');
+              if (hasEntries(r) && (JSON.stringify(next.questions) !== JSON.stringify(validateQuestions(r.questions)) || next.multiplier !== (r.multiplier ?? 1) || next.source !== (r.source ?? 'hunao') || next.season !== r.season || next.deadline !== r.deadline)) fail(409, '已有玩家提交，题目、基础积分、来源、赛季和截止时间已锁定；活动倍数请单独保存');
               if (r.published && Date.parse(next.deadline) <= clock() && next.deadline !== r.deadline) fail(400, '新的截止时间必须在未来');
               commit(d => Object.assign(d.rounds.find(x => x.id === r.id), next, { image: next.image || '', revision: r.revision + 1 }));
             } else if (match[2] === 'publish' && method === 'POST') {

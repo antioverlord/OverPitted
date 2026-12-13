@@ -30,7 +30,7 @@ export function createPlayerEconomy({ getDb, commit, clock = Date.now, cards, re
       || !integer(record.rewardTotal) || !Array.isArray(record.receipts) || record.receipts.length > RECEIPT_LIMIT
       || !Array.isArray(record.adjustments) || record.adjustments.length > RECEIPT_LIMIT) fail(500, '账号资产记录无效');
     // Never repair a broken spending record into an empty wallet.
-    parseGacha(JSON.stringify(record.gacha));
+    record.gacha = parseGacha(JSON.stringify(record.gacha));
     return record;
   }
   function synchronize(db, record) {
@@ -84,7 +84,7 @@ export function createPlayerEconomy({ getDb, commit, clock = Date.now, cards, re
   }
   function draw(userId, input) {
     request(input, ['revision', 'count', 'requestId', 'configRevision']);
-    if (input.count !== 1 && input.count !== 10) fail(400, '请选择单抽或十连');
+    if (input.count !== 1 && input.count !== 10 && input.count !== 100) fail(400, '请选择购买一包或一盒');
     if (input.configRevision !== undefined && (!integer(input.configRevision) || input.configRevision < 1)) fail(400, '抽卡配置版本无效');
     const digest = fingerprint(input.configRevision === undefined ? ['draw', input.revision, input.count] : ['draw', input.revision, input.count, input.configRevision]);
     const existing = read(getDb(), userId);
@@ -93,7 +93,7 @@ export function createPlayerEconomy({ getDb, commit, clock = Date.now, cards, re
     return commit(db => {
       const record = read(db, userId);
       const config = rules ? parseGachaConfig(rules()) : undefined;
-      if (input.configRevision !== undefined && input.configRevision !== (config?.revision ?? 1)) fail(409, '抽卡概率或保底已更新，请查看新规则后重新抽取');
+      if (input.configRevision !== undefined && input.configRevision !== (config?.revision ?? 1)) fail(409, '抽卡概率已更新，请查看新规则后重新抽取');
       if (input.revision !== record.revision) fail(409, '账号资产已更新，请刷新后重试');
       if (record.coins < input.count * SINGLE_COST) fail(409, 'Pitcoins 不足，参与预测可获得更多');
       let prepared;

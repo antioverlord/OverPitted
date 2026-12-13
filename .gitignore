@@ -2,7 +2,9 @@ node_modules/
 server-data/
 dist/
 dist-desktop/
+dist-server/
 .cache/
+tmp/
 shot/
 *.local
 .DS_Store
@@ -14,3 +16,10 @@ PROJECT_CONTEXT.md
 __pycache__/
 *.pyc
 
+# Card images ship in separate asset archives; keep source notes and the public manifest.
+/public/cards/**/*.[wW][eE][bB][pP]
+/public/cards/**/*.[pP][nN][gG]
+/public/cards/**/*.[jJ][pP][gG]
+/public/cards/**/*.[jJ][pP][eE][gG]
+/public/cards/**/*.[gG][iI][fF]
+/public/cards/**/*.[aA][vV][iI][fF]

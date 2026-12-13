@@ -82,6 +82,18 @@ export async function api<T>(path: string, method = 'GET', data?: unknown, admin
   if (!res.ok) throw Object.assign(new Error(body.error || `请求失败 (${res.status})`), { status: res.status });
   return body as T;
 }
+/** Only this public, account-independent catalog uses an in-memory validator. */
+export async function publicCardCatalog<T>(etag?: string): Promise<{ notModified: true } | { notModified: false; data: T; etag: string }> {
+  if (desktop && !online.server) await initializeOnline();
+  if (desktop && !online.server) throw new Error('在线服务暂未就绪，请稍后重试。');
+  const res = await fetch(`${online.server}/api/cards`, {
+    cache: 'no-store', credentials: 'omit', headers: etag ? { 'If-None-Match': etag } : {}, signal: AbortSignal.timeout(10000),
+  }).catch(() => { throw new Error('暂时无法连接，请检查网络后重试。'); });
+  if (res.status === 304 && etag) return { notModified: true };
+  const body = await res.json().catch(() => { throw new Error('在线服务暂时不可用，请稍后重试。'); });
+  if (!res.ok) throw Object.assign(new Error(body.error || `请求失败 (${res.status})`), { status: res.status });
+  return { notModified: false, data: body as T, etag: res.headers.get('ETag') || '' };
+}
 export async function refreshOnline(season?: number) {
   if (desktop && !online.server) await initializeOnline();
   const server = online.server, token = online.token;

@@ -34,7 +34,7 @@
   --on-accent: #ffffff;
   /* 中文用思源黑体（Noto Sans SC，随包自带 400/800/900），拉丁字母与数字用 F1 官方字体。 */
   --font: "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
-  --font-latin: "Formula1", "Microsoft YaHei", system-ui, sans-serif;
+  --font-latin: "Formula1", var(--font);
 
   /* Hand-tuned in OKLCH: the F1 red ramp, hue drifting from salmon (30) at the light end to deep crimson (8). */
   --c-50: #FFF5F4;

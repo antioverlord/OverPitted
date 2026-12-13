@@ -1,5 +1,7 @@
 # 2025 Topps Chrome Formula 1 扩充批次
 
+本页保留该批次导入时的历史来源与处理记录；当前图片、品质和完整目录见[总来源记录](SOURCES.md)。文中批次 JSON、原图及预览属于可清理的开发缓存，不作为发布附件；正式元数据与哈希保存在 `src/data/topps-cards.json` 和 `scripts/topps-image-manifest.json`。
+
 核对日期：2026-12-04。新增 30 张真实且不同的卡面，原有目录与资产未改动。
 
 ## 来源与核对

@@ -8,6 +8,6 @@ import App from "./App.vue";
 import { applyTheme, theme } from "./styles/theme";
 import { initializeOnline } from "./stores/multiplayer";
 
-// 先上主题，再挂组件，免得首帧闪一下默认配色。
+// HTML 已在首帧前恢复主题；挂载前再次与响应式主题状态保持一致。
 applyTheme(theme.id);
 void initializeOnline().finally(() => createApp(App).mount("#app"));

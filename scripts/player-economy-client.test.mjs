@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 
 const cards = ['common','rare','epic','uncommon','skin','legendary'].map((rarity,i) => ({id:`card-${i}`,name:`Card ${i}`,driver:'Driver',team:'Team',series:'2026',number:`${i}`,rarity,image:`/cards/${i}.webp`,sourceUrl:'',imageUrl:''}));
+const directoryCards = [{ ...cards[0], id: 'card-missing', image: '', imageStatus: 'missing' }, { ...cards[0], id: 'card-blank', image: '' }, ...cards];
 const compiled = await build({
   stdin: { contents: "export * from './src/stores/gacha'; export * from './src/stores/multiplayer'; export { emptyGacha, prepareDraw } from './src/data/gacha';", resolveDir: process.cwd() },
   bundle:true, write:false, format:'esm', platform:'node', define:{'import.meta.env.DEV':'false'},
@@ -11,7 +12,7 @@ const compiled = await build({
     plugin.onResolve({filter:/^\.\/predict$/},()=>({path:'predict',namespace:'fixture'}));
     plugin.onResolve({filter:/^\.\/runtime$/},()=>({path:'runtime',namespace:'fixture'}));
     plugin.onResolve({filter:/^\.\/card-catalog$/},()=>({path:'catalog',namespace:'fixture'}));
-    plugin.onLoad({filter:/.*/,namespace:'fixture'},({path})=>({resolveDir:process.cwd(),contents:path==='builtin'?`export default ${JSON.stringify(cards)};`:path==='runtime'?'export const isDesktop=false;':path==='predict'?'import {reactive} from "vue"; export const predict=reactive({coins:640});':`export const CARDS=${JSON.stringify(cards)}; export const activeCards=()=>CARDS; export const refreshCardCatalog=async()=>{};`}));
+    plugin.onLoad({filter:/.*/,namespace:'fixture'},({path})=>({resolveDir:process.cwd(),contents:path==='builtin'?`export default ${JSON.stringify(directoryCards)};`:path==='runtime'?'export const isDesktop=false;':path==='predict'?'import {reactive} from "vue"; export const predict=reactive({coins:640});':`export const CARDS=${JSON.stringify(directoryCards)}; export const hasCardImage=card=>!!card&&card.imageStatus!=='missing'&&typeof card.image==='string'&&!!card.image.trim(); export const activeCards=()=>CARDS.filter(hasCardImage); export const refreshCardCatalog=async()=>{};`}));
   }}],
 });
 const code=compiled.outputFiles[0].text;
@@ -47,11 +48,25 @@ test('cloud draw uses server balance and collection; local save survives login, 
   const local=env.values.get('overpitted.gacha.v1'), localCoins=store.availableCoins.value;
   await env.login();assert.equal(store.availableCoins.value,10000);assert.equal(store.gacha.totalDraws,0);
   env.respond(call=>{assert.equal(call.url,'https://server.test/api/gacha/draw');assert.equal(call.options.headers.Authorization,'Bearer alice-token');assert.equal(call.body.revision,0);return response(env.drawn(call.body));});
-  const result=await store.drawCards(1);assert.equal(result.ok,true);assert.equal(store.availableCoins.value,9840);assert.equal(store.gacha.totalDraws,1);
+  const result=await store.drawCards(1);assert.equal(result.ok,true);assert.equal(store.availableCoins.value,9970);assert.equal(store.gacha.totalDraws,1);
   assert.equal(env.values.get('overpitted.gacha.v1'),local,'server draws never overwrite offline archive');
   await env.login(bob,env.economy(300));assert.equal(store.availableCoins.value,300);assert.equal(store.gacha.totalDraws,0);
   store.online.token='';store.online.user=null;store.online.state=null;
   assert.equal(store.availableCoins.value,localCoins);assert.deepEqual(plain(store.gacha),JSON.parse(local));
+});
+
+test('offline draws exclude missing and empty images while keeping their directory entries', async t => {
+  const env = await fixture(t), { store } = env;
+  const random = Math.random;
+  let call = 0;
+  Math.random = () => ++call % 2 ? 0.9 : 0;
+  try {
+    const result = await store.drawCards(1);
+    assert.equal(result.ok, true);
+    assert.equal(store.CARDS.some(card => card.id === 'card-missing'), true);
+    assert.equal(store.LOCAL_CARDS.some(card => card.id === 'card-blank'), true);
+    assert.equal(store.gacha.history[0].cards[0].cardId, 'card-0');
+  } finally { Math.random = random; }
 });
 
 test('missing or disconnected server economy never falls back to offline funds',async t=>{
@@ -64,13 +79,43 @@ test('missing or disconnected server economy never falls back to offline funds',
 });
 
 test('unknown network outcome retries same request and resolves even after refreshed zero balance',async t=>{
-  const env=await fixture(t),{store}=env;await env.login(alice,env.economy(160));
-  let first,committed;env.respond(call=>{first=call.body;committed=env.drawn(first,env.economy(160));throw new Error('connection lost after commit');});
+  const env=await fixture(t),{store}=env;await env.login(alice,env.economy(30));
+  let first,committed;env.respond(call=>{first=call.body;committed=env.drawn(first,env.economy(30));throw new Error('connection lost after commit');});
   assert.equal((await store.drawCards(1)).ok,false);assert.equal(store.pendingDrawCount.value,1);
   env.respond(()=>response(env.state(alice,committed.economy)));await store.refreshOnline();assert.equal(store.availableCoins.value,0);
   env.respond(call=>{assert.deepEqual(call.body,first);return response(committed);});
   assert.equal((await store.drawCards(1)).ok,true);assert.equal(store.availableCoins.value,0);assert.equal(store.gacha.totalDraws,1);assert.equal(store.pendingDrawCount.value,null);
   assert.equal([...env.values.keys()].some(key=>key.startsWith('overpitted.pending-draw:')),false);
+});
+
+test('a pending 100-card box restores on login and retries the same purchase after a lost response', async t => {
+  const env = await fixture(t), { store } = env;
+  const initial = env.economy(3000);
+  await env.login(alice, initial);
+  let request, confirmed, commits = 0;
+  env.respond(call => {
+    request = call.body; assert.equal(request.count, 100);
+    confirmed = env.drawn(request, initial); commits++;
+    throw new Error('lost box response after commit');
+  });
+  assert.equal((await store.drawCards(100)).ok, false);
+  assert.equal(store.pendingDrawCount.value, 100);
+  const pendingKey = [...env.values.keys()].find(key => key.startsWith('overpitted.pending-draw:'));
+  assert.deepEqual(JSON.parse(env.values.get(pendingKey)), request);
+  store.online.token = ''; store.online.user = null; store.online.state = null;
+  await env.login(alice, confirmed.economy);
+  assert.equal(store.pendingDrawCount.value, 100);
+  assert.ok(store.availableCoins.value < 3000);
+  const calls = env.calls.length;
+  assert.equal((await store.drawCards(10)).ok, false);
+  assert.equal(env.calls.length, calls, 'a different product must not replace the pending box');
+  env.respond(call => { assert.deepEqual(call.body, request); return response(confirmed); });
+  const resolved = await store.drawCards(100);
+  assert.equal(resolved.ok, true); assert.equal(resolved.cards.length, 100);
+  assert.equal(commits, 1); assert.equal(store.gacha.totalDraws, 100); assert.equal(store.gacha.localSpent, 3000);
+  assert.equal(store.gacha.history.length, 1); assert.equal(store.availableCoins.value, confirmed.economy.coins);
+  assert.equal(store.pendingDrawCount.value, null); assert.equal(env.values.has(pendingKey), false);
+  assert.equal(env.values.has('overpitted.gacha.v1'), false, 'online purchase does not overwrite local collection');
 });
 
 test('stale HTTP conflicts refresh balance and clear pending draw without changing local save',async t=>{
@@ -100,7 +145,7 @@ test('a stale state response cannot overwrite confirmed draw or admin balance re
   env.respond(call=>{if(call.url.endsWith('/state')){started.resolve();return pending.promise;}return response(env.drawn(call.body));});
   const refreshing=store.refreshOnline();await started.promise;assert.equal((await store.drawCards(1)).ok,true);
   pending.resolve(response(env.state()));await refreshing;
-  assert.equal(store.availableCoins.value,9840);assert.equal(store.gacha.totalDraws,1);
+  assert.equal(store.availableCoins.value,9970);assert.equal(store.gacha.totalDraws,1);
   env.respond(()=>response(env.state(alice,env.economy(7,2,plain(store.gacha)))));await store.refreshOnline();
   assert.equal(store.availableCoins.value,7,'higher revision can reduce exact balance');
 });
@@ -113,7 +158,7 @@ test('malformed server collection is rejected without resetting confirmed wallet
 
 test('online rules update displayed odds and draw version while offline mode keeps its defaults', async t => {
   const env = await fixture(t), { store } = env;
-  const config = { revision: 4, rates: { common: 50, rare: 20, epic: 15, uncommon: 10, skin: 4, legendary: 1 }, pity: { skin: 50, legendary: 100 } };
+  const config = { revision: 4, rates: { common: 50, rare: 20, epic: 15, uncommon: 10, skin: 4, legendary: 1 } };
   await env.login(alice, { ...env.economy(), gachaConfig: config });
   assert.deepEqual(plain(store.activeGachaConfig.value), config);
   env.respond(call => {
@@ -124,16 +169,16 @@ test('online rules update displayed odds and draw version while offline mode kee
   assert.equal((await store.drawCards(1)).ok, true);
   assert.deepEqual(plain(store.activeGachaConfig.value), config);
   store.online.token = ''; store.online.user = null;
-  assert.equal(store.activeGachaConfig.value.rates.common, 80);
-  assert.equal(store.activeGachaConfig.value.pity.skin, 200);
+  assert.equal(store.activeGachaConfig.value.rates.common, 75.17);
+  assert.equal(Object.hasOwn(store.activeGachaConfig.value, 'pity'), false);
 });
 
 test('changed server rules block stale draw, refresh displayed configuration and retain balance', async t => {
   const env = await fixture(t), { store } = env;
-  const config = { revision: 4, rates: { common: 50, rare: 20, epic: 15, uncommon: 10, skin: 4, legendary: 1 }, pity: { skin: 50, legendary: 100 } };
+  const config = { revision: 4, rates: { common: 50, rare: 20, epic: 15, uncommon: 10, skin: 4, legendary: 1 } };
   await env.login(alice, { ...env.economy(), gachaConfig: config });
-  const updated = { ...config, revision: 5, pity: { skin: 20, legendary: 40 } };
-  env.respond(call => call.url.endsWith('/state') ? response(env.state(alice, { ...env.economy(), gachaConfig: updated })) : response({ error: '抽卡概率或保底已更新' }, 409));
+  const updated = { ...config, revision: 5, rates: { ...config.rates, common: 40, rare: 30 } };
+  env.respond(call => call.url.endsWith('/state') ? response(env.state(alice, { ...env.economy(), gachaConfig: updated })) : response({ error: '抽卡概率已更新' }, 409));
   assert.equal((await store.drawCards(1)).ok, false);
   assert.deepEqual(plain(store.activeGachaConfig.value), updated);
   assert.equal(store.availableCoins.value, 10000); assert.equal(store.pendingDrawCount.value, null);
@@ -141,12 +186,12 @@ test('changed server rules block stale draw, refresh displayed configuration and
 
 test('out-of-order wallet and rule responses retain both independently increasing revisions', async t => {
   const env = await fixture(t), { store } = env;
-  const config = { revision: 4, rates: { common: 50, rare: 20, epic: 15, uncommon: 10, skin: 4, legendary: 1 }, pity: { skin: 50, legendary: 100 } };
+  const config = { revision: 4, rates: { common: 50, rare: 20, epic: 15, uncommon: 10, skin: 4, legendary: 1 } };
   await env.login(alice, { ...env.economy(), gachaConfig: config });
   const pending = deferred(), started = deferred();
   env.respond(() => { started.resolve(); return pending.promise; });
   const oldRefresh = store.refreshOnline(); await started.promise;
-  const newer = { ...config, revision: 5, pity: { skin: 20, legendary: 40 } };
+  const newer = { ...config, revision: 5, rates: { ...config.rates, common: 40, rare: 30 } };
   env.respond(() => response(env.state(alice, { ...env.economy(), gachaConfig: newer })));
   await store.refreshOnline();
   pending.resolve(response(env.state(alice, { ...env.economy(), gachaConfig: config }))); await oldRefresh;

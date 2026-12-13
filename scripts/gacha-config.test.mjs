@@ -9,7 +9,7 @@ import { createPlayerEconomy } from '../server/lib/player-economy.mjs';
 
 const cards = RARITIES.map(({ id }) => ({ id, rarity: id }));
 const status = expected => error => error.status === expected;
-const only = (tier, revision = 1, pity = { skin: 0, legendary: 0 }) => ({ revision, rates: Object.fromEntries(RARITIES.map(({ id }) => [id, id === tier ? 100 : 0])), pity });
+const only = (tier, revision = 1) => ({ revision, rates: Object.fromEntries(RARITIES.map(({ id }) => [id, id === tier ? 100 : 0])) });
 
 function fixture(t) {
   const directory = mkdtempSync(join(tmpdir(), 'ovp-gacha-config-')), file = join(directory, 'game.json');
@@ -33,35 +33,33 @@ function fixture(t) {
   };
 }
 
-test('rules reject malformed rates, unknown fields, fractional pity and invalid revisions', () => {
+test('rules reject malformed rates, unknown fields and invalid revisions', () => {
   const config = defaultGachaConfig();
   assert.deepEqual(parseGachaConfig(config), config);
   for (const value of [undefined, null, [], {}, { ...config, revision: 0 }, { ...config, revision: 1.2 }, { ...config, extra: true },
     { ...config, rates: { ...config.rates, common: 79 } }, { ...config, rates: { ...config.rates, common: -1 } },
     { ...config, rates: { ...config.rates, common: '80' } }, { ...config, rates: { ...config.rates, common: NaN } },
-    { ...config, rates: { ...config.rates, common: 80.001 } }, { ...config, rates: { ...config.rates, extra: 0 } },
-    { ...config, pity: { skin: 0.5, legendary: 400 } }, { ...config, pity: { skin: -1, legendary: 400 } },
-    { ...config, pity: { skin: 200, legendary: 100001 } }, { ...config, pity: { skin: 200, legendary: 400, rare: 10 } }]) {
+    { ...config, rates: { ...config.rates, common: 80.001 } }, { ...config, rates: { ...config.rates, extra: 0 } }]) {
     assert.throws(() => parseGachaConfig(value), /抽卡配置/);
   }
   assert.doesNotThrow(() => parseGachaConfig(only('common')));
 });
 
-test('configured odds cover every interval and pity takes precedence even over a higher natural roll', () => {
+test('configured odds cover every interval and ignore old guarantee thresholds', () => {
   const config = { revision: 2, rates: { common: 10, rare: 20, epic: 30, uncommon: 15, skin: 20, legendary: 5 }, pity: { skin: 3, legendary: 5 } };
-  for (const [roll, tier] of [[0, 'legendary'], [.04999, 'legendary'], [.05, 'skin'], [.25, 'uncommon'], [.40, 'epic'], [.70, 'rare'], [.9, 'common']]) {
-    const random = [roll, 0]; assert.equal(pickCard(cards, () => random.shift(), {}, { skin: 0, legendary: 0 }, config).rarity, tier);
+  for (const [roll, tier] of [[0, 'legendary'], [.04999, 'legendary'], [.05, 'skin'], [.25, 'epic'], [.55, 'rare'], [.75, 'uncommon'], [.9, 'common']]) {
+    const random = [roll, 0]; assert.equal(pickCard(cards, () => random.shift(), {}, config).rarity, tier);
   }
-  assert.equal(pickCard(cards, () => 0, {}, { skin: 2, legendary: 0 }, config).rarity, 'skin');
-  assert.equal(pickCard(cards, () => .9, {}, { skin: 2, legendary: 4 }, config).rarity, 'legendary');
-  assert.equal(pickCard(cards, () => .9, {}, { skin: 900, legendary: 900 }, only('common')).rarity, 'common');
+  assert.equal(pickCard(cards, () => 0, {}, config).rarity, 'legendary');
+  assert.equal(pickCard(cards, () => .9, {}, config).rarity, 'common');
+  assert.equal(pickCard(cards, () => .9, {}, only('common')).rarity, 'common');
 });
 
 test('configuration saves are atomic, persistent and reject stale administrator versions', t => {
   const f = fixture(t), first = f.configs.state();
   assert.deepEqual(first, defaultGachaConfig());
   first.rates.common = 0;
-  assert.equal(f.configs.state().rates.common, 80, 'public settings must be copies');
+  assert.equal(f.configs.state().rates.common, defaultGachaConfig().rates.common, 'public settings must be copies');
   const saved = f.configs.save(only('epic'));
   assert.equal(saved.revision, 2); assert.equal(f.economy.state('alice').gachaConfig.rates.epic, 100);
   assert.throws(() => f.configs.save(only('common')), status(409));
@@ -69,6 +67,14 @@ test('configuration saves are atomic, persistent and reject stale administrator 
   f.fail(true); assert.throws(() => f.configs.save(only('rare', 2)), /disk unavailable/);
   assert.deepEqual(f.configs.state(), saved);
   f.fail(false); f.restart(); assert.deepEqual(f.configs.state(), saved);
+});
+
+test('startup retains saved probabilities and revision while retiring legacy guarantees', () => {
+  const saved={revision:7,rates:{common:80,rare:12,epic:5,uncommon:2.5,skin:.4,legendary:.1},pity:{skin:200,legendary:400}};
+  const db={gachaConfig:structuredClone(saved)};
+  const config=createGachaConfig({getDb:()=>db,commit:()=>{throw new Error('startup must not rewrite persisted settings');}});
+  assert.deepEqual(config.state(),{revision:saved.revision,rates:saved.rates});
+  assert.deepEqual(db.gachaConfig,saved);
 });
 
 test('new config rejects a stale draw without charge; retries use the original receipt across updates and restart', t => {
@@ -91,21 +97,21 @@ test('new config rejects a stale draw without charge; retries use the original r
   assert.equal(next.economy.gacha.history[1].gachaConfig.revision, 2);
 });
 
-test('changing pity preserves progress, simultaneous triggers favor legendary and retain skin guarantee', t => {
+test('old admin clients cannot re-enable guarantees and legacy player saves retain assets after restart', t => {
   const f = fixture(t);
   f.configs.save(only('common'));
   for (let i = 0; i < 3; i++) f.economy.draw('alice', f.request(`progress-draw-${i}`));
   const before = f.economy.state('alice');
-  assert.deepEqual(before.gacha.pity, { skin: 3, legendary: 3 });
-  f.configs.save(only('common', 2, { skin: 2, legendary: 2 }));
-  assert.deepEqual(f.economy.state('alice').gacha.pity, before.gacha.pity);
-  const legend = f.economy.draw('alice', f.request('pity-legend-draw'));
-  assert.equal(legend.cards[0].cardId, 'legendary');
-  assert.deepEqual(legend.economy.gacha.pity, { skin: 4, legendary: 0 });
-  const skin = f.economy.draw('alice', f.request('pity-skin-draw'));
-  assert.equal(skin.cards[0].cardId, 'skin');
-  assert.deepEqual(skin.economy.gacha.pity, { skin: 0, legendary: 1 });
-  f.restart(); assert.deepEqual(f.economy.state('alice'), skin.economy);
+  f.db.playerEconomies[0].gacha.pity = { skin: 3, legendary: 3 };
+  const saved=f.configs.save({...only('common', 2),pity:{skin:2,legendary:2}});
+  assert.equal(Object.hasOwn(saved,'pity'),false);
+  assert.deepEqual(f.economy.state('alice').gacha, before.gacha);
+  const next = f.economy.draw('alice', f.request('retired-pity-draw'));
+  assert.equal(next.cards[0].cardId, 'common');
+  assert.equal(Object.hasOwn(next.economy.gacha,'pity'),false);
+  assert.equal(next.economy.gacha.totalDraws,before.gacha.totalDraws+1);
+  assert.equal(next.economy.coins,before.coins-10);
+  f.restart(); assert.deepEqual(f.economy.state('alice'), next.economy);
 });
 
 test('corrupt persisted configuration fails closed instead of resetting admin rules', () => {
@@ -144,7 +150,7 @@ test('HTTP admin settings require authorization, affect actual draws and survive
   assert.equal(draw.cards.length, 10);
   assert.ok(draw.cards.every(card => byId.get(card.cardId).rarity === 'legendary'));
   assert.deepEqual(draw.economy.gachaConfig, config);
-  assert.equal(draw.economy.coins, 8400 + draw.cards.reduce((sum, card) => sum + card.recycledCoins, 0));
+  assert.equal(draw.economy.coins, 9700 + draw.cards.reduce((sum, card) => sum + card.recycledCoins, 0));
   await stop(); await start();
   assert.deepEqual(await request('/gacha/config'), config);
   assert.deepEqual(await request('/gacha/draw', 'POST', input, user.token), draw);

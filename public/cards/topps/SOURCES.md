@@ -1,12 +1,12 @@
-# Topps 卡面来源与导入记录
+# F1 卡面来源与导入记录
 
-核对日期：2026-12-07。当前卡池共 **212 张真实 Topps F1 卡面**：18 张 2024 Chrome、30 张 2025 Chrome、19 张 2026 Chrome、62 张 2024 Finest、33 张 2024 NOW、4 张 2025 NOW，以及新增的 46 张 2026 NOW。原有 166 张卡的收藏 ID、元数据和图片字节全部保留。
+更新日期：2026-12-08。当前图鉴共 **10,468 张有已验证卡图的 F1 卡片**，覆盖 1991–2026 年、64 个产品系列，包含 Topps、Futera、Grid、ProTrac's 等来源。通过 [GridGarage 清单](https://www.gridgarage.co/zh/checklists) 扩充目录，并保留原有 212 个收藏 ID；116 张旧图升级为同款更高清原图。完整范围与排除项见[导入记录](../../../docs/gridgarage-import.md)，逐张原始图片 URL、来源页、卡号及版本见 `src/data/topps-cards.json`，图片哈希与尺寸见 `scripts/topps-image-manifest.json`。
 
-新增批次来源分别见 [2026 NOW](SOURCES-NOW-2026.md)、[2026 Chrome](SOURCES-CHROME-2026.md)、[2025 Chrome](SOURCES-CHROME-2025.md)、[2024 NOW](SOURCES-NOW-2024.md)、[2024 Finest](SOURCES-FINEST-2024.md)、[2024 高清替换](SOURCES-HIRES-2024.md)。完整卡池包含 166 张竖版和 46 张横版，横版统一在图鉴末尾显示。所有卡图本地保存，合计 35,661,788 字节，单张最大 357,814 字节；每张卡图严格小于 1,000,000 字节。每批审核使用最多 12 张卡的 JPEG 联系表，严格小于 700 KiB，不向对话上传原始大图。
+所有在用卡图本地保存、每张小于 1,000,000 字节，支持离线展示。原有 Topps 批次的来源记录见 [2026 NOW](SOURCES-NOW-2026.md)、[2026 Chrome](SOURCES-CHROME-2026.md)、[2025 Chrome](SOURCES-CHROME-2025.md)、[2024 NOW](SOURCES-NOW-2024.md)、[2024 Finest](SOURCES-FINEST-2024.md)及[2024 高清替换](SOURCES-HIRES-2024.md)。这些批次文档保留导入当时的处理与审核信息，当前卡池、品质和图片数据以正式目录及清单为准。
 
 `src/data/topps-cards.json` 为完整目录，每张记录卡名、人物、所属车队、系列、真实卡号、原始图片地址与来源页面。`image` 指向随应用打包的本地 WebP，使用卡池不需要访问图片网站。
 
-## 首批 2024 Topps Chrome Formula 1
+## 历史来源：首批 2024 Topps Chrome Formula 1
 
 18 张卡面来自 [Grid Cards UK 的 2024 Chrome 图文指南](https://gridcards.co.uk/blogs/collections/topps-f1-chrome-2024-checklist-and-guide)。该指南展示的 Topps 预览卡面保存在其公开 Shopify 图片 CDN；具体含版本参数的原图地址逐张保留在目录中。预览图包含基础卡、平行卡、插入卡和签字卡设计。
 
@@ -33,7 +33,7 @@
 | CMS-NOR | Lando Norris | Circuit Masters Signatures |
 | CMS-HAM | Lewis Hamilton | Circuit Masters Signatures |
 
-## 首批 Topps NOW Formula 1
+## 历史来源：首批 Topps NOW Formula 1
 
 6 张 NOW 卡面来自各自 Topps 官方商品页，单张图片地址从官方页面的图片元素读取。人物、赛季、卡号及相关时刻与商品页核对：
 
@@ -50,14 +50,14 @@ Piastri 使用上述商品页导出的基础卡正面 `e1e73fcec9e919e68fd4e0a4e
 
 ## 图像处理与复现
 
-仅去除 NOW 原图的透明留白及外围投影、按比例缩小、转为 WebP；没有重绘卡面、替换照片、添加签名或伪造编号。Chrome 图片不裁切；横版卡面保留横版比例。车队按卡面及其所属年份记录，包括 Schumacher 卡面的 Benetton、Mansell 卡面的 Williams、2024 Hamilton 卡面的 Mercedes。
+早期 Topps 批次仅去除部分 NOW 原图的透明留白及外围投影、按比例缩小并转 WebP；没有重绘卡面、替换照片、添加签名或伪造编号。Chrome 图片不裁切，横版保留原比例。2026-12-08 的 GridGarage 批次处理方式见[导入记录](../../../docs/gridgarage-import.md)。
 
 目录与原始图像/输出文件的 SHA-256、裁切坐标、输出尺寸、编码器版本保存在 `scripts/topps-image-manifest.json`。脚本仅接受匹配清单校验值的输入，避免来源变化后静默替换卡面。
 
 需要 Python 3.10+ 和 Pillow 13.0.0（`python -m pip install Pillow==13.0.0`）。在项目根目录运行：
 
 ```powershell
-# 完全离线，校验现有 212 张卡面
+# 完全离线，校验正式目录中的全部卡面
 python scripts/import-topps-cards.py --verify-only
 
 # 分批生成预览，每张 JPEG 不超过 700 KiB，每批最多 12 张卡
@@ -70,8 +70,8 @@ python scripts/import-topps-cards.py
 python scripts/import-topps-cards.py --refresh --originals .cache/topps-originals
 ```
 
-已保存原图放在开发工作区的 `.cache/topps-originals/`；它们不参与应用运行。源站不可访问或返回不同编码内容时，使用 `--originals`；图片来源更新须先人工核对，再更新清单。导入脚本不创建游戏存档。
+导入时原图缓存在 `.cache/topps-originals/`，不参与应用运行，也不随源码或用户包分发。缓存可以清理；`--originals` 只适用于自行保留了相应原图的工作区。没有原图时需重新下载，源站变更或不可访问可能导致精确重建失败，但不影响已发布本地 WebP 的离线使用与校验。图片来源更新须先人工核对，再更新清单。导入脚本不创建游戏存档。
 
 ## 游戏稀有度
 
-普通 / 稀有 / 史诗 / 闪卡 / 珍藏 / 传奇是本项目用于玩法的分组，按用户指定的品质顺序设置固定基础权重 80% / 12% / 5% / 2.5% / 0.4% / 0.1%。已有收藏不改变概率，珍藏与传奇分别设 200 / 400 抽保底。抽取消耗和普通、闪卡、稀有、史诗的分解参考 AsoulTappo；原始配置与当前覆盖记录见 `docs/asoultappo-resonance.json`。它们与实体卡包概率、卡片价格、实际印量无对应关系。Topps、F1、车队及卡面图片的相关权利归各自权利人所有。
+六档品质是应用分组，依据实际卡种、明确编号及已核实资料分类。默认概率为普通 75.17%、闪卡 9.67%、稀有 11.45%、史诗 2.27%、珍藏 1.34%、传奇 0.10%，同档内等概率，默认保底关闭；已保存的在线配置保持有效。校准来源、局限、历史兼容及价格见[分级与概率说明](../../../docs/gacha-realism.md)。这些数字不代表所有实体产品的统一出率或交易价值。卡面、美术、照片及商标的相关权利归各自权利人所有。

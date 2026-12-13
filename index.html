@@ -7,7 +7,7 @@
     <link rel="alternate icon" type="image/x-icon" href="/branding/overpitted-icon.ico?v=1.1.7" />
     <title>OverPitted · F1 2026</title>
     <style>
-      /* Paint the brand before the application modules and saved account state load. */
+      /* The synchronous head bootstrap restores the saved palette before this placeholder paints. */
       .startup-placeholder { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--c-500, #E10600); color: var(--on-accent, #fff); }
       .startup-placeholder b { display: flex; align-items: center; font: 800 clamp(32px, 8vw, 112px)/.9 "Formula1", Arial, sans-serif; }
       .startup-placeholder img { width: .9em; height: .9em; flex-shrink: 0; margin-right: .02em; visibility: hidden; }

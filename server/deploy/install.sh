@@ -9,6 +9,10 @@ EMAIL="${2:-}"
 APP_DIR=/opt/overpitted
 DATA_DIR=/var/lib/overpitted
 SOURCE_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+ASSET_MANIFEST="$SOURCE_DIR/dist/card-assets-manifest.json"
+LEGACY_CARDS="$APP_DIR/dist/cards"
+PACKAGED_CARDS="$SOURCE_DIR/dist/cards"
+DELTA_CARDS="$SOURCE_DIR/card-assets/cards"
 
 if [ "$EUID" -ne 0 ]; then echo 'Run this installer with sudo.' >&2; exit 1; fi
 if [ "$SOURCE_DIR" = "$APP_DIR" ]; then echo 'Extract the deployment package elsewhere before installing.' >&2; exit 1; fi
@@ -36,12 +40,32 @@ node --version
 
 echo '==> Creating service user and persistent data directory'
 id -u overpitted >/dev/null 2>&1 || useradd --system --home "$APP_DIR" --shell /usr/sbin/nologin overpitted
-install -d -m 0755 "$APP_DIR"
-install -d -m 0700 -o overpitted -g overpitted "$DATA_DIR" "$DATA_DIR/cache"
+install -d -m 0755 "$APP_DIR" "$APP_DIR/server" "$APP_DIR/dist"
+install -d -m 0700 -o overpitted -g overpitted "$DATA_DIR" "$DATA_DIR/cache" "$DATA_DIR/cards"
+if [ -f "$ASSET_MANIFEST" ]; then
+  echo '==> Verifying available cards before stopping the service'
+  # This is the exact overlay order used below: a corrupt new file must fail,
+  # even when an older fallback happens to match the requested manifest.
+  node "$SOURCE_DIR/server/lib/card-assets.mjs" verify "$ASSET_MANIFEST" "$DELTA_CARDS" "$PACKAGED_CARDS" "$DATA_DIR/cards" "$LEGACY_CARDS"
+else
+  echo 'Card manifest is absent; retaining legacy deployment compatibility.'
+fi
 
-# Stop before replacing executable files; persistent data is never copied or deleted.
+# Stop before replacing files; persistent account data is never copied or deleted.
 if systemctl is-active --quiet overpitted; then systemctl stop overpitted; fi
-install -d -m 0755 "$APP_DIR/server" "$APP_DIR/dist"
+echo '==> Preserving the card library before replacing executable files'
+# Seed only missing legacy files. New resources overlay by checksum, not mtime;
+# keep old cards for saved collections, including cards absent from the new pool.
+if [ -d "$LEGACY_CARDS" ]; then rsync -a --ignore-existing "$LEGACY_CARDS/" "$DATA_DIR/cards/"; fi
+if [ -d "$PACKAGED_CARDS" ]; then rsync -a --checksum "$PACKAGED_CARDS/" "$DATA_DIR/cards/"; fi
+if [ -d "$DELTA_CARDS" ]; then rsync -a --checksum "$DELTA_CARDS/" "$DATA_DIR/cards/"; fi
+if [ -f "$ASSET_MANIFEST" ]; then
+  node "$SOURCE_DIR/server/lib/card-assets.mjs" verify "$ASSET_MANIFEST" "$DATA_DIR/cards"
+  install -o overpitted -g overpitted -m 0644 "$ASSET_MANIFEST" "$DATA_DIR/cards-manifest.json"
+fi
+chown -R overpitted:overpitted "$DATA_DIR/cards"
+chmod -R a+rX "$DATA_DIR/cards"
+
 rsync -a --delete --exclude node_modules/ --chown=root:root "$SOURCE_DIR/server/" "$APP_DIR/server/"
 rsync -a --delete --chown=root:root "$SOURCE_DIR/dist/" "$APP_DIR/dist/"
 chmod -R a+rX "$APP_DIR/server" "$APP_DIR/dist"
@@ -90,5 +114,5 @@ else
   echo 'Then open: http://127.0.0.1:15185/?page=admin'
 fi
 echo 'To display the admin key locally: sudo cat /var/lib/overpitted/admin-key.txt'
-echo 'Persistent data: /var/lib/overpitted (back up this directory while the service is stopped).'
+echo 'Persistent data and card images: /var/lib/overpitted (back up this directory while the service is stopped).'
 echo 'Firewall and cloud security-group rules were not changed.'

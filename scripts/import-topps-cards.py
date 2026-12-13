@@ -14,6 +14,7 @@ from io import BytesIO
 import json
 from pathlib import Path
 import urllib.request
+from urllib.parse import quote
 
 from PIL import Image, ImageOps
 
@@ -52,6 +53,10 @@ def validate_asset(card: dict, entry: dict) -> None:
 
 
 def import_card(card: dict, entry: dict, refresh: bool, verify_only: bool, originals: Path | None) -> str:
+    if card.get('imageStatus') == 'missing':
+        if card.get('image') or card.get('imageUrl') or entry.get('imageStatus') != 'missing':
+            raise ValueError(f"Invalid missing-image record: {card['id']}")
+        return f"Pending image {card['id']}"
     target = target_path(card)
     if target.exists() and not refresh:
         validate_asset(card, entry)
@@ -64,7 +69,7 @@ def import_card(card: dict, entry: dict, refresh: bool, verify_only: bool, origi
     if local:
         data = local[0].read_bytes()
     else:
-        request = urllib.request.Request(card["imageUrl"], headers={"User-Agent": "OverPitted-CardImporter/1.0"})
+        request = urllib.request.Request(quote(card["imageUrl"], safe=':/?&=+%#@'), headers={"User-Agent": "OverPitted-CardImporter/1.0"})
         with urllib.request.urlopen(request, timeout=40) as response:
             if not response.headers.get_content_type().startswith("image/"):
                 raise ValueError(f"Source did not return an image: {card['id']}")
@@ -82,7 +87,10 @@ def import_card(card: dict, entry: dict, refresh: bool, verify_only: bool, origi
             raise ValueError(f"Invalid reviewed image size: {card['id']}")
         image.thumbnail((max_size, max_size), Image.Resampling.LANCZOS)
         encoded = BytesIO()
-        image.save(encoded, format="WEBP", quality=90, method=6)
+        quality = entry.get("quality", 90)
+        if not isinstance(quality, int) or not 1 <= quality <= 100:
+            raise ValueError(f"Invalid reviewed image quality: {card['id']}")
+        image.save(encoded, format="WEBP", quality=quality, method=6)
     result = encoded.getvalue()
     if len(result) >= MAX_ASSET_BYTES:
         raise ValueError(f"Encoded card image must be smaller than 1 MB: {card['id']}")
@@ -111,7 +119,8 @@ def main() -> None:
         results = executor.map(lambda card: import_card(card, manifest[card["id"]], args.refresh, args.verify_only, args.originals), cards)
         for result in results:
             print(result)
-    print(f"Ready: {len(cards)} local card fronts")
+    available = sum(card.get('imageStatus') != 'missing' for card in cards)
+    print(f"Ready: {available} local card fronts, {len(cards) - available} catalog entries awaiting images")
 
 
 if __name__ == "__main__":

@@ -57,156 +57,156 @@
     "nontransparentPixels": 9385
   },
   "chrome-2025-cac-pia-superfractor": {
-    "sourceSha256": "d662dc0b5f604c5cb088326f1b9e3572de2ec7da540d1a1c7b5eb87117914b45",
-    "maskSha256": "5a2f3542a7e48191732b4b34e0001ad5aa0970ce4b6df2ef1a8348e4c6893d11",
+    "sourceSha256": "f0b0a18adfcd71fccff58fbefbe40e4594323bb0660334365206419ae158bb7d",
+    "maskSha256": "b4bad164324ac903394514cba185b6bc1ace210f28384f1393b7c9db30c74cee",
     "roi": [
-      200,
-      648,
-      390,
-      128
+      210,
+      680,
+      410,
+      135
     ],
     "redGreenCeilings": [
       105,
       135
     ],
     "size": [
-      714,
-      1000
+      750,
+      1050
     ],
-    "nontransparentPixels": 13987
+    "nontransparentPixels": 15354
   },
   "chrome-2025-75a-4": {
-    "sourceSha256": "22b93fc09dd1fdf20c6259e55ddb1b21fbd255e055db70c4575af9c4c928e4e1",
-    "maskSha256": "38d5b80d37f3c68a82e471a3c7e07c7a60b1d47f62761e4b7af50cb6fc735a88",
+    "sourceSha256": "c46802ae3960e7d08178a6e4d844bd94188f4d6323c8fd6ec6021b592b036776",
+    "maskSha256": "bcfb1149f9e398bee6698f08e0b6a9739ff5013c0cab0fe2435456d296afa7c2",
     "roi": [
-      240,
-      630,
-      140,
-      166
+      263,
+      691,
+      154,
+      182
     ],
     "redGreenCeilings": [
       220,
       245
     ],
     "size": [
-      716,
-      1000
+      785,
+      1097
     ],
-    "nontransparentPixels": 5922
+    "nontransparentPixels": 6989
   },
   "chrome-2025-75a-8": {
-    "sourceSha256": "cb9339979490fd254bb7d46ab3eeac55abab615727b30fff05cd7827c853a83c",
-    "maskSha256": "47feb0be69f14219d4e32bc58c0765337946afedb5ec1daf6787ef995f340d2a",
+    "sourceSha256": "f6f20818aba6fac56cf46ad026c2aa6fada27c660c2d51d1bf0643ffb991f53f",
+    "maskSha256": "671d7c004a5b1289ff5bb70a35c6737e5aba4e3102854123eb9977c664854929",
     "roi": [
-      80,
-      610,
-      470,
-      190
+      86,
+      656,
+      506,
+      205
     ],
     "redGreenCeilings": [
       220,
       245
     ],
     "size": [
-      728,
-      1000
+      783,
+      1076
     ],
-    "nontransparentPixels": 12612
+    "nontransparentPixels": 14300
   },
   "chrome-2025-fut-had": {
-    "sourceSha256": "d4520d3962da4f80d4cc1d86b47e25e2f89f8596eb06620eb8cff282ab0b7ff3",
-    "maskSha256": "caa243d5e68ac4114a1b972ccbcf99315d268d71036df24e46138b2c11793a50",
+    "sourceSha256": "2d7a1b935173b6aee5954301a5dd1ddc121e27c8a9c7b4e064f72af1a7d37cfc",
+    "maskSha256": "aabceab62a3ad61872ede8d447180ffddeb5f1a9b82364b604a004d63c18a6b1",
     "roi": [
-      225,
-      605,
-      330,
-      91
+      232,
+      623,
+      339,
+      93
     ],
     "redGreenCeilings": [
       220,
       245
     ],
     "size": [
-      709,
-      1000
+      730,
+      1029
     ],
-    "nontransparentPixels": 10982
+    "nontransparentPixels": 11606
   },
   "chrome-2025-cms-rai": {
-    "sourceSha256": "4e8268813caefc5af492685e87c01074a79a1b7b67f4e5afde5dae2b1b96c8bb",
-    "maskSha256": "cc6cce0e3a9d57147b792085d6422f89d6e7f07636a7e7eb5b95bf1ace1eac96",
+    "sourceSha256": "31bd79d40d2f63696072e36a0609960e11cb3fdf5eba12fcb4c89eb38264a9a3",
+    "maskSha256": "24d4688695fc85186a564447ecbfc68a8c926a1da78e275842466f440d0ceea7",
     "roi": [
-      130,
-      570,
-      410,
-      186
+      158,
+      693,
+      498,
+      226
     ],
     "redGreenCeilings": [
       220,
       245
     ],
     "size": [
-      739,
-      1000
+      898,
+      1215
     ],
-    "nontransparentPixels": 18302
+    "nontransparentPixels": 25477
   },
   "chrome-2025-cms-mon-superfractor": {
-    "sourceSha256": "0834404a605c1bea629fae203d44a40c9670c5e2a8dabfeb5c6f945d4e535d70",
-    "maskSha256": "0c1f5369e5e66a7753654143f9e2a305db048bd7b96a72de009db3233b2e91d6",
+    "sourceSha256": "190a87feb827298af5b6b57e4c4567869f288051ee0baaa61afabde6d94e16ad",
+    "maskSha256": "13f6d4bcf3905caadadf4db38274c7863550d3b09a0fbf20076dd06650db1d85",
     "roi": [
-      120,
-      574,
-      465,
-      187
+      148,
+      707,
+      573,
+      230
     ],
     "redGreenCeilings": [
       220,
       245
     ],
     "size": [
-      733,
-      1000
+      903,
+      1231
     ],
-    "nontransparentPixels": 21490
+    "nontransparentPixels": 31267
   },
   "chrome-2025-oc-ham-superfractor": {
-    "sourceSha256": "a8ace054e8f7d306e6b7c3a858dd718c4d97bdbd70d19a9e2de9af1b25bfb1af",
-    "maskSha256": "95d876c121ae26b105fa93463b05d1d9db9dae547afe26128e57dc6c1d23e008",
+    "sourceSha256": "8e275935b96b52f1cb69c5e3e036ccf0406e6bef5089f5389cac8e2f8898d8bc",
+    "maskSha256": "fceab8074241ebbc2362cc31aee62ba9a894c8acb654e89af9fad992ec50d412",
     "roi": [
-      235,
-      560,
-      350,
-      215
+      337,
+      804,
+      502,
+      308
     ],
     "redGreenCeilings": [
       220,
       245
     ],
     "size": [
-      752,
-      1000
+      1079,
+      1435
     ],
-    "nontransparentPixels": 12366
+    "nontransparentPixels": 23182
   },
   "chrome-2025-oc-ham-red": {
-    "sourceSha256": "5d86dff9f4e934ae92106ecbbfa4c89b659f3c034a6ea7b71548e1fe8e2fc4ce",
-    "maskSha256": "87cd5e7901b78f63b7246f19e9032750f8638b602739db8514927ca7d9f52c3f",
+    "sourceSha256": "cf2e639c17ab35ed5a6c6c63f67c32c7d3e36619d9eaaf265ffc85456d1399bd",
+    "maskSha256": "c28acf04d46a9b3233bafafefe9a85cc79f7d71887e0650a48201fc5a8a20d61",
     "roi": [
-      145,
-      540,
-      410,
-      240
+      219,
+      816,
+      619,
+      363
     ],
     "redGreenCeilings": [
       220,
       245
     ],
     "size": [
-      715,
-      1000
+      1080,
+      1511
     ],
-    "nontransparentPixels": 18183
+    "nontransparentPixels": 36290
   },
   "chrome-2026-cac-ka-superfractor": {
     "sourceSha256": "5d0490e288655f2bc9e3239ab0ff19af4605e965b37a55b751b40c9d2519d9de",

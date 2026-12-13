@@ -1,15 +1,16 @@
 import { computed, reactive, ref, watch } from 'vue';
 import { predict } from './predict';
 import { api, applyEconomy, currentOnlineSession, hasCurrentOnlineState, online, refreshOnline, type PlayerEconomy } from './multiplayer';
-import { CARDS, refreshCardCatalog } from './card-catalog';
+import { CARDS, hasCardImage, refreshCardCatalog } from './card-catalog';
 import builtin from '../data/topps-cards.json';
 import { readPitcoins } from './pitcoins';
-import { defaultGachaConfig, emptyGacha, GACHA_KEY, parseGacha, prepareDraw, spendable, type CollectibleCard, type DrawnCard, type GachaSnapshot } from '../data/gacha';
+import { defaultGachaConfig, emptyGacha, GACHA_KEY, parseGacha, prepareDraw, spendable, type CollectibleCard, type DrawnCard, type DrawCount, type GachaSnapshot } from '../data/gacha';
 
-export { RARITIES, RECYCLE_COINS, PITY_LIMITS, baseRates, effectiveRates, SINGLE_COST, TEN_COST } from '../data/gacha';
-export type { CollectibleCard, DrawnCard, DrawBatch, Rarity } from '../data/gacha';
+export { RARITIES, RECYCLE_COINS, baseRates, effectiveRates, SINGLE_COST, TEN_COST, PACK_SIZE, BOX_PACKS, PACK_COST, BOX_COST } from '../data/gacha';
+export type { CollectibleCard, DrawnCard, DrawBatch, DrawCount, Rarity } from '../data/gacha';
 export { CARDS } from './card-catalog';
 export const LOCAL_CARDS = builtin as CollectibleCard[];
+const LOCAL_DRAWABLE_CARDS = LOCAL_CARDS.filter(hasCardImage);
 export const storageError = ref('');
 export const busy = ref(false);
 const migrationPending = ref(false);
@@ -87,18 +88,18 @@ export function refreshGacha(): Promise<void> {
   })().finally(() => { refreshing = undefined; });
   return refreshing;
 }
-interface PendingDraw { count: 1 | 10; revision: number; requestId: string; configRevision?: number }
-export const pendingDrawCount = ref<1 | 10 | null>(null);
+interface PendingDraw { count: DrawCount; revision: number; requestId: string; configRevision?: number }
+export const pendingDrawCount = ref<DrawCount | null>(null);
 const pendingKey = (userId: string) => `overpitted.pending-draw:${JSON.stringify([online.server || location.origin, userId])}`;
 watch(cloudAccount, () => {
   pendingDrawCount.value = null;
   if (!online.user) return;
   try {
     const saved = JSON.parse(localStorage.getItem(pendingKey(online.user.id)) ?? 'null');
-    if (saved?.count === 1 || saved?.count === 10) pendingDrawCount.value = saved.count;
+    if (saved?.count === 1 || saved?.count === 10 || saved?.count === 100) pendingDrawCount.value = saved.count;
   } catch { /* drawOnline reports unreadable records without risking a new charge. */ }
 }, { flush: 'sync', immediate: true });
-async function drawOnline(count: 1 | 10): Promise<{ ok: boolean; cards: DrawnCard[]; error?: string }> {
+async function drawOnline(count: DrawCount): Promise<{ ok: boolean; cards: DrawnCard[]; error?: string }> {
   const session = currentOnlineSession(), userId = online.user?.id;
   if (!userId || !cloudReady.value) throw new Error(economyMessage.value);
   const key = pendingKey(userId);
@@ -107,12 +108,12 @@ async function drawOnline(count: 1 | 10): Promise<{ ok: boolean; cards: DrawnCar
     const raw = localStorage.getItem(key);
     if (raw) {
       const saved = JSON.parse(raw) as PendingDraw;
-      if (![1, 10].includes(saved.count) || !Number.isSafeInteger(saved.revision) || typeof saved.requestId !== 'string'
+      if (![1, 10, 100].includes(saved.count) || !Number.isSafeInteger(saved.revision) || typeof saved.requestId !== 'string'
         || (saved.configRevision !== undefined && (!Number.isSafeInteger(saved.configRevision) || saved.configRevision < 1))) throw new Error('invalid');
       request = saved;
     }
   } catch { throw new Error('无法读取待确认抽卡记录，请保留本机数据后重试。'); }
-  if (request && request.count !== count) throw new Error(`上次 ${request.count === 1 ? '单抽' : '十连'} 结果尚未确认，请点击同样的抽取按钮重试。`);
+  if (request && request.count !== count) throw new Error(`上次${request.count === 100 ? '购盒' : request.count === 10 ? '购包' : '单张购买'}结果尚未确认，请先确认上次购买。`);
   if (!request) {
     const config = online.state!.economy!.gachaConfig;
     request = { count, revision: online.state!.economy!.revision, requestId: crypto.randomUUID(), ...(config ? { configRevision: config.revision } : {}) };
@@ -124,7 +125,7 @@ async function drawOnline(count: 1 | 10): Promise<{ ok: boolean; cards: DrawnCar
     if (session !== currentOnlineSession() || online.user?.id !== userId || !hasCurrentOnlineState()) throw new Error('抽卡结果保存在原账号，请切回该账号查看。');
     if (!Array.isArray(result.cards) || result.cards.length !== count || result.cards.some(card => !card || typeof card.cardId !== 'string' || typeof card.key !== 'string')) throw new Error('暂时无法确认抽卡结果，请重试同样的抽取按钮。');
     applyEconomy(result.economy, session, userId);
-    if (result.cards.some(card => !CARDS.some(known => known.id === card.cardId))) await refreshCardCatalog().catch(() => {});
+    if (result.cards.some(card => !CARDS.some(known => known.id === card.cardId))) await refreshCardCatalog({ afterMutation: true }).catch(() => {});
     if (session !== currentOnlineSession() || online.user?.id !== userId) throw new Error('抽卡结果保存在原账号，请切回该账号查看。');
     try { localStorage.removeItem(key); } catch { throw new Error('抽卡已完成但本机确认记录无法保存，请刷新后重试。'); }
     pendingDrawCount.value = null;
@@ -139,8 +140,8 @@ async function drawOnline(count: 1 | 10): Promise<{ ok: boolean; cards: DrawnCar
     throw error;
   }
 }
-export async function drawCards(count: 1 | 10): Promise<{ ok: boolean; cards: DrawnCard[]; error?: string }> {
-  if (count !== 1 && count !== 10) return failed(new Error('请选择单抽或十连。'));
+export async function drawCards(count: DrawCount): Promise<{ ok: boolean; cards: DrawnCard[]; error?: string }> {
+  if (count !== 1 && count !== 10 && count !== 100) return failed(new Error('请选择购买一包或一盒。'));
   if (busy.value) return failed(new Error('正在开包，请稍候。'));
   busy.value = true;
   try {
@@ -152,7 +153,7 @@ export async function drawCards(count: 1 | 10): Promise<{ ok: boolean; cards: Dr
       const gross = readPitcoins(localStorage);
       walletCoins.value = gross;
       updateLocal(current);
-      const { next, batch } = prepareDraw(current, count, LOCAL_CARDS, localWallet(gross), Math.random, Date.now(), crypto.randomUUID());
+      const { next, batch } = prepareDraw(current, count, LOCAL_DRAWABLE_CARDS, localWallet(gross), Math.random, Date.now(), crypto.randomUUID());
       try { localStorage.setItem(GACHA_KEY, JSON.stringify(next)); } catch { throw new Error('无法保存抽卡记录，本次未扣除 Pitcoins。请检查本地存储空间。'); }
       updateLocal(next);
       return { ok: true, cards: batch.cards };

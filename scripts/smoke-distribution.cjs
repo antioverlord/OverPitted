@@ -98,15 +98,17 @@ function audit() {
     assert.equal(forbiddenCode.test(text) || localPaths.some(local => text.includes(local)), false, 'player bundle excludes backend/admin code and local build paths: ' + path);
   }
   const sourceAssets = JSON.parse(readFileSync('src/data/topps-cards.json', 'utf8'));
+  const manifest = JSON.parse(readFileSync('dist-desktop/card-assets-manifest.json', 'utf8'));
+  const faces = new Map(manifest.files.map(file => ['/cards/' + file.path, file]));
   for (const card of sourceAssets) {
-    const source = readFileSync(join('public', card.image));
     const deployed = readFileSync(join(archive, 'dist', card.image));
-    assert.equal(createHash('sha256').update(deployed).digest('hex'), createHash('sha256').update(source).digest('hex'), 'deployed real face is unchanged: ' + card.id);
+    assert.ok(deployed.length <= statSync(join('public', card.image)).size);
+    assert.equal(createHash('sha256').update(deployed).digest('hex'), faces.get(card.image).sha256, 'desktop face hash: ' + card.id);
   }
   report.clientConfig = JSON.parse(readFileSync(join(archive, 'dist', 'client-config.json'), 'utf8'));
   report.onlineConfigured = !!report.clientConfig.serverUrl;
   report.files = { outer, asar: inner };
-  report.checks.push({ audit: 'outer runtime and ASAR allowlist, legal notices, no admin/server/development code or local paths', runtimeFiles: outer.length, asarFiles: inner.length, unchangedFaces: sourceAssets.length });
+  report.checks.push({ audit: 'outer runtime and ASAR allowlist, legal notices, no admin/server/development code or local paths', runtimeFiles: outer.length, asarFiles: inner.length, verifiedFaces: sourceAssets.length });
 }
 app.on('browser-window-created', (_event, win) => {
   win.show = () => win.showInactive();
@@ -134,6 +136,13 @@ app.on('browser-window-created', (_event, win) => {
       assert.deepEqual(nav, ['新闻', '日程', '数据', '介绍', '直播', '实时', '预测', '抽卡', '排名', '设置']);
       assert.equal(await js("new URL(document.querySelector('.logo img').src).pathname"), '/branding/overpitted-tire.svg');
       await wait("!!document.querySelector('.logo img')?.naturalWidth");
+      const fonts = await js(`Promise.all(['Noto Sans SC','Formula1'].flatMap((family,i) =>
+        (i ? [400,700,900] : [400,800,900]).map(async weight => {
+          const loaded = await document.fonts.load(weight + ' 16px "' + family + '"', i ? 'F1 2026' : '新闻图鉴抽卡');
+          return {family, weight, loaded: loaded.length > 0 && loaded.every(face => face.status === 'loaded')};
+        })))`);
+      assert.ok(fonts.every(face => face.loaded), JSON.stringify(fonts));
+      report.checks.push({ fonts });
       if (initialF1Cache) {
         await win.loadURL('ovp://app/?page=data&tab=races&race=abu-dhabi');
         await ready();
@@ -186,24 +195,31 @@ app.on('browser-window-created', (_event, win) => {
       await wait("!!document.querySelector('[data-testid=gacha-draw-one]')");
       await click('[data-testid=gacha-collection]');
       const count = JSON.parse(readFileSync('src/data/topps-cards.json', 'utf8')).length;
-      await wait(`document.querySelectorAll('.album-card').length===${count}`);
+      await wait(`document.querySelectorAll('.album-card').length===60 && document.querySelector('.collection-heading').dataset.total==='${count}'`);
+      assert.equal(await js("Number(document.querySelector('.collection-pagination').dataset.pages)"), Math.ceil(count / 60));
+      await click('[data-testid=gacha-page-next]');
+      await wait("document.querySelector('.collection-pagination').dataset.page==='2' && document.querySelectorAll('.album-card img').length===60");
       const broken = await js("Promise.all([...document.querySelectorAll('.album-card img')].map(async e=>{const i=new Image();i.src=e.src;try{await i.decode();return null}catch{return e.src}})).then(a=>a.filter(Boolean))");
-      assert.deepEqual(broken, [], 'every deployed card face decodes from ASAR');
+      assert.deepEqual(broken, [], 'second page faces decode from ASAR');
       writeFileSync(join(out, 'collection.jpg'), (await win.webContents.capturePage()).toJPEG(78));
       await click('.page-tabs [role=tab]:first-child');
       await js('void (Math.random=()=>.9)');
       await click('[data-testid=gacha-draw-one]');
+      await wait("document.querySelector('dialog')?.dataset.phase==='sealed'");
+      await js(`(() => {const tear = document.querySelector('[data-testid=gacha-tear-pack]');
+        for(let i=0;i<4;i++) tear.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));})()`);
       await wait("document.querySelector('dialog')?.dataset.phase==='ready'");
-      await click('[data-testid=gacha-reveal-all]');
-      await wait("document.querySelectorAll('.reveal-card.settled').length===1");
+      await js("document.querySelectorAll('.reveal-card').forEach(card => card.click())");
+      await wait("document.querySelectorAll('.reveal-card.settled').length===10");
+      await click('[data-testid=gacha-finish]');
       const save = await js("JSON.parse(localStorage.getItem('overpitted.gacha.v1'))");
-      assert.equal(save.totalDraws, 1);
-      assert.equal(save.localSpent, 160);
-      assert.equal(save.history[0].economy, 'fixed-v1');
+      assert.equal(save.totalDraws, 10);
+      assert.equal(save.localSpent, 300);
+      assert.equal(save.history[0].economy, 'fixed-v2');
       await win.loadURL('ovp://app/?page=gacha');
       await ready();
       assert.deepEqual(await js("JSON.parse(localStorage.getItem('overpitted.gacha.v1'))"), save, 'player ASAR retains collection and spending after reload');
-      report.checks.push({ gacha: 'all real faces decode and a secure draw persists after reload', cards: count });
+      report.checks.push({ gacha: 'pagination, image decoding and pack persistence after reload', cards: count });
       assert.equal(resolve(process.env.OVP_CACHE_DIR), resolve(app.getPath('userData'), 'cache'), 'network cache resolves inside the isolated user profile');
       assert.equal(existsSync(join(target, '.cache')), false, 'running the player ASAR never creates a cache in the published folder');
       report.cache = { path: process.env.OVP_CACHE_DIR, userData: app.getPath('userData'), targetCacheAbsent: true };

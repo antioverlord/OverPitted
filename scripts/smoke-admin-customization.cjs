@@ -122,23 +122,24 @@ app.whenReady().then(async () => {
 
     target = adminWindow; await click('.admin-tabs button', '抽卡规则');
     await wait(`document.querySelector('.gacha-settings fieldset') && !document.querySelector('.gacha-settings fieldset').disabled`);
-    await fill('.rates-grid label:nth-child(1) input', '79'); await fill('.rates-grid label:nth-child(2) input', '13');
-    await fill('.pity-grid label:nth-child(1) input', '12'); await fill('.pity-grid label:nth-child(2) input', '34');
+    for (const [index, rate] of ['79', '2.5', '13', '5', '0.4', '0.1'].entries()) await fill(`.rates-grid label:nth-child(${index + 1}) input`, rate);
+    assert.equal(await js("!!document.querySelector('.pity-grid')"), false);
     await click('.gacha-settings button', '保存配置');
     await wait(`document.querySelector('.gacha-settings .message')?.textContent.includes('抽卡配置已保存')`);
     let config = await request('/gacha/config');
-    assert.equal(config.rates.common, 79); assert.equal(config.rates.rare, 13); assert.equal(config.pity.skin, 12); assert.equal(config.pity.legendary, 34);
+    assert.equal(config.rates.common, 79); assert.equal(config.rates.rare, 13); assert.equal(Object.hasOwn(config, 'pity'), false);
     await click('.gacha-settings button', '刷新配置');
-    await wait(`!document.querySelector('.gacha-settings fieldset').disabled && document.querySelector('.pity-grid label:nth-child(2) input').value==='34'`);
+    await wait(`!document.querySelector('.gacha-settings fieldset').disabled && document.querySelector('.rates-grid label:nth-child(3) input').value==='13'`);
     await shot('03-gacha-rules');
     const player = await request('/register', 'POST', { name: '定制功能测试玩家', password: 'isolated-player-password' }, undefined);
     target = playerWindow; await js(`localStorage.setItem('overpitted.session:'+location.origin,${JSON.stringify(player.token)})`);
     await target.loadURL(base + '/?page=gacha');
-    await wait(`document.querySelector('[data-pity="skin"]')?.textContent.includes('/ 12') && document.querySelector('[data-pity="legendary"]')?.textContent.includes('/ 34')`);
+    await wait(`!!document.querySelector('[data-testid="gacha-rules"]')`);
+    assert.equal(await js("!!document.querySelector('[data-pity]')"), false);
     await click('[data-testid="gacha-rules"]');
     await wait(`document.querySelector('.rules-body')?.textContent.includes('79%') && document.querySelector('.rules-body')?.textContent.includes('使用服务器当前配置')`);
     await shot('04-player-gacha-rules');
-    checks.push('admin edits and reloads probabilities and independent pity; signed-in player sees server values');
+    checks.push('admin edits and reloads probabilities; signed-in player sees server values without guarantee controls');
 
     target = adminWindow; await click('.admin-tabs button', '比赛管理');
     await fill('.round-fields label:nth-child(1) input', '活动日倍数 · 隔离界面测试');

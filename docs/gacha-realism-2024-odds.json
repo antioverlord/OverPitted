@@ -1,0 +1,390 @@
+{
+  "policyId": "chrome-hobby-2024-v1",
+  "setName": "2024 Topps Chrome Formula 1",
+  "cardsPerPack": 8,
+  "oddsColumn": "5807 - FOR-CHROME 2024 HOBBY DISTRIBUTOR",
+  "oddsUrl": "https://cdn.shopify.com/s/files/1/0662/9749/5709/files/2024ToppsChromeFormula1Odds.pdf",
+  "oddsOriginalUrl": "https://www.topps.com/media/pdf/odds/2024ToppsChromeFormula1Odds.pdf",
+  "oddsSha256": "5e6b720cf6ac7d93f26eb9d0de747b847a86f77b7e043264cba75d0295707bc3",
+  "productUrl": "https://www.topps.com/products/2024-topps-chrome-formula-1-hobby-box",
+  "classificationSourceUrl": "https://ripped.topps.com/2024-topps-chrome-formula-1-checklist-spotlight-product/",
+  "retrievedAt": "2026-12-08",
+  "method": "Every non-empty 5807 Hobby leaf row contributes 100/(8*packsPerHit) percent to its digital tier; common is the remainder. Other product columns excluded. Largest-remainder rounding to 0.01 percent. This is a mixed digital-pool calibration, not official probabilities for every included product.",
+  "rows": [
+    {
+      "label": "BASE CARDS REFRACTOR",
+      "packsPerHit": 3,
+      "page": 1
+    },
+    {
+      "label": "BASE CARDS CHECKER FLAG",
+      "packsPerHit": 12,
+      "page": 1
+    },
+    {
+      "label": "BASE CARDS MINI DIAMOND",
+      "packsPerHit": 16,
+      "page": 1
+    },
+    {
+      "label": "BASE CARDS FUCHSIA LAVA",
+      "packsPerHit": 22,
+      "page": 1
+    },
+    {
+      "label": "BASE CARDS PURPLE CHECKER FLAG",
+      "packsPerHit": 15,
+      "page": 1
+    },
+    {
+      "label": "BASE CARDS AQUA SONAR",
+      "packsPerHit": 32,
+      "page": 1
+    },
+    {
+      "label": "BASE CARDS GREEN REFRACTOR",
+      "packsPerHit": 29,
+      "page": 1
+    },
+    {
+      "label": "BASE CARDS PINK REFRACTOR",
+      "packsPerHit": 38,
+      "page": 1
+    },
+    {
+      "label": "BASE CARDS PURPLE GREEN REFRACTOR",
+      "packsPerHit": 6,
+      "page": 1
+    },
+    {
+      "label": "BASE CARDS GOLD REFRACTOR",
+      "packsPerHit": 57,
+      "page": 1
+    },
+    {
+      "label": "BASE CARDS GOLD CHECKER FLAG",
+      "packsPerHit": 57,
+      "page": 1
+    },
+    {
+      "label": "BASE CARDS GOLD PURPLE REFRACTOR",
+      "packsPerHit": 24,
+      "page": 1
+    },
+    {
+      "label": "BASE CARDS ORANGE REFRACTOR",
+      "packsPerHit": 113,
+      "page": 1
+    },
+    {
+      "label": "BASE CARDS ORANGE CHECKER FLAG",
+      "packsPerHit": 113,
+      "page": 1
+    },
+    {
+      "label": "BASE CARDS ORANGE RED REFRACTOR",
+      "packsPerHit": 37,
+      "page": 1
+    },
+    {
+      "label": "BASE CARDS BLACK REFRACTOR",
+      "packsPerHit": 281,
+      "page": 1
+    },
+    {
+      "label": "BASE CARDS RED REFRACTOR",
+      "packsPerHit": 560,
+      "page": 1
+    },
+    {
+      "label": "BASE CARDS RED CHECKER FLAG",
+      "packsPerHit": 560,
+      "page": 1
+    },
+    {
+      "label": "BASE CARDS RED GREEN REFRACTOR",
+      "packsPerHit": 72,
+      "page": 1
+    },
+    {
+      "label": "BASE CARDS SUPERFRACTOR",
+      "packsPerHit": 2765,
+      "page": 1
+    },
+    {
+      "label": "BASE CARDS PRINTING PLATES",
+      "packsPerHit": 701,
+      "page": 1
+    },
+    {
+      "label": "1954 TOPPS",
+      "packsPerHit": 3,
+      "page": 1
+    },
+    {
+      "label": "1954 TOPPS GREEN REFRACTOR",
+      "packsPerHit": 271,
+      "page": 1
+    },
+    {
+      "label": "1954 TOPPS GOLD REFRACTOR",
+      "packsPerHit": 536,
+      "page": 1
+    },
+    {
+      "label": "1954 TOPPS ORANGE REFRACTOR",
+      "packsPerHit": 1071,
+      "page": 1
+    },
+    {
+      "label": "1954 TOPPS RED REFRACTOR",
+      "packsPerHit": 5364,
+      "page": 1
+    },
+    {
+      "label": "1954 TOPPS SUPERFRACTOR",
+      "packsPerHit": 26818,
+      "page": 1
+    },
+    {
+      "label": "RE-CHARGED",
+      "packsPerHit": 6,
+      "page": 1
+    },
+    {
+      "label": "RE-CHARGED GREEN REFRACTOR",
+      "packsPerHit": 406,
+      "page": 2
+    },
+    {
+      "label": "RE-CHARGED GOLD REFRACTOR",
+      "packsPerHit": 802,
+      "page": 2
+    },
+    {
+      "label": "RE-CHARGED ORANGE REFRACTOR",
+      "packsPerHit": 1606,
+      "page": 2
+    },
+    {
+      "label": "RE-CHARGED RED REFRACTOR",
+      "packsPerHit": 8006,
+      "page": 2
+    },
+    {
+      "label": "RE-CHARGED SUPERFRACTOR",
+      "packsPerHit": 41258,
+      "page": 2
+    },
+    {
+      "label": "SPEED DEMONS",
+      "packsPerHit": 5,
+      "page": 2
+    },
+    {
+      "label": "SPEED DEMONS GREEN REFRACTOR",
+      "packsPerHit": 325,
+      "page": 2
+    },
+    {
+      "label": "SPEED DEMONS GOLD REFRACTOR",
+      "packsPerHit": 642,
+      "page": 2
+    },
+    {
+      "label": "SPEED DEMONS ORANGE REFRACTOR",
+      "packsPerHit": 1284,
+      "page": 2
+    },
+    {
+      "label": "SPEED DEMONS RED REFRACTOR",
+      "packsPerHit": 6463,
+      "page": 2
+    },
+    {
+      "label": "SPEED DEMONS SUPERFRACTOR",
+      "packsPerHit": 31551,
+      "page": 2
+    },
+    {
+      "label": "HELMET COLLECTION",
+      "packsPerHit": 8,
+      "page": 2
+    },
+    {
+      "label": "HELMET COLLECTION GREEN REFRACTOR",
+      "packsPerHit": 541,
+      "page": 2
+    },
+    {
+      "label": "HELMET COLLECTION GOLD REFRACTOR",
+      "packsPerHit": 1071,
+      "page": 2
+    },
+    {
+      "label": "HELMET COLLECTION ORANGE REFRACTOR",
+      "packsPerHit": 2137,
+      "page": 2
+    },
+    {
+      "label": "HELMET COLLECTION RED REFRACTOR",
+      "packsPerHit": 10728,
+      "page": 2
+    },
+    {
+      "label": "HELMET COLLECTION SUPERFRACTOR",
+      "packsPerHit": 53636,
+      "page": 2
+    },
+    {
+      "label": "CAMBER",
+      "packsPerHit": 11,
+      "page": 2
+    },
+    {
+      "label": "CAMBER GREEN REFRACTOR",
+      "packsPerHit": 811,
+      "page": 2
+    },
+    {
+      "label": "CAMBER GOLD REFRACTOR",
+      "packsPerHit": 1606,
+      "page": 2
+    },
+    {
+      "label": "CAMBER ORANGE REFRACTOR",
+      "packsPerHit": 3212,
+      "page": 2
+    },
+    {
+      "label": "CAMBER RED REFRACTOR",
+      "packsPerHit": 15776,
+      "page": 2
+    },
+    {
+      "label": "CAMBER SUPERFRACTOR",
+      "packsPerHit": 76622,
+      "page": 2
+    },
+    {
+      "label": "INSIDE TRAX",
+      "packsPerHit": 432,
+      "page": 2
+    },
+    {
+      "label": "FUTURO",
+      "packsPerHit": 289,
+      "page": 2
+    },
+    {
+      "label": "F1 ARMOUR",
+      "packsPerHit": 802,
+      "page": 2
+    },
+    {
+      "label": "TURN UP THE LIGHTS",
+      "packsPerHit": 289,
+      "page": 2
+    },
+    {
+      "label": "THE GRID",
+      "packsPerHit": 1442,
+      "page": 2
+    },
+    {
+      "label": "ULTRASONIC",
+      "packsPerHit": 720,
+      "page": 2
+    },
+    {
+      "label": "CHROME AUTOGRAPHS",
+      "packsPerHit": 37,
+      "page": 2
+    },
+    {
+      "label": "CHROME AUTOGRAPHS GREEN REFRACTOR",
+      "packsPerHit": 195,
+      "page": 2
+    },
+    {
+      "label": "CHROME AUTOGRAPHS GOLD REFRACTOR",
+      "packsPerHit": 372,
+      "page": 2
+    },
+    {
+      "label": "CHROME AUTOGRAPHS ORANGE REFRACTOR",
+      "packsPerHit": 695,
+      "page": 2
+    },
+    {
+      "label": "CHROME AUTOGRAPHS RED REFRACTOR",
+      "packsPerHit": 2567,
+      "page": 2
+    },
+    {
+      "label": "CHROME AUTOGRAPHS SUPERFRACTOR REFRACTOR",
+      "packsPerHit": 12771,
+      "page": 3
+    },
+    {
+      "label": "1954 TOPPS SIGNATURES",
+      "packsPerHit": 644,
+      "page": 3
+    },
+    {
+      "label": "1954 TOPPS SIGNATURES ORANGE REFRACTOR",
+      "packsPerHit": 1156,
+      "page": 3
+    },
+    {
+      "label": "1954 TOPPS SIGNATURES RED REFRACTOR",
+      "packsPerHit": 3649,
+      "page": 3
+    },
+    {
+      "label": "1954 TOPPS SIGNATURES SUPERFRACTOR REFRACTOR",
+      "packsPerHit": 17879,
+      "page": 3
+    },
+    {
+      "label": "FUTURO CHROME AUTOGRAPHS",
+      "packsPerHit": 1097,
+      "page": 3
+    },
+    {
+      "label": "FUTURO CHROME AUTOGRAPHS ORANGE REFRACTOR",
+      "packsPerHit": 2190,
+      "page": 3
+    },
+    {
+      "label": "FUTURO CHROME AUTOGRAPHS RED REFRACTOR",
+      "packsPerHit": 10946,
+      "page": 3
+    },
+    {
+      "label": "FUTURO CHROME AUTOGRAPHS SUPERFRACTOR",
+      "packsPerHit": 53636,
+      "page": 3
+    },
+    {
+      "label": "CIRCUIT MASTERS SIGNATURES",
+      "packsPerHit": 3439,
+      "page": 3
+    },
+    {
+      "label": "CIRCUIT MASTERS SIGNATURES ORANGE REFRACTOR",
+      "packsPerHit": 4361,
+      "page": 3
+    },
+    {
+      "label": "CIRCUIT MASTERS SIGNATURES RED REFRACTOR",
+      "packsPerHit": 6386,
+      "page": 3
+    },
+    {
+      "label": "CIRCUIT MASTERS SIGNATURES SUPERFRACTOR",
+      "packsPerHit": 31551,
+      "page": 3
+    }
+  ]
+}

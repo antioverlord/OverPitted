@@ -1,6 +1,6 @@
 # OverPitted 服务器（在线预测 / 排名 / 后台）
 
-当前源码包含玩家 Pitcoins 管理、服务端在线抽卡、卡池编辑与上传、预测封面/题图/选项图编辑；本地未发布更新增加日程与车手/车队图片管理、抽卡概率与保底配置、整场与单题积分倍数。后台操作、数据迁移和接口见 [玩家资产与图片管理](../docs/server-assets.md)。
+1.1.8 包含玩家 Pitcoins 管理、服务端在线抽卡、卡池编辑与上传、预测封面/题图/选项图编辑、日程与车手/车队图片管理、抽卡概率配置、整场与单题积分倍数。抽卡价格为一包 10 张 300 Pitcoins、一盒 10 包 3000 Pitcoins。后台操作、数据迁移和接口见 [玩家资产与图片管理](../docs/server-assets.md)。
 
 零框架依赖：只用 Node 内置 `http` + `cheerio`（抓官网）。数据存 `server-data/game.json`，带 `.bak` 备份与原子写。
 
@@ -16,13 +16,15 @@ node server/start.mjs # 默认 http://127.0.0.1:5185
 
 ## 部署到 Ubuntu
 
-本地执行 `pnpm pack:server`，上传 `release/server/overpitted-ubuntu.tar.gz`。部署包只含服务端与已构建网页，不含 Windows 客户端、开发依赖、密钥或账号数据；打包命令会检查 1.2 GB 上限。
+本地执行 `pnpm pack:server`，上传 `release/server/overpitted-ubuntu.tar.gz` 及对应 `.sha256` 校验文件。部署包包含服务端、已构建网页、卡图清单与部署文档，默认不带卡图。首次部署同时上传独立完整卡图包，并解压到同一新目录；已有服务器升级自动保留旧卡图，新增图片可用增量包更新。完整流程见 [卡图资源包](../docs/card-assets.md)。Windows 客户端、开发依赖、密钥或账号数据不在服务包内。
 
 在服务器解压后的目录运行 `sudo bash server/deploy/install.sh`。脚本安装 Node.js 24 和 rsync，创建服务用户，把程序放到 `/opt/overpitted`、数据放到 `/var/lib/overpitted`，注册开机自启和异常重启，并检查 `/api/health`。默认监听 `127.0.0.1:5185`，通过 SSH 隧道测试。脚本不会更改防火墙或云安全组。
 
 已有解析正确的域名、可用的 80/443 端口后，可运行 `sudo bash server/deploy/install.sh ovp.example.com your@email.example` 配置 Nginx 和 HTTPS。中国内地服务器的正式网站域名需完成适用的备案流程。
 
 上传、测试、备份和后续配置见 [Ubuntu 部署步骤](../docs/ubuntu-deploy.md)。
+
+卡图保存在 `/var/lib/overpitted/cards`，`/cards/*` 优先读取持久图库并兼容旧 `dist/cards`。自定义运行目录可设 `OVP_CARD_ASSETS_DIR`。升级前会按 SHA256 校验资源，缺图时补齐资源包后再安装。
 
 ## 接口
 
@@ -61,7 +63,7 @@ node server/start.mjs # 默认 http://127.0.0.1:5185
 
 数据库只保存兑换码摘要和末四位提示，完整兑换码仅在创建时返回一次。管理员需在创建成功后保存该码用于分发。玩家每个账号每码只能领取一次；停用、过期、总次数已用尽和重复领取均不增加余额。每分钟每账号最多尝试 10 次、每个来源地址最多尝试 20 次。
 
-兑换奖励在独立 `redemptions` 账本中累计。`/api/state.redemptionCoins` 为当前账号累计兑换总额，`redemptions` 为最近 20 次记录 `{id, codeId, label, amount, at}`；匿名请求返回 `0` 和空数组。兑换不改变 `points`、预测答题积分或排行榜；当前 1.1.5 构建中兑换奖励同步计入服务端在线余额，返回的 `economy` 包含可用余额、收藏和抽卡记录，同一账号多设备共享。
+兑换奖励在独立 `redemptions` 账本中累计。`/api/state.redemptionCoins` 为当前账号累计兑换总额，`redemptions` 为最近 20 次记录 `{id, codeId, label, amount, at}`；匿名请求返回 `0` 和空数组。兑换不改变 `points`、预测答题积分或排行榜；奖励同步计入服务端在线余额，返回的 `economy` 包含可用余额、收藏和抽卡记录，同一账号多设备共享。
 
 领取、总次数检查和奖励使用同一次写入事务，存盘失败不会消耗兑换次数或增加奖励。旧版数据库首次写入时补充兑换账本，已有账号、预测和赛果保持不变。
 
@@ -90,4 +92,4 @@ crontab -e
 
 客户端启动时读取随包 `client-config.json` 并自动连接；玩家只需注册或登录。客户端没有管理导航、管理员表单或服务器地址输入框，旧版手动保存的地址不会覆盖随包配置。你在浏览器进入 `/?page=admin` 管理，接口仍会校验管理员密钥。
 
-公网 HTTPS 入口验证成功后，在本地执行 `pnpm client:server https://你的域名` 再打包客户端。服务器已经允许 `ovp://app` 源。当前尚未配置正式公网入口时，客户端连接配置为空，不应分发给玩家。
+公网 HTTPS 入口验证成功后，在本地执行 `pnpm client:server https://你的域名` 再打包客户端。服务器已经允许 `ovp://app` 源。连接配置为空的客户端可使用本地功能；注册、在线资产、胡闹预测和兑换需要已验证的服务端入口。

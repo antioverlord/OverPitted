@@ -1,0 +1,74 @@
+/* Layered foil and pointer glare, inspired by Simey and linxiang-webcraft's CodePen studies.
+   All textures are local CSS gradients; no remote images, timers or idle tilt animations. */
+.card-face {
+  --holo-rotate-x: 0deg;
+  --holo-rotate-y: 0deg;
+  --holo-pointer-x: 50%;
+  --holo-pointer-y: 50%;
+  --holo-background-x: 50%;
+  --holo-background-y: 50%;
+  --holo-intensity: 0;
+  --holo-distance: 0;
+  --holo-idle: .1;
+  --holo-gain: .32;
+  --holo-color: #778798;
+  --holo-spectrum: repeating-linear-gradient(-33deg, #659bbd 6%, #a5e4f5 12%, #4a71b7 18%, #b5d4ed 24%, #8acde3 30%, #659bbd 36%);
+  border-radius: var(--card-face-radius, 6px);
+}
+.card-face-rotator { position: relative; display: block; width: 100%; height: 100%; border-radius: inherit; overflow: hidden; transform-origin: center; }
+.card-face.holo-interactive { perspective: 900px; }
+.card-face.holo-interactive .card-face-rotator {
+  transform: rotateX(var(--holo-rotate-x)) rotateY(var(--holo-rotate-y));
+  box-shadow: 0 12px 32px #0003, 0 0 0 1px color-mix(in srgb, var(--holo-color) 35%, transparent);
+}
+.card-face.holo-tracking .card-face-rotator { will-change: transform; }
+.card-face-material { position: absolute; display: block; overflow: hidden; border-radius: 2%; pointer-events: none; }
+.card-material-shine, .card-material-texture, .card-material-glare { position: absolute; inset: 0; display: block; pointer-events: none; }
+.card-material-shine {
+  background-image: var(--holo-spectrum),
+    repeating-linear-gradient(133deg, #10172b80 0%, #9aaebc 2.5%, #4c6c8a 5%, #b5cad6 7.5%, #10172b80 10%, #10172b80 15%),
+    radial-gradient(farthest-corner circle at var(--holo-pointer-x) var(--holo-pointer-y), #b5f7f6 0%, #b9a5e4 40%, #ffc0d7 70%, #182342 100%);
+  background-size: 1100% 1100%, 600% 600%, 200% 200%;
+  background-position: var(--holo-background-x) var(--holo-background-y);
+  background-blend-mode: luminosity, soft-light, normal;
+  mix-blend-mode: color-dodge;
+  opacity: calc(var(--holo-idle) + var(--holo-intensity) * var(--holo-gain));
+  filter: brightness(calc(.5 + var(--holo-distance) * .2)) contrast(1.4) saturate(1.15);
+}
+.card-material-texture {
+  background-image: repeating-linear-gradient(0deg, #e4a8f5 6%, #f9ad9e 12%, #ffeba5 18%, #c0f9b7 24%, #a3f0f8 30%, #acb3fc 36%, #e4a8f5 42%),
+    repeating-linear-gradient(133deg, #0e152e 0%, #9aaebc 3.8%, #b2dde0 4.5%, #9aaebc 5.2%, #0e152e 10%, #0e152e 12%);
+  background-size: 200% 700%, 300% 100%;
+  background-position: 0% var(--holo-background-y), var(--holo-background-x) var(--holo-background-y);
+  background-blend-mode: hue, normal;
+  mix-blend-mode: soft-light;
+  opacity: calc(var(--holo-idle) * .5 + var(--holo-intensity) * var(--holo-gain) * .6);
+}
+.card-material-glare {
+  background: radial-gradient(farthest-corner circle at var(--holo-pointer-x) var(--holo-pointer-y), #ffffffb8 0%, #fff3 25%, #0006 80%, #000 120%);
+  mix-blend-mode: soft-light;
+  opacity: calc(var(--holo-intensity) * (.24 + var(--holo-distance) * .36));
+}
+.card-face[data-rarity="common"] { --holo-idle: 0; --holo-gain: 0; }
+.card-face[data-rarity="rare"] { --holo-color: #438cde; --holo-idle: .06; --holo-gain: .16; }
+.card-face[data-rarity="epic"] {
+  --holo-color: #a668d8; --holo-idle: .075; --holo-gain: .21;
+  --holo-spectrum: repeating-linear-gradient(-33deg, #7552ae 6%, #c896f3 12%, #758edb 18%, #b6edec 24%, #d794dc 30%, #7552ae 36%);
+}
+.card-face[data-rarity="uncommon"] {
+  --holo-color: #d5a852; --holo-idle: .1; --holo-gain: .27;
+  --holo-spectrum: repeating-linear-gradient(-33deg, #cc5950 6%, #748bdb 12%, #439e99 18%, #438f4e 24%, #c668db 30%, #cc5950 36%);
+}
+.card-face[data-rarity="skin"] {
+  --holo-color: #da729d; --holo-idle: .09; --holo-gain: .24;
+  --holo-spectrum: repeating-linear-gradient(-33deg, #be6a89 6%, #f0ccac 12%, #ac81bd 18%, #f4b8d2 24%, #94c7d9 30%, #be6a89 36%);
+}
+.card-face[data-rarity="legendary"] {
+  --holo-color: #d7a444; --holo-idle: .1; --holo-gain: .3;
+  --holo-spectrum: repeating-linear-gradient(-33deg, #ac7130 6%, #ffe4a0 12%, #a3d9bd 18%, #d9b4ec 24%, #fff2b5 30%, #ac7130 36%);
+}
+.card-face.is-subdued .card-face-material { opacity: .4; }
+@media (prefers-reduced-motion: reduce) {
+  .card-face.holo-interactive .card-face-rotator { transform: none; }
+  .card-material-glare { opacity: 0; }
+}

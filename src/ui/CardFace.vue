@@ -2,6 +2,9 @@
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import type { CollectibleCard } from '../data/gacha';
 import effectsCatalog from '../data/card-effects.json';
+import { reducedMotion } from '../stores/env';
+import { useCardHolo } from './use-card-holo';
+import './card-holo.css';
 
 interface FaceEffects { width: number; height: number; imageVersion?: string; signatureMask?: string; signatureVersion?: string; signatureBox?: [number, number, number, number] }
 const props = withDefaults(defineProps<{
@@ -11,8 +14,9 @@ const props = withDefaults(defineProps<{
   effectsActive?: boolean;
   subdued?: boolean;
   animated?: boolean;
+  interactive?: boolean;
   presentation?: 'native' | 'portrait';
-}>(), { loading: 'lazy', effectsActive: true, subdued: false, animated: true, presentation: 'native' });
+}>(), { loading: 'lazy', effectsActive: true, subdued: false, animated: true, interactive: false, presentation: 'native' });
 const emit = defineEmits<{ load: [event: Event]; error: [event: Event] }>();
 const host = ref<HTMLElement>();
 const loaded = ref(false);
@@ -32,6 +36,19 @@ const foil = computed(() => props.card.rarity === 'uncommon');
 const signature = computed(() => !!metadata.value?.signatureMask);
 const showEffects = computed(() => props.effectsActive && loaded.value && (foil.value || signature.value));
 const paused = computed(() => !props.animated || !visible.value || !documentVisible.value);
+const interactionEnabled = computed(() => props.interactive && props.effectsActive && props.animated && loaded.value && visible.value && documentVisible.value && !props.subdued);
+const { reset: resetHolo } = useCardHolo(host, interactionEnabled, reducedMotion);
+const showMaterial = computed(() => props.effectsActive && loaded.value && (props.card.rarity !== 'common' || props.interactive));
+const showTexture = computed(() => props.card.rarity === 'rare' || props.card.rarity === 'epic');
+const materialStyle = computed(() => {
+  const planeWidth = portraitTurned.value ? hostSize.value.height : hostSize.value.width;
+  const planeHeight = portraitTurned.value ? hostSize.value.width : hostSize.value.height;
+  const scale = Math.min(planeWidth / width.value, planeHeight / height.value);
+  const paintWidth = width.value * scale;
+  const paintHeight = height.value * scale;
+  return { width: `${paintWidth}px`, height: `${paintHeight}px`, left: `${(planeWidth - paintWidth) / 2}px`, top: `${(planeHeight - paintHeight) / 2}px` };
+});
+watch(() => props.card.id, resetHolo);
 const id = `face-${useId().replace(/[^a-z0-9_-]/gi, '')}`;
 const signatureBounds = computed(() => {
   const [x, y, w, h] = metadata.value?.signatureBox ?? [0, 0, width.value, height.value];
@@ -51,18 +68,18 @@ let observer: IntersectionObserver | undefined;
 let sizeObserver: ResizeObserver | undefined;
 let mounted = false;
 function measureHost() {
-  if (host.value && portraitTurned.value) hostSize.value = { width: host.value.clientWidth, height: host.value.clientHeight };
+  if (host.value) hostSize.value = { width: host.value.clientWidth, height: host.value.clientHeight };
 }
 function observePortraitSize() {
   sizeObserver?.disconnect(); sizeObserver = undefined;
   window.removeEventListener('resize', measureHost);
   hostSize.value = { width: 0, height: 0 };
-  if (!mounted || !portraitTurned.value || !host.value) return;
+  if (!mounted || !host.value) return;
   measureHost();
   if (typeof ResizeObserver !== 'undefined') {
     sizeObserver = new ResizeObserver(entries => {
       const entry = entries.find(value => value.target === host.value);
-      if (entry && portraitTurned.value) hostSize.value = { width: entry.contentRect.width, height: entry.contentRect.height };
+      if (entry) hostSize.value = { width: entry.contentRect.width, height: entry.contentRect.height };
     });
     sizeObserver.observe(host.value);
   } else window.addEventListener('resize', measureHost);
@@ -89,9 +106,13 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <span ref="host" class="card-face" :class="{ 'has-foil': foil, 'has-signature': signature, 'effects-paused': paused, 'is-subdued': subdued, 'portrait-turned': portraitTurned }" :data-presentation="presentation" :data-turned="portraitTurned">
+  <span ref="host" class="card-face" :class="{ 'has-foil': foil, 'has-signature': signature, 'effects-paused': paused, 'is-subdued': subdued, 'portrait-turned': portraitTurned, 'holo-interactive': interactionEnabled && !reducedMotion }" :data-rarity="card.rarity" :data-interactive="interactive" :data-presentation="presentation" :data-turned="portraitTurned">
+    <span class="card-face-rotator">
     <span class="card-face-plane" :style="planeStyle">
     <img class="card-face-image" :src="faceUrl" :alt="alt ?? `${card.driver} · ${card.name}`" :loading="loading" decoding="async" draggable="false" @load="onLoad" @error="onError" />
+    <span v-if="showMaterial" class="card-face-material" :style="materialStyle" aria-hidden="true">
+      <span class="card-material-shine"></span><span v-if="showTexture" class="card-material-texture"></span><span class="card-material-glare"></span>
+    </span>
     <svg v-if="showEffects" class="card-face-effects" :viewBox="`0 0 ${width} ${height}`" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
       <defs>
         <clipPath :id="`${id}-card`"><rect width="100%" height="100%" /></clipPath>
@@ -131,6 +152,7 @@ onBeforeUnmount(() => {
       </g>
     </svg>
     </span>
+    </span>
   </span>
 </template>
 
@@ -151,8 +173,8 @@ onBeforeUnmount(() => {
 .signature-layer { mix-blend-mode: screen; }
 .signature-halo { opacity: .48; animation: signature-breathe 5.2s ease-in-out infinite; }
 .signature-ink { opacity: .36; }
-.card-face:hover .foil-spectrum { opacity: .24; }
-.card-face:hover .signature-ink { opacity: .48; }
+.card-face.holo-tracking .foil-spectrum { opacity: .24; }
+.card-face.holo-tracking .signature-ink { opacity: .48; }
 .effects-paused .foil-beam, .effects-paused .sparkle, .effects-paused .signature-halo { animation-play-state: paused; }
 .is-subdued .card-face-image { filter: saturate(.35) brightness(.58); }
 .is-subdued .card-face-effects { opacity: .45; }

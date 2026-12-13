@@ -4,10 +4,15 @@ import { createHash, randomUUID } from 'node:crypto';
 
 const builtin = JSON.parse(readFileSync(new URL('./builtin-cards.json', import.meta.url), 'utf8'));
 const rarities = ['common', 'rare', 'epic', 'uncommon', 'skin', 'legendary'];
+const MAX_CATALOG_CARDS = 100_000;
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 const object = value => value && typeof value === 'object' && !Array.isArray(value);
 const mediaPath = /^\/media\/[a-f0-9]{64}\.(?:png|jpg|webp|gif)$/;
 const builtinImage = /^\/cards\/topps\/[a-zA-Z0-9_-]+\.webp$/;
+const hasCardImage = card => card.imageStatus !== 'missing' && typeof card.image === 'string' && !!card.image.trim();
+const catalogCard = card => hasCardImage(card)
+  ? { ...card, enabled: card.enabled !== false }
+  : { ...card, image: '', imageUrl: '', imageStatus: 'missing', enabled: false };
 
 export function imageUrl(value, optional = true) {
   if ((value === undefined || value === '') && optional) return '';
@@ -31,10 +36,19 @@ export function questionImages(value, options) {
 export function createAdminContent({ getDb, commit, dataDir }) {
   const mediaDir = join(dataDir, 'media');
   const catalog = (db = getDb()) => {
-    const merged = new Map(builtin.map(card => [card.id, { ...card, enabled: true }]));
-    for (const card of db.cardCatalog.cards) merged.set(card.id, card);
+    const merged = new Map(builtin.map(card => [card.id, catalogCard(card)]));
+    for (const card of db.cardCatalog.cards) merged.set(card.id, catalogCard(card));
     return { revision: db.cardCatalog.revision, cards: [...merged.values()] };
   };
+  let drawPool;
+  function activeCards() {
+    const db = getDb();
+    if (drawPool?.revision !== db.cardCatalog.revision) {
+      const { revision, cards } = catalog(db);
+      drawPool = { revision, cards: cards.filter(card => card.enabled && hasCardImage(card)) };
+    }
+    return drawPool.cards;
+  }
   const field = (value, label, max = 120, required = true) => {
     if (typeof value !== 'string' || value.trim().length > max || (required && !value.trim())) fail(400, `${label}需为${required ? '1' : '0'}–${max}字`);
     return value.trim();
@@ -48,13 +62,17 @@ export function createAdminContent({ getDb, commit, dataDir }) {
     if (!rarities.includes(body.rarity) || typeof body.enabled !== 'boolean' || !['portrait', 'landscape'].includes(body.orientation)) fail(400, '请选择有效品质、方向和启用状态');
     // A rarity determines duplicate refunds; changing it after distribution breaks historical records.
     if (previous && body.rarity !== previous.rarity) fail(400, '已有卡片的品质不能修改，请新增卡片');
-    const card = { id: id || `custom-${randomUUID()}`, name: field(body.name, '卡片名称'), driver: field(body.driver, '车手'),
+    const setName = field(body.setName ?? previous?.setName ?? '', '系列名', 160, false);
+    const setSlug = field(body.setSlug ?? previous?.setSlug ?? '', '系列标识', 160, false);
+    const image = imageUrl(body.image);
+    if (body.enabled && !image) fail(400, '卡图待补，上传有效图片后才能启用抽取');
+    const card = { ...previous, id: id || `custom-${randomUUID()}`, name: field(body.name, '卡片名称', 500), driver: field(body.driver, '车手', 500),
       team: field(body.team, '车队', 120, false), series: field(body.series, '系列'), number: field(body.number, '编号', 40, false),
-      rarity: body.rarity, image: imageUrl(body.image, false), sourceUrl: body.sourceUrl ? imageUrl(body.sourceUrl) : '', imageUrl: '',
-      orientation: body.orientation, enabled: body.enabled };
+      rarity: body.rarity, image, imageStatus: image ? 'available' : 'missing', sourceUrl: body.sourceUrl ? imageUrl(body.sourceUrl) : '', imageUrl: image === previous?.image ? previous.imageUrl : '',
+      orientation: body.orientation, enabled: body.enabled, ...(setName ? { setName } : {}), ...(setSlug ? { setSlug } : {}) };
     const after = current.cards.filter(item => item.id !== card.id).concat(card);
-    if (after.length > 5000) fail(400, '卡池最多支持 5000 张卡片');
-    if (rarities.some(rarity => !after.some(item => item.enabled && item.rarity === rarity))) fail(400, '每种品质至少保留一张启用卡片');
+    if (after.length > MAX_CATALOG_CARDS) fail(400, `卡池最多支持 ${MAX_CATALOG_CARDS} 张卡片`);
+    if (rarities.some(rarity => !after.some(item => item.enabled && hasCardImage(item) && item.rarity === rarity))) fail(400, '每种品质至少保留一张启用卡片');
     commit(db => {
       if (db.cardCatalog.revision !== body.revision) fail(409, '卡池已更新，请刷新后重试');
       db.cardCatalog.cards = db.cardCatalog.cards.filter(item => item.id !== card.id).concat(card);
@@ -88,5 +106,5 @@ export function createAdminContent({ getDb, commit, dataDir }) {
     if (method === 'HEAD') res.end(); else createReadStream(file).on('error', () => res.destroy()).pipe(res);
     return true;
   }
-  return { catalog, saveCard, upload, serveMedia };
+  return { catalog, activeCards, saveCard, upload, serveMedia };
 }

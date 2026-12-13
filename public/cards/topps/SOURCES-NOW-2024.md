@@ -1,5 +1,7 @@
 # 2024 Topps NOW F1 expansion
 
+本页保留该批次导入时的历史来源与处理记录；当前图片、品质和完整目录见[总来源记录](SOURCES.md)。文中批次 JSON、原图及预览属于可清理的开发缓存，不作为发布附件；正式元数据与哈希保存在 `src/data/topps-cards.json` 和 `scripts/topps-image-manifest.json`。
+
 Reviewed on 2026-12-04 (Asia/Shanghai). Contains **31 new, distinct flat base card fronts**: 9 portrait and 22 landscape cards, excluding existing #011 Zhou and #012 Norris.
 
 Official Topps US / UK / Brazil product pages are recorded per card in `cards.json`; original public Shopify CDN links came from those indexed product images. All original bytes are saved as `.cache/topps-originals/CARD_ID.png`. Candidate images included numbered parallels, backs, wrong series and angled sleeved bundle previews; these were visually rejected. The selected fronts have no parallel serial number, sleeve or altered card design. Team cards and the British trio retain their actual subjects.

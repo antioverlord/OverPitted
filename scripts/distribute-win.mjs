@@ -1,7 +1,7 @@
 /** Build a player-only ASAR portable distribution without touching the project or old releases. */
 import { build } from 'esbuild';
 import { createHash, randomUUID } from 'node:crypto';
-import { closeSync, copyFileSync, cpSync, existsSync, linkSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, copyFileSync, cpSync, createReadStream, existsSync, linkSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -10,6 +10,7 @@ import { finished } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { brandExecutable, verifyAppIcon } from './set-app-icon.mjs';
+import { prepareReleaseAssets } from './release-assets.mjs';
 
 export const RUNTIME_FILES = Object.freeze([
   'chrome_100_percent.pak', 'chrome_200_percent.pak', 'd3dcompiler_47.dll', 'dxcompiler.dll',
@@ -23,6 +24,11 @@ const require = createRequire(import.meta.url);
 const builderRequire = createRequire(require.resolve('electron-builder/package.json'));
 const asar = builderRequire('@electron/asar');
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+async function fileDigest(path) {
+  const hash = createHash('sha256');
+  for await (const chunk of createReadStream(path)) hash.update(chunk);
+  return hash.digest('hex');
+}
 const slash = path => path.replaceAll('\\', '/');
 const log = message => console.log(`[distribute] ${message}`);
 const mediaExtensions = new Set(['.png', '.jpg', '.jpeg', '.webp', '.avif', '.gif', '.svg', '.ico', '.m4a', '.wav', '.mp3', '.ogg', '.mp4', '.webm', '.woff', '.woff2', '.ttf']);
@@ -244,9 +250,9 @@ export async function distribute({ input = 'dist-desktop', outputRoot = dirname(
   const runtimeFiles = walkFiles(appRoot).map(path => slash(relative(appRoot, path))).sort();
   if (JSON.stringify(runtimeFiles) !== JSON.stringify(runtimeExpected)) throw new Error('Portable runtime differs from the exact file allowlist.');
   verifyAppIcon({ executablePath: join(appRoot, 'OverPitted.exe'), iconPath, version: metadata.version });
-  const runtime = runtimeFiles.map(path => ({ path, bytes: statSync(join(appRoot, path)).size, sha256: digest(readFileSync(join(appRoot, path))) }));
+  const runtime = await Promise.all(runtimeFiles.map(async path => ({ path, bytes: statSync(join(appRoot, path)).size, sha256: await fileDigest(join(appRoot, path)) })));
   const report = { version: metadata.version, input: slash(relative(root, inputDirectory)), serverUrl: client.serverUrl, stage, executable: join(appRoot, 'OverPitted.exe'), finalDirectory, finalZip, finalChecksum,
-    asar: { bytes: statSync(archive).size, sha256: digest(readFileSync(archive)), files: Object.fromEntries(expected) }, runtime, excludedClientFiles: client.excluded,
+    asar: { bytes: statSync(archive).size, sha256: await fileDigest(archive), files: Object.fromEntries(expected) }, runtime, excludedClientFiles: client.excluded,
     mainSourceInputs: mainInputs, thirdPartyPackages: notices.packages, iconSizes: branding.iconSizes, checks: { asarHashes: true, exactRuntimeAllowlist: true, playerBuildOnly: true, sourcesAndDataExcluded: true } };
   const reportPath = join(stage, 'audit.json');
   writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n');
@@ -260,8 +266,7 @@ export async function distribute({ input = 'dist-desktop', outputRoot = dirname(
   const zipFiles = zipFileEntries(listed);
   const expectedZip = runtimeFiles.map(path => `OverPitted/${path}`).sort();
   if (JSON.stringify(zipFiles) !== JSON.stringify(expectedZip)) throw new Error('ZIP entries differ from the exact portable runtime allowlist.');
-  if (statSync(stagedZip).size >= 2 * 1024 ** 3) throw new Error('Portable ZIP exceeds the 2GiB release target.');
-  const zipHash = digest(readFileSync(stagedZip));
+  const zipHash = await fileDigest(stagedZip);
   const checksum = `${zipHash}  ${basename(finalZip)}\n`;
   const lockPath = join(destination, `.${base}.distribution.lock`);
   const lock = openSync(lockPath, 'wx');
@@ -274,7 +279,7 @@ export async function distribute({ input = 'dist-desktop', outputRoot = dirname(
     cpSync(appRoot, join(temporaryDirectory, 'OverPitted'), { recursive: true, errorOnExist: true, force: false });
     copyFileSync(stagedZip, temporaryZip, 1);
     writeFileSync(temporaryChecksum, checksum, { flag: 'wx' });
-    if (digest(readFileSync(temporaryZip)) !== zipHash) throw new Error('Published ZIP copy failed SHA256 validation.');
+    if (await fileDigest(temporaryZip) !== zipHash) throw new Error('Published ZIP copy failed SHA256 validation.');
     assertNewTargets([finalDirectory, finalZip, finalChecksum]);
     renameSync(temporaryDirectory, finalDirectory);
     // Atomic, exclusive file publication: a newly created unknown file is never replaced.
@@ -284,11 +289,13 @@ export async function distribute({ input = 'dist-desktop', outputRoot = dirname(
     unlinkSync(temporaryChecksum);
   } finally { unlinkSync(lockPath); }
   report.zip = { bytes: statSync(finalZip).size, sha256: zipHash, entries: zipFiles.length };
+  report.releaseAssets = prepareReleaseAssets(finalZip);
+  report.uploadFiles = [...report.releaseAssets.uploadFiles, finalChecksum];
   report.checks.zipCrc = true;
   report.checks.zipAllowlist = true;
   report.published = true;
   writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n');
-  log(`Ready: ${finalZip}\nSHA256: ${zipHash}\nUnpacked: ${finalDirectory}`);
+  log(`Ready: ${finalZip}\nSHA256: ${zipHash}\nUnpacked: ${finalDirectory}\nUpload: ${report.uploadFiles.join('\n')}`);
   return report;
 }
 

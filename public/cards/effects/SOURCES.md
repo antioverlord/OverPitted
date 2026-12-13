@@ -6,7 +6,7 @@
 
 2026 Chrome 新增 8 张签字卡：Kimi Antonelli、Lando Norris、Max Verstappen 两版 Chrome Autographs，Arvid Lindblad Futuro 与 Debut Patch，Pierre Gasly Vuelta 1，以及包含 Verstappen / Russell / Sainz 三人笔迹的 Podium Triple Autographs。2026 原始卡面与清单来自 Topps 官方发布页、官方 CDN 清单及系列公开预览，逐卡来源记录于总目录。
 
-`src/data/card-effects.json` 为所有 166 张卡记录原图宽高和内容校验版本 `imageVersion`。加载地址带该版本，高清替换后不会继续使用旧缓存。具有真实签名的 19 张额外包含：
+`src/data/card-effects.json` 为全部 10,468 张在用卡片记录原图宽高和内容校验版本 `imageVersion`。加载地址带该版本，高清替换后不会继续使用旧缓存。已有手工审核签名区域的 19 张卡额外包含：
 
 - `signatureMask`：本目录 PNG 的本地路径，图像尺寸与原卡一致。
 - `signatureVersion`：蒙版内容校验版本，确保更换分辨率后加载对应的新蒙版。
@@ -14,7 +14,7 @@
 
 透明 PNG 的 RGB 为浅蓝色 `(150, 228, 255)`，alpha 仅覆盖手动核对的签名区域内的墨迹。通过颜色与亮度分离排除衣服、赛车、印刷标语与签字贴纸的浅蓝反光；移除孤立的压缩噪点后，使用半径 0.32 像素的轻微柔化。Hamilton Red 卡面的真实 “Forza Ferrari” 手写字样保留在蒙版中。三签字卡最下方 Carlos Sainz 的笔迹位于暗金色贴纸上，单独核对的小范围以暗蓝/灰色亮度差提取，完整保留实际笔迹；该范围记录于 `darkInkRegion`。
 
-2024 Chrome 的 Norris / Hamilton Circuit Masters 卡升级为原生更高清版本后，两张区域按新原图逐张核对并重新提取；其他原有 9 张蒙版逐字节保持一致。
+2024 Chrome 的 Norris / Hamilton Circuit Masters 卡升级为原生更高清版本后，两张区域按新原图逐张核对并重新提取。2026-12-08 扩充卡池与旧图升级时，保留这 19 张卡的签名设计，按最终图片尺寸调整区域并重新生成蒙版；完整变更见[图鉴导入记录](../../../docs/gridgarage-import.md)。
 
 使用 Pillow 13.0.0 运行 `python scripts/generate-card-effects.py` 可重现全部文件；`--verify-only` 检查既有结果而不写入。脚本先逐张校验源卡 SHA-256、尺寸及完整卡池列表；手动区域、颜色参数、源卡和输出校验值记录在 `scripts/card-effects-manifest.json`。卡池或签字卡集合变化时须重新核对。
 

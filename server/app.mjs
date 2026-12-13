@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { resolve, sep, extname } from 'node:path';
 import { randomBytes, randomUUID, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
 import { f1Rounds, f1Results } from './lib/f1-sync.mjs';
@@ -8,6 +8,8 @@ import { createAdminContent, imageUrl, questionImages } from './lib/admin-conten
 import { createPlayerEconomy } from './lib/player-economy.mjs';
 import { createGachaConfig } from './lib/gacha-config.mjs';
 import { createSeasonContent, initializeSeasonContent } from './lib/season-content.mjs';
+import { createHttpResponses } from './lib/http-response.mjs';
+import { resolveCardAsset } from './lib/card-assets.mjs';
 
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -15,7 +17,7 @@ const text = (value, min, max) => typeof value === 'string' && value.trim().leng
 const equal = (a, b) => typeof a === 'string' && typeof b === 'string' && a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const publicUser = u => ({ id: u.id, name: u.name });
 
-export function createGameServer({ dataDir, distDir, adminKey, clock = Date.now, origins = [] }) {
+export function createGameServer({ dataDir, distDir, cardAssetsDir = resolve(dataDir, 'cards'), adminKey, clock = Date.now, origins = [] }) {
   mkdirSync(dataDir, { recursive: true });
   const file = resolve(dataDir, 'game.json');
   const keyFile = resolve(dataDir, 'admin-key.txt');
@@ -188,7 +190,7 @@ export function createGameServer({ dataDir, distDir, adminKey, clock = Date.now,
   const content = createAdminContent({ getDb: () => db, commit, dataDir });
   const gachaConfig = createGachaConfig({ getDb: () => db, commit });
   const seasonContent = createSeasonContent({ getDb: () => db, commit });
-  economy = createPlayerEconomy({ getDb: () => db, commit, clock, cards: () => content.catalog().cards.filter(card => card.enabled),
+  economy = createPlayerEconomy({ getDb: () => db, commit, clock, cards: content.activeCards,
     rules: () => gachaConfig.state(),
     rewards(data, userId) {
       const rounds = new Map(data.rounds.filter(r => r.published && ranked(r) && r.result).map(r => [r.id, r]));
@@ -201,7 +203,9 @@ export function createGameServer({ dataDir, distDir, adminKey, clock = Date.now,
       createdAt: code.createdAt, expiresAt: code.expiresAt, maxUses: code.maxUses, codeHint: code.codeHint,
       usedCount: data.redemptions.filter(r => r.codeId === code.id).length };
   }
-  const json = (res, status, data) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(data)); };
+  const responses = createHttpResponses();
+  const json = responses.json;
+  const catalogJson = res => responses.cachedJson(res, 200, db.cardCatalog.revision, () => content.catalog());
   const server = createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     const origin = req.headers.origin;
@@ -210,10 +214,11 @@ export function createGameServer({ dataDir, distDir, adminKey, clock = Date.now,
       const allowed = typeof origins === 'function' ? origins() : origins;
       if (!['ovp://app', ...allowed].includes(origin)) return json(res, 403, { error: '此网站未获准连接服务器' });
       res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Access-Control-Expose-Headers', 'ETag');
       res.setHeader('Vary', 'Origin');
     }
     if (req.method === 'OPTIONS') {
-      res.writeHead(204, { 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization' }); res.end(); return;
+      res.writeHead(204, { 'Access-Control-Allow-Methods': 'GET, HEAD, POST, PUT, DELETE, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization, If-None-Match' }); res.end(); return;
     }
     try {
       const url = new URL(req.url, 'http://localhost');
@@ -227,7 +232,7 @@ export function createGameServer({ dataDir, distDir, adminKey, clock = Date.now,
       if (path.startsWith('/api/')) {
         limit(req, 'all', 300);
         if (path === '/api/health' && method === 'GET') return json(res, 200, { ok: true, now: clock() });
-        if (path === '/api/cards' && method === 'GET') return json(res, 200, content.catalog());
+        if (path === '/api/cards' && ['GET', 'HEAD'].includes(method)) return catalogJson(res);
         if (path === '/api/gacha/config' && method === 'GET') return json(res, 200, gachaConfig.state());
         if (path === '/api/season-content' && method === 'GET') return json(res, 200, seasonContent.read());
         if (path === '/api/economy' && method === 'GET') return json(res, 200, economy.state(user(req).id));
@@ -342,7 +347,7 @@ export function createGameServer({ dataDir, distDir, adminKey, clock = Date.now,
             limit(req, 'media-upload', 30);
             return json(res, 201, content.upload(await body(req, 3 * 1024 * 1024)));
           }
-          if (path === '/api/admin/cards' && method === 'GET') return json(res, 200, content.catalog());
+          if (path === '/api/admin/cards' && ['GET', 'HEAD'].includes(method)) return catalogJson(res);
           if (path === '/api/admin/cards' && method === 'POST') return json(res, 201, content.saveCard(null, await body(req)));
           const cardEdit = /^\/api\/admin\/cards\/([\w-]+)$/.exec(path);
           if (cardEdit && method === 'PUT') return json(res, 200, content.saveCard(cardEdit[1], await body(req)));
@@ -549,12 +554,23 @@ export function createGameServer({ dataDir, distDir, adminKey, clock = Date.now,
         res.end();
         return;
       }
+      let decoded;
+      try { decoded = decodeURIComponent(path); } catch { fail(404, '文件不存在'); }
+      if (decoded === '/cards' || decoded.startsWith('/cards/')) {
+        let cardFile;
+        try { cardFile = resolveCardAsset(decoded.slice('/cards/'.length), [cardAssetsDir, resolve(distDir, 'cards')]); }
+        catch { fail(404, '卡图不存在'); }
+        if (!cardFile) fail(404, '卡图不存在');
+        const cardMime = { '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.avif': 'image/avif', '.md': 'text/plain; charset=utf-8' };
+        await responses.file(req, res, cardFile, statSync(cardFile), cardMime[extname(cardFile).toLowerCase()] || 'application/octet-stream');
+        return;
+      }
       const root = resolve(distDir);
-      const target = resolve(root, '.' + decodeURIComponent(path === '/' ? '/index.html' : path));
-      if (!target.startsWith(root + sep) || !existsSync(target) || !statSync(target).isFile()) fail(404, '文件不存在');
+      const target = resolve(root, '.' + (decoded === '/' ? '/index.html' : decoded));
+      const stats = target.startsWith(root + sep) && statSync(target, { throwIfNoEntry: false });
+      if (!stats || !stats.isFile()) fail(404, '文件不存在');
       const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.wav': 'audio/wav' };
-      res.writeHead(200, { 'Content-Type': mime[extname(target)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
-      if (method === 'HEAD') res.end(); else createReadStream(target).pipe(res);
+      await responses.file(req, res, target, stats, mime[extname(target)] || 'application/octet-stream');
     } catch (e) { if (!res.headersSent) json(res, e.status || 500, { error: e.status ? e.message : '服务器保存失败，请检查磁盘或服务日志' }); else res.destroy(); if (!e.status) console.error(e); }
   });
   server.requestTimeout = 15000;

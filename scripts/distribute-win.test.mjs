@@ -6,6 +6,19 @@ import { spawnSync } from 'node:child_process';
 import { assertDesktopMainSources, auditAsar, clientFileAllowed, collectClient, createAsarClosed, within, zipFileEntries } from './distribute-win.mjs';
 import { createHash } from 'node:crypto';
 import { build } from 'esbuild';
+import { hashSourceFile, inventorySource, packageSource } from './package-source.mjs';
+
+test('source archive includes the documentation fixtures required by shipped tests', () => {
+  const inventory = inventorySource();
+  const files = new Set(inventory.files);
+  for (const script of inventory.files.filter(path => /^scripts\/.*\.test\.mjs$/.test(path))) {
+    const source = readFileSync(script, 'utf8');
+    for (const match of source.matchAll(/new URL\(['"]\.\.\/(docs\/[^'"]+)['"]/g)) {
+      assert.ok(files.has(match[1]), `${script} requires archived fixture ${match[1]}`);
+    }
+  }
+  assert.ok(inventory.files.every(path => !/(^|\/)(?:tmp|\.cache|server-data|node_modules|dist|dist-desktop)(\/|$)/.test(path)));
+});
 
 test('release paths cannot alias or escape the permitted parent', () => {
   const parent = resolve('.cache');
@@ -13,6 +26,8 @@ test('release paths cannot alias or escape the permitted parent', () => {
   assert.equal(within(parent, resolve('.cache/release')), true);
   assert.equal(within(parent, resolve('.cache-other')), false);
   assert.equal(within(parent, resolve('.cache/../../OverPitted-other')), false);
+  assert.throws(() => packageSource({ outputRoot: resolve('.') }), /outside the project/);
+  assert.throws(() => packageSource({ outputRoot: resolve('release/source') }), /outside the project/);
 });
 
 test('client allowlist keeps runtime resources and excludes source, secrets and unused material', () => {
@@ -41,6 +56,17 @@ const temporary = mkdtempSync(join(cache, 'distribution-test-'));
 test.after(() => {
   assert.ok(within(cache, temporary) && basename(temporary).startsWith('distribution-test-'));
   rmSync(temporary, { recursive: true });
+});
+
+test('source archive hashing handles multiple chunks and an incomplete final chunk', () => {
+  const bytes = Buffer.alloc(2 * 1024 * 1024 + 17, 0x5a);
+  bytes[1024 * 1024] = 0x21;
+  bytes[bytes.length - 1] = 0x7f;
+  const path = join(temporary, 'source-hash.bin');
+  writeFileSync(path, bytes);
+  assert.equal(hashSourceFile(path), createHash('sha256').update(bytes).digest('hex'));
+  writeFileSync(path, '');
+  assert.equal(hashSourceFile(path), createHash('sha256').digest('hex'));
 });
 
 function fixture(name, code, config = { serverUrl: '' }) {

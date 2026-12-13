@@ -90,9 +90,11 @@ test('draw atomically spends fixed cost, retains shared odds/refunds and compati
   const result = f.draw('alice', 10);
   const refund = result.cards.reduce((sum, drawn) => sum + drawn.recycledCoins, 0);
   assert.equal(result.cards.length, 10);
-  assert.equal(result.economy.coins, 10000 - 1600 + refund);
+  assert.equal(result.economy.coins, 10000 - 300 + refund);
   assert.equal(result.economy.gacha.totalDraws, 10);
-  assert.equal(result.economy.gacha.localSpent, 1600);
+  assert.equal(result.economy.gacha.localSpent, 300);
+  assert.equal(result.economy.gacha.history[0].cost, 300);
+  assert.equal(result.economy.gacha.history[0].economy, 'fixed-v2');
   assert.equal(result.economy.gacha.recycledCoins, refund);
   for (const drawn of result.cards) {
     assert.ok(cards.some(card => card.id === drawn.cardId));
@@ -107,11 +109,11 @@ test('draw atomically spends fixed cost, retains shared odds/refunds and compati
 test('setting a balance below old refunds still permits only the exact new balance', t => {
   const f = fixture(t);
   f.draw('alice', 10, 'initial-ten-draw');
-  f.adjust('set', 160);
+  f.adjust('set', 30);
   const result = f.draw('alice', 1, 'draw-after-set');
   assert.equal(result.economy.coins, result.cards[0].recycledCoins);
   assert.doesNotThrow(() => parseGacha(JSON.stringify(result.economy.gacha), cards));
-  f.adjust('set', 159, 'adjust-too-low');
+  f.adjust('set', 29, 'adjust-too-low');
   const before = f.economy.state('alice');
   assert.throws(() => f.draw('alice', 1, 'insufficient-draw'), status(409));
   assert.deepEqual(f.economy.state('alice'), before);
@@ -131,6 +133,45 @@ test('draw retries return the same cards with latest state and cannot spend twic
   f.restart();
   assert.deepEqual(f.economy.draw('alice', request), retry);
   assert.throws(() => f.economy.draw('alice', { ...request, requestId: 'another-stale-draw' }), status(409));
+});
+
+test('a ten-card pack requires 300 upfront and rejects 299 without changing the wallet', t => {
+  const f = fixture(t);
+  f.adjust('set', 299, 'fund-short-pack');
+  const before = f.economy.state('alice'), writesBefore = f.writes;
+  assert.throws(() => f.draw('alice', 10, 'pack-too-poor'), status(409));
+  assert.deepEqual(f.economy.state('alice'), before); assert.equal(f.writes, writesBefore);
+  f.adjust('set', 300, 'fund-exact-pack');
+  const result = f.draw('alice', 10, 'exact-pack-purchase');
+  assert.equal(result.cards.length, 10); assert.equal(result.economy.gacha.localSpent, 300);
+  assert.equal(result.economy.coins, result.cards.reduce((sum, card) => sum + card.recycledCoins, 0));
+});
+
+test('a 100-card box is an atomic 3000 purchase and idempotent across save failure and restart', t => {
+  const f = fixture(t);
+  f.adjust('set', 2999, 'fund-short-box');
+  assert.throws(() => f.draw('alice', 100, 'box-too-poor'), status(409));
+  assert.equal(f.writes, 1); assert.equal(f.economy.state('alice').coins, 2999);
+  assert.equal(f.economy.state('alice').gacha.totalDraws, 0);
+  f.adjust('set', 3000, 'fund-whole-box');
+  const before = f.economy.state('alice'), writesBefore = f.writes;
+  const request = { revision: before.revision, count: 100, requestId: 'whole-box-purchase' };
+  f.setFailSave(true);
+  assert.throws(() => f.economy.draw('alice', request), /disk unavailable/);
+  assert.deepEqual(f.economy.state('alice'), before); assert.equal(f.writes, writesBefore);
+  f.setFailSave(false);
+  const result = f.economy.draw('alice', request);
+  const refund = result.cards.reduce((sum, card) => sum + card.recycledCoins, 0);
+  assert.equal(result.cards.length, 100); assert.equal(new Set(result.cards.map(card => card.key)).size, 100);
+  assert.equal(result.economy.coins, refund); assert.equal(result.economy.gacha.localSpent, 3000);
+  assert.equal(result.economy.gacha.history[0].cost, 3000);
+  assert.equal(result.economy.gacha.history[0].economy, 'fixed-v2');
+  assert.equal(result.economy.gacha.totalDraws, 100); assert.equal(result.economy.gacha.history.length, 1);
+  assert.equal(result.economy.revision, before.revision + 1); assert.equal(f.writes, writesBefore + 1);
+  assert.deepEqual(f.economy.draw('alice', request), result); assert.equal(f.writes, writesBefore + 1);
+  assert.throws(() => f.economy.draw('alice', { ...request, count: 10 }), status(409));
+  assert.doesNotThrow(() => parseGacha(JSON.stringify(result.economy.gacha)));
+  f.restart(); assert.deepEqual(f.economy.draw('alice', request), result);
 });
 
 test('adjustment retries are idempotent, request IDs cannot switch operation or amount', t => {
@@ -184,10 +225,11 @@ test('bounded receipts and audit logs do not let evicted stale operations replay
   assert.equal(f.economy.state('alice').coins, 10102);
 });
 
-async function httpFixture(t) {
+async function httpFixture(t, initialCatalog) {
   const { createGameServer } = await import('../server/app.mjs');
   const dataDir = mkdtempSync(join(tmpdir(), 'ovp-economy-http-'));
   const adminKey = 'local-economy-test-key';
+  if (initialCatalog) writeFileSync(join(dataDir, 'game.json'), JSON.stringify({ version: 1, users: [], sessions: [], rounds: [], entries: [], cardCatalog: { revision: 1, cards: initialCatalog } }));
   let now = Date.parse('2026-12-05T00:00:00Z'), server, base;
   const start = async () => {
     server = createGameServer({ dataDir, distDir: resolve('dist'), adminKey, clock: () => now });
@@ -226,7 +268,7 @@ test('HTTP economy guards identity and administrator access, serializes racing d
   assert.deepEqual(results[0], results[1]); assert.equal(results[2].status, 409);
   const economy = results[0].economy;
   assert.equal(economy.gacha.totalDraws, 10);
-  assert.equal(economy.coins, 8400 + results[0].cards.reduce((sum, card) => sum + card.recycledCoins, 0));
+  assert.equal(economy.coins, 9700 + results[0].cards.reduce((sum, card) => sum + card.recycledCoins, 0));
   const adjusted = await f.admin(`/users/${alice.user.id}/pitcoins`, 'POST', { revision: economy.revision, mode: 'set', amount: 77, reason: 'correct balance', requestId: 'admin-set-exact' });
   assert.equal(adjusted.coins, 77);
   const rows = await f.admin('/users');
@@ -238,6 +280,22 @@ test('HTTP economy guards identity and administrator access, serializes racing d
   const currentUser = (await f.admin('/users')).find(row => row.id === alice.user.id);
   await f.admin(`/users/${alice.user.id}`, 'PUT', { revision: currentUser.revision, disabled: true });
   await f.request('/gacha/draw', 'POST', { revision: adjusted.revision, count: 1, requestId: 'disabled-player-draw' }, alice.token, 401);
+});
+
+test('HTTP accepts a 100-card box, serializes duplicate purchase requests and keeps it after restart', async t => {
+  const f = await httpFixture(t), alice = await f.register('Box buyer');
+  const funded = await f.admin(`/users/${alice.user.id}/pitcoins`, 'POST', { revision: 0, mode: 'set', amount: 20000, reason: 'box test', requestId: 'fund-http-box' });
+  const request = { revision: funded.revision, count: 100, requestId: 'http-box-purchase' };
+  const [first, repeated] = await Promise.all([
+    f.request('/gacha/draw', 'POST', request, alice.token),
+    f.request('/gacha/draw', 'POST', request, alice.token),
+  ]);
+  assert.deepEqual(first, repeated); assert.equal(first.cards.length, 100);
+  assert.equal(first.economy.gacha.totalDraws, 100); assert.equal(first.economy.gacha.history.length, 1);
+  assert.equal(first.economy.gacha.history[0].cost, 3000);
+  assert.equal(first.economy.coins, 17000 + first.cards.reduce((sum, card) => sum + card.recycledCoins, 0));
+  await f.restart();
+  assert.deepEqual(await f.request('/gacha/draw', 'POST', request, alice.token), first);
 });
 
 test('HTTP redemption and prediction settlement reconcile wallet revision, without changing leaderboard for adjustments', async t => {
@@ -265,7 +323,8 @@ test('HTTP card catalog requires admin, validates image URLs, checks revisions a
   const f = await httpFixture(t), alice = await f.register('Alice');
   const catalog = await f.request('/cards');
   const builtin = JSON.parse(readFileSync(new URL('../src/data/topps-cards.json', import.meta.url), 'utf8'));
-  assert.deepEqual(catalog.cards.map(card => card.id), builtin.map(card => card.id)); assert.ok(catalog.cards.every(card => card.enabled));
+  assert.deepEqual(catalog.cards.map(card => card.id), builtin.map(card => card.id));
+  assert.ok(catalog.cards.every(card => card.enabled === (card.imageStatus !== 'missing' && !!card.image)));
   const candidate = { revision: catalog.revision, name: 'Test launch card', driver: 'Test Driver', team: 'Test Team', series: 'Launch', number: 'X-1',
     rarity: 'rare', image: 'https://example.com/card.png', orientation: 'portrait', enabled: true, sourceUrl: '' };
   await f.request('/admin/cards', 'POST', candidate, alice.token, 401);
@@ -287,18 +346,18 @@ test('HTTP card catalog requires admin, validates image URLs, checks revisions a
 });
 
 test('HTTP card pool cannot disable its last card of a rarity', async t => {
-  const f = await httpFixture(t);
+  const builtin = JSON.parse(readFileSync(new URL('../server/lib/builtin-cards.json', import.meta.url), 'utf8'));
+  const retained = new Set(RARITIES.map(tier => builtin.find(card => card.rarity === tier.id && card.imageStatus !== 'missing' && card.image)?.id));
+  assert.equal(retained.has(undefined), false);
+  const f = await httpFixture(t, builtin.map(card => ({ ...card, enabled: retained.has(card.id) })));
   let catalog = await f.admin('/cards');
-  const tiers = RARITIES.map(tier => catalog.cards.filter(card => card.rarity === tier.id)).sort((a, b) => a.length - b.length);
-  const tier = tiers[0];
-  assert.ok(tier.length > 0 && tier.length < 30);
-  for (let index = 0; index < tier.length; index++) {
-    const card = tier[index];
-    const input = { ...card, revision: catalog.revision, orientation: card.orientation || 'portrait', enabled: false };
-    if (index === tier.length - 1) await f.admin(`/cards/${card.id}`, 'PUT', input, 400);
-    else { await f.admin(`/cards/${card.id}`, 'PUT', input); catalog = await f.admin('/cards'); }
-  }
-  assert.equal((await f.request('/cards')).cards.filter(card => card.enabled && card.rarity === tier[0].rarity).length, 1);
+  const only = catalog.cards.find(card => card.enabled);
+  await f.admin(`/cards/${only.id}`, 'PUT', { ...only, revision: catalog.revision, orientation: only.orientation || 'portrait', enabled: false }, 400);
+  const extra = await f.admin('/cards', 'POST', { ...only, revision: catalog.revision, name: 'Extra drawable card', orientation: only.orientation || 'portrait', enabled: true }, 201);
+  catalog = await f.admin('/cards');
+  const disabled = await f.admin(`/cards/${only.id}`, 'PUT', { ...only, revision: catalog.revision, orientation: only.orientation || 'portrait', enabled: false });
+  await f.admin(`/cards/${extra.card.id}`, 'PUT', { ...extra.card, revision: disabled.revision, enabled: false }, 400);
+  assert.equal((await f.request('/cards')).cards.filter(card => card.enabled && card.rarity === only.rarity).length, 1);
 });
 
 test('HTTP uploaded raster media is authenticated, validated and available after restart', async t => {

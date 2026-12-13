@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Derive signature-only highlight masks from verified, unchanged local card fronts.
+"""Derive signature-only highlight masks from verified local card fronts.
 
 Requires Pillow 13.0.0. Run from any directory; --verify-only checks existing outputs.
+Only manually reviewed cards receive signature masks. Other cards, including new
+autographs, receive dimensions and an image version until their regions are reviewed.
 """
 from __future__ import annotations
 
@@ -19,7 +21,7 @@ IMAGE_MANIFEST = ROOT / 'scripts/topps-image-manifest.json'
 EFFECTS = ROOT / 'src/data/card-effects.json'
 MASK_MANIFEST = ROOT / 'scripts/card-effects-manifest.json'
 
-# Hand-reviewed regions, in pixels of the stored card asset: x, y, width, height.
+# Hand-reviewed regions, in pixels of SIGNATURE_REFERENCE_SIZES: x, y, width, height.
 # Restrict colour extraction to the autograph, excluding cars, clothing and printed captions.
 SIGNATURE_ROIS = {
     'chrome-2024-1954-alo': [270, 135, 205, 90],
@@ -43,6 +45,33 @@ SIGNATURE_ROIS = {
     'chrome-2026-dpa-al': [80, 750, 455, 190],
 }
 
+# Original dimensions used for the manual review, captured before image upgrades.
+# Keep this reference immutable: reading the last generated metadata here would
+# rescale from an already upgraded size on subsequent runs and move the mask.
+# Scaling is only valid for a higher-resolution copy of the same complete card face;
+# a different crop, orientation or autograph requires another manual region review.
+SIGNATURE_REFERENCE_SIZES = {
+    'chrome-2024-1954-alo': (586, 418),
+    'chrome-2024-cms-nor': (750, 1050),
+    'chrome-2024-cms-ham': (857, 1200),
+    'chrome-2025-cac-pia-superfractor': (714, 1000),
+    'chrome-2025-75a-4': (716, 1000),
+    'chrome-2025-75a-8': (728, 1000),
+    'chrome-2025-fut-had': (709, 1000),
+    'chrome-2025-cms-rai': (739, 1000),
+    'chrome-2025-cms-mon-superfractor': (733, 1000),
+    'chrome-2025-oc-ham-superfractor': (752, 1000),
+    'chrome-2025-oc-ham-red': (715, 1000),
+    'chrome-2026-cac-ka-superfractor': (857, 1200),
+    'chrome-2026-r17-vrs-superfractor': (1200, 857),
+    'chrome-2026-cac-ln-orange': (857, 1200),
+    'chrome-2026-cac-mv-black': (857, 1200),
+    'chrome-2026-fut-1-autograph': (857, 1200),
+    'chrome-2026-cac-mv-molten-mercury': (750, 1050),
+    'chrome-2026-vue-pg-red': (1000, 710),
+    'chrome-2026-dpa-al': (719, 1000),
+}
+
 # Hologram signature stickers also contain pale blue reflections. Dark-ink ceilings keep
 # those panels transparent while retaining the actual pen strokes in each reviewed face.
 INK_CEILINGS = {
@@ -59,6 +88,22 @@ INK_CEILINGS = {
 
 def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def scaled_region(region: list[int], reference: tuple[int, int], size: tuple[int, int]) -> list[int]:
+    """Map reviewed box edges into a replacement image of the same complete face."""
+    rw, rh = reference
+    width, height = size
+    if min(rw, rh, width, height) <= 0 or (rw > rh) != (width > height):
+        raise ValueError('Signature source orientation changed; manually review the replacement face')
+    x, y, w, h = region
+    if min(x, y) < 0 or min(w, h) <= 0 or x + w > rw or y + h > rh:
+        raise ValueError('Signature region exceeds its reviewed reference size')
+    left, top = round(x * width / rw), round(y * height / rh)
+    right, bottom = round((x + w) * width / rw), round((y + h) * height / rh)
+    if right <= left or bottom <= top:
+        raise ValueError('Replacement face is too small for the reviewed signature region')
+    return [left, top, right - left, bottom - top]
 
 
 def signature_mask(image: Image.Image, roi: list[int], ceilings: tuple[int, int], dark_ink: list[int] | None = None) -> Image.Image:
@@ -124,13 +169,16 @@ def build(verify_only: bool) -> None:
     ids = {card['id'] for card in cards}
     if set(originals) != ids:
         raise ValueError('Card catalog and source image manifest disagree')
-    expected_signatures = {card['id'] for card in cards if any(word in card['series'].lower() for word in ['signature', 'autograph'])}
-    if expected_signatures != set(SIGNATURE_ROIS):
-        raise ValueError('Signature card set changed; review regions before generating masks')
+    if set(SIGNATURE_ROIS) != set(SIGNATURE_REFERENCE_SIZES):
+        raise ValueError('Every reviewed signature region must have its original reference size')
     metadata = {}
     masks = {}
     for card in cards:
         card_id = card['id']
+        if card.get('imageStatus') == 'missing':
+            if card.get('image') or card.get('imageUrl') or originals[card_id].get('imageStatus') != 'missing':
+                raise ValueError(f'Invalid missing-image record: {card_id}')
+            continue
         asset = ROOT / ('public' + card['image'])
         data = asset.read_bytes()
         if digest(data) != originals[card_id]['assetSha256']:
@@ -141,9 +189,10 @@ def build(verify_only: bool) -> None:
                 raise ValueError(f'Card source dimensions mismatch: {card_id}')
             entry = {'width': source.width, 'height': source.height, 'imageVersion': digest(data)[:12]}
             if card_id in SIGNATURE_ROIS:
-                roi = SIGNATURE_ROIS[card_id]
+                reference = SIGNATURE_REFERENCE_SIZES[card_id]
+                roi = scaled_region(SIGNATURE_ROIS[card_id], reference, source.size)
                 ceilings = INK_CEILINGS.get(card_id, (220, 245))
-                dark_ink = [575, 565, 145, 225] if card_id == 'chrome-2026-r17-vrs-superfractor' else None
+                dark_ink = scaled_region([575, 565, 145, 225], reference, source.size) if card_id == 'chrome-2026-r17-vrs-superfractor' else None
                 mask = signature_mask(source, roi, ceilings, dark_ink)
                 bounds = mask.getchannel('A').getbbox()
                 if not bounds:

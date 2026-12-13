@@ -26,11 +26,19 @@ OverPitted 是非官方爱好者工具，与 Formula 1、FIA、车队、车手�
 - **F1 名人堂**：世界冠军名单、冠军年份和照片来自 [Formula 1 Hall of Fame](https://www.formula1.com/en/drivers/hall-of-fame) 及其人物页面；应用根据人物经历编写原创中文生平，并非官网传记的全文翻译。人物资料来源、逐图来源和可用摄影署名保存在 `src/data/hall-of-fame.json`，图片权利归原摄影师及权利人所有。
 - **F1 COSMOS**：新闻列表、正文和新闻图片通过 [F1 COSMOS](https://f1cosmos.com/zh/dashboard/news) 获取，保留新闻来源和原始报道入口；原始报道与图片仍归其作者和发布者所有。
 - **Formula 1 Dashboard**：实时计时通过 [Formula 1 Dashboard](https://app.formula1dashboard.com/live-timing/) 展示，适用原站条款；其服务和数据可用性由原站决定。
-- **Topps 卡面**：数字卡片使用 Topps Formula 1 的 Chrome、Finest、NOW 卡面。来源包括 Topps 商品/发布页面与公开图片 CDN，以及 Grid Cards、Grid Garage、Checklist Insider、PrintRun 等公开图文资料。逐张来源、人物、系列和卡号见 [卡片目录](https://github.com/antioverlord/OverPitted/blob/main/src/data/topps-cards.json) 与 [素材来源记录](https://github.com/antioverlord/OverPitted/blob/main/public/cards/topps/SOURCES.md)。相关卡面、美术、照片、商标和人物权利归 Topps 及相应权利人所有。
+- **F1 收藏卡面**：数字图鉴包含 Topps、Futera、Grid、ProTrac's 等 F1 卡片产品。来源包括厂商商品/发布页面与公开图片 CDN，以及 Grid Cards、GridGarage、Checklist Insider、PrintRun 等公开图文资料。逐张来源、人物、系列和卡号见 [卡片目录](https://github.com/antioverlord/OverPitted/blob/main/src/data/topps-cards.json) 与 [素材来源记录](https://github.com/antioverlord/OverPitted/blob/main/public/cards/topps/SOURCES.md)。相关卡面、美术、照片、商标和人物权利归各品牌、摄影师及相应权利人所有。
 - **FastF1 车队配色数据**：历史车队配色参考 [FastF1](https://github.com/theOehrly/Fast-F1) 的 plotting constants，来源记录在 [配色表](https://github.com/antioverlord/OverPitted/blob/main/plugins/season-team-colors.json)。FastF1 使用 [MIT License](https://github.com/theOehrly/Fast-F1/blob/master/LICENSE)，Copyright (c) 2026 Philipp Schäfer。
 - **直播来源**：企鹅体育、哔哩哔哩及用户自行添加的媒体或网页适用各自服务条款。OverPitted 提供来源选择和播放界面，不授予直播内容的转播、下载或再分发权。
 
 公开可访问的图片、数据或字体不因此成为开源素材。本声明没有授予 Formula 1、Topps、车队、新闻或其他第三方内容的额外使用权。卡片品质、Pitcoins 和抽取概率属于应用内玩法，不代表实体卡价值、印量或出卡概率。
+
+## 撕包交互参考
+
+向右拖动撕封、彩虹喷出与卡片旋转落位的交互参考 [chrisocling/card-pack-opening](https://github.com/chrisocling/card-pack-opening)（MIT）。OverPitted 根据参考模板改写 Vue 撕包组件，实现自身的 F1 品牌卡包、十包收藏盒和逐包进度；保留 Copyright (c) 2026 chrisocling，完整 MIT 许可见 `licenses/card-pack-opening.txt`。卡面、音效及抽取规则沿用本项目各自的来源。
+
+## 卡面光效参考
+
+卡面分层反光、彩虹折射和鼠标跟随倾斜的视觉设计参考 Simey 的 [Pokemon Card, Holo Effect](https://codepen.io/simeydotme/pen/PrQKgo)、linxiang-webcraft 的 [Holographic card effect breakdown](https://codepen.io/linxiang-webcraft/pen/raWeJKy) 与 [Holographic card effect](https://codepen.io/linxiang-webcraft/pen/JobXpLO)。OverPitted 按自身六档品质实现 CSS 渐变材质及 Vue 弹簧交互，仅在点击打开卡片详情或抽取结果大图后启用鼠标跟随；未引入示例中的宝可梦图片、外部纹理或 jQuery 依赖。
 
 ## 字体与图标
 

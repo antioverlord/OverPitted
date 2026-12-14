@@ -13,6 +13,16 @@ contextBridge.exposeInMainWorld("ovp", {
   },
   close: () => ipcRenderer.send("win:close"),
   miniPlayer: { set: enabled => ipcRenderer.invoke('live:mini-player', enabled) },
+  rooms: {
+    open: (slot, id, url) => ipcRenderer.invoke('room:open', slot, id, url),
+    bounds: (slot, id, rect) => ipcRenderer.send('room:bounds', slot, id, rect),
+    close: (slot, id) => ipcRenderer.send('room:close', slot, id),
+    onError: listener => {
+      const handle = (_event, id) => listener(id);
+      ipcRenderer.on('room:error', handle);
+      return () => ipcRenderer.removeListener('room:error', handle);
+    },
+  },
   liveTiming: {
     open: () => ipcRenderer.invoke('live-timing:open'),
     close: () => ipcRenderer.send('live-timing:close'),

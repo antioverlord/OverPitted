@@ -93,7 +93,7 @@ app.on('browser-window-created', (_event, win) => {
       for (const [theme, themeName] of [['light', 'F1'], ['dark', 'Mercedes']]) {
         await click('nav button[aria-label="设置"]');
         await wait("document.querySelectorAll('.theme').length === 12");
-        await js(`[...document.querySelectorAll('.theme')].find(b => b.querySelector('.t-main b')?.textContent.trim() === ${JSON.stringify(themeName)}).click()`);
+        await js(`[...document.querySelectorAll('.theme')].find(b => b.getAttribute('aria-label') === ${JSON.stringify(themeName)}).click()`);
         await wait(`document.documentElement.dataset.theme === ${JSON.stringify(theme)}`);
         for (const [width, height] of [[1280, 860], [1024, 700]]) {
           win.setSize(width, height);
@@ -109,7 +109,7 @@ app.on('browser-window-created', (_event, win) => {
             if (page === 'gacha') {
               await click('[data-testid="gacha-collection"]');
               if (collectionOnly) await js("(() => {const e=document.querySelector('.search input');e.value='';e.dispatchEvent(new Event('input',{bubbles:true}));})()");
-              await wait(`document.querySelectorAll('.album-card').length === ${catalog.length}`);
+              await wait(`document.querySelectorAll('.album-card').length === 60 && document.querySelector('.collection-heading').dataset.total === '${catalog.length}'`);
               await inspect(`${theme}-${width}-collection`);
               if (collectionOnly) {
                 await js("document.querySelector('.album').scrollTop = document.querySelector('.album').scrollHeight");
@@ -160,4 +160,4 @@ app.on('browser-window-created', (_event, win) => {
     }
   });
 });
-require('../release/OverPitted/resources/app/main.cjs');
+require(resolve(process.env.OVP_TEST_TARGET || 'release/OverPitted', 'resources/app.asar/main.cjs'));

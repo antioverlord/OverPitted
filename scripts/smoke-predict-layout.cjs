@@ -6,7 +6,7 @@ const { tmpdir } = require('node:os');
 const { pathToFileURL } = require('node:url');
 const assert = require('node:assert/strict');
 protocol.registerSchemesAsPrivileged([{ scheme: 'ovp', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
-const out = resolve('.cache/predict-layout');
+const out = resolve(process.env.OVP_TEST_OUTPUT || '.cache/predict-layout');
 mkdirSync(out, { recursive: true });
 app.setPath('userData', resolve(out, 'profile'));
 app.commandLine.appendSwitch('force-prefers-reduced-motion', 'reduce');
@@ -23,6 +23,7 @@ async function finish(code, error) {
   if (finished) return;
   finished = true;
   clearTimeout(timeout);
+  if (error) console.error(error);
   if (error && win && !win.isDestroyed()) {
     try { writeFileSync(join(out, 'failure.png'), (await win.webContents.capturePage()).toPNG()); } catch {}
   }
@@ -37,6 +38,11 @@ const clickText = (selector, text) => js(`(() => {
   if (!button || button.disabled) throw Error('Missing active button: ' + ${JSON.stringify(text)});
   button.click();
 })()`);
+async function resize(width, height) {
+  win.setContentSize(width, height);
+  await wait(`Math.abs(innerWidth - ${width}) <= 1 && Math.abs(innerHeight - ${height}) <= 1`);
+  await js('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))');
+}
 async function geometry() {
   return js(`(() => {
     const selectors = { game: '.game-wrap', stage: '.quiz-scroll', footer: '.q-foot', dots: '.dots', previous: '.q-foot .nav button:first-child', next: '.q-foot .nav button:last-child', status: '.save-message', title: '.quiz h2' };
@@ -46,7 +52,9 @@ async function geometry() {
     }));
     return { ...rects, viewport: { width:innerWidth,height:innerHeight }, scrollTop:document.querySelector('.quiz-scroll').scrollTop,
       scrollHeight:document.querySelector('.quiz-scroll').scrollHeight, clientHeight:document.querySelector('.quiz-scroll').clientHeight,
-      overflow: document.querySelector('.game-wrap').scrollWidth > document.querySelector('.game-wrap').clientWidth + 1 };
+      overflow: ['.game-wrap', '.quiz-scroll', '.answer-area'].some(selector => {
+        const el = document.querySelector(selector); return el.scrollWidth > el.clientWidth + 1;
+      }) };
   })()`);
 }
 function stable(before, after, context) {
@@ -76,6 +84,7 @@ async function shot(name) {
 
 app.whenReady().then(async () => {
   ipcMain.handle('win:when-visible', () => {});
+  ipcMain.handle('win:is-maximized', () => false);
   const { createGameServer } = await import(pathToFileURL(resolve('server/app.mjs')).href);
   dataDir = mkdtempSync(join(tmpdir(), 'ovp-layout-'));
   const now = Date.now(), future = new Date(now + 86400000).toISOString();
@@ -101,7 +110,7 @@ app.whenReady().then(async () => {
       { label: '请综合考虑天气、轮胎策略、发车位置与安全车等因素，选择你认为最有可能出现的比赛结果。'.repeat(3), hint: '这是用于验证长题目和较多选项时仍能固定导航位置的自定义题目。'.repeat(10) }),
     question('last', 'choices', 'choice', ['会', '不会'], { label: '最后一题' }),
   ];
-  let round = await request('/admin/rounds', 'POST', { title: '布局稳定性测试', season: 2026, deadline: future, questions }, 'layout-admin');
+  let round = await request('/admin/rounds', 'POST', { title: '布局稳定性测试', season: new Date(now).getFullYear(), deadline: future, questions }, 'layout-admin');
   round = await request(`/admin/rounds/${round.id}/publish`, 'POST', { revision: round.revision }, 'layout-admin');
   const player = await request('/register', 'POST', { name: '布局测试玩家', password: 'layout-password' });
   const data = JSON.parse(readFileSync('src/data/f1.json', 'utf8'));
@@ -120,6 +129,7 @@ app.whenReady().then(async () => {
   feed.schedule = [feed.schedule.find(r => r.id === 23)];
   feed.schedule[0].deadline = future;
   const officialGame = feed.games[23];
+  const published = structuredClone(officialGame);
   officialGame.questions.forEach(q => { q.Status = 2; q.Answer = []; });
   win = new BrowserWindow({ width:1280, height:900, show:false, webPreferences: { preload:resolve('electron/preload.cjs'), partition:'predict-layout', backgroundThrottling:false, contextIsolation:true } });
   win.webContents.setAudioMuted(true);
@@ -127,27 +137,28 @@ app.whenReady().then(async () => {
     const url = new URL(req.url);
     if (url.pathname === '/client-config.json') return Response.json({ serverUrl:base });
     if (url.pathname === '/f1/data') return Response.json(data);
-    if (url.pathname === '/f1/status') return Response.json({ ok:true, status:200, ms:1 });
+    if (url.pathname === '/f1/check') return Response.json({ data, changed:false });
+    if (url.pathname === '/predict/snapshot.json') return Response.json(feed);
     if (url.pathname === '/f1/predict') return Response.json({ schedule:feed.schedule, game:officialGame, updatedAt:new Date(now).toISOString() });
-    return fetch(base + url.pathname + url.search);
+    return fetch((process.env.OVP_TEST_FRONTEND || base) + url.pathname + url.search);
   });
   await win.loadURL('ovp://app/?page=predict');
   await wait(`!!document.querySelector('.account') && !document.querySelector('.main[inert]')`);
   await js(`localStorage.setItem(${JSON.stringify('overpitted.session:' + base)}, ${JSON.stringify(player.token)})`);
   await win.loadURL('ovp://app/?page=predict');
-  await wait(`document.querySelector('.connection')?.textContent.includes('布局测试玩家') && !!document.querySelector('.race-card') && !document.querySelector('.main[inert]')`);
+  await wait(`!document.querySelector('.prediction-account') && !!document.querySelector('.race-card') && !document.querySelector('.main[inert]')`);
   await js('document.fonts.ready');
   for (const mode of ['hunao', 'official']) {
     if (mode === 'official') {
       await clickText('.modes button', '官方预测');
-      await wait(`document.querySelector('.head h1')?.textContent === '官方预测' && document.querySelectorAll('.race-card').length === 1`);
+      await wait(`document.querySelector('.head h1')?.textContent === '官方预测' && document.querySelectorAll('.race-card').length === 1 && !document.querySelector('.source button').disabled`);
+      assert.match(await js(`document.querySelector('.head').textContent`), /积分 ×50/);
     }
     await clickText('.race-card button', '做出预测');
     const count = mode === 'hunao' ? 30 : 10;
     await wait(`document.querySelectorAll('.dot').length === ${count} && !!document.querySelector('.quiz-scroll') && !document.querySelector('.source button').disabled`);
     for (const [width, height] of [[1280,900], [1280,720], [650,820]]) {
-      win.setSize(width, height);
-      await sleep(160);
+      await resize(width, height);
       await js(`document.querySelector('.dot').click()`);
       await wait(`document.querySelector('.dot[aria-current="step"]')?.getAttribute('aria-label') === '第 1 题'`);
       await sleep(40);
@@ -155,6 +166,7 @@ app.whenReady().then(async () => {
       visible(initial, `${mode} ${width}x${height}`);
       for (let index = 0; index < count; index++) {
         const rects = await geometry();
+        if (mode === 'official') assert.match(await js(`document.querySelector('.multiplier-note').textContent`), /积分 ×50/);
         stable(initial, rects, `${mode} ${width}x${height} question ${index + 1}`);
         visible(rects, `${mode} ${width}x${height} question ${index + 1}`);
         measurements.push({ mode, size:[width,height], question:index + 1, rects });
@@ -179,5 +191,74 @@ app.whenReady().then(async () => {
       checks.push(`${mode}: ${count} questions at ${width}x${height}, including fixed last-step hint/save button`);
     }
   }
+  // Submit through the real controls. The first podium pick is worth 5 before scaling.
+  const click = selector => js(`document.querySelector(${JSON.stringify(selector)}).click()`);
+  for (const [index, q] of officialGame.questions.entries()) {
+    await click(`.dot:nth-child(${index + 1})`);
+    await wait(`document.querySelector('.quiz').dataset.question === 'official:${q.Id}'`);
+    const expected = Number(q.Options[0].Points) * 50;
+    if ([1, 2].includes(q.OptionTemplateId)) {
+      await click('.place-1 .driver-slot');
+      await wait(`!!document.querySelector('dialog[open] .pick')`);
+      assert.equal(await js(`document.querySelector('.pick-points').textContent.trim()`), `${expected} Pitcoins`);
+      for (let slot = 1; slot <= q.Config.ChoiceLimit; slot++) await click(`.pick:nth-child(${slot})`);
+      await click('.picker-foot .primary');
+      if (!index) await click('.boost-button');
+    } else if (q.OptionTemplateId === 6) {
+      await click('.range-stops button');
+      assert.equal(await js(`document.querySelector('output small').textContent`), `${expected} Pitcoins`);
+    } else {
+      assert.equal(await js(`document.querySelector('.option-points').textContent.trim()`), `${expected} Pitcoins`);
+      await click('.option');
+    }
+  }
+  await clickText('.q-foot .nav button', '保存预测');
+  await wait(`!!document.querySelector('#completion-title')`);
+  const entry = `JSON.parse(localStorage.getItem('overpitted.predict')).entries['abu-dhabi']`;
+  assert.equal(await js(`${entry}.officialQuestions[0].options[0].points`), 5);
+  assert.equal(await js(`${entry}.answers[${entry}.officialQuestions[0].id]`), 'Kimi Antonelli|George Russell|Max Verstappen');
+  await clickText('.completion button', '返回预测');
+  await clickText('.race-card button', '修改预测');
+  await click('.boost-button');
+  await wait(`document.querySelector('.boost-button').getAttribute('aria-pressed') === 'false'`);
+  feed.schedule[0].deadline = new Date(now - 1000).toISOString();
+  officialGame.questions = published.questions;
+  await clickText('.source button', '刷新题目');
+  await wait(`document.querySelectorAll('.my-choice').length === 3 && ${entry}.settled`);
+  assert.match(await js(`document.querySelector('.result-answer').textContent`), /双倍卡 ×2/);
+  assert.deepEqual(await js(`[...document.querySelectorAll('.result-choice')].map(row => [...row.querySelectorAll('b,small')].map(el => el.textContent).join(' '))`),
+    ['P1 维斯塔潘 500 Pitcoins', 'P2 皮亚斯特里 700 Pitcoins', 'P3 安东内利 250 Pitcoins']);
+  assert.deepEqual(await js(`[...document.querySelectorAll('.my-choice span')].map(el => el.textContent)`), ['安东内利', '拉塞尔', '维斯塔潘']);
+  const reward = await js(`${entry}.reward`);
+  assert.equal(reward, ((5 + 10) * 2 + 10 + 10) * 50);
+  for (const [width, height] of [[650,820], [1280,720]]) {
+    await resize(width, height);
+    const initial = await geometry();
+    for (let i = 0; i < published.questions.length; i++) {
+      await click(`.dot:nth-child(${i + 1})`);
+      await sleep(40);
+      const rects = await geometry();
+      visible(rects, `answers ${width} Q${i + 1}`);
+      stable(initial, rects, `answers ${width} Q${i + 1}`);
+      assert.equal(await js(`document.querySelectorAll('.result-choice').length`), published.questions[i].Answer.length);
+      assert.equal(await js(`document.querySelectorAll('.my-choice').length`), published.questions[i].Config.ChoiceLimit);
+      if (!i) await shot(`results-${width}`);
+    }
+  }
+  await clickText('.q-foot .nav button', '返回预测');
+  await wait(`document.querySelector('.race-card')?.textContent.includes('已得 ${reward} Pitcoins')`);
+  await clickText('.race-card button', '查看答案');
+  await wait(`!!document.querySelector('.result-answer')`);
+  assert.equal(await js(`${entry}.reward`), reward);
+  checks.push('official: submit base points, discard unsaved edits on lock, review answers and selections across sizes');
+  await js(`localStorage.removeItem('overpitted.predict')`);
+  await win.loadURL('ovp://app/?page=predict');
+  await wait(`!!document.querySelector('.modes') && !document.querySelector('.main[inert]')`);
+  await clickText('.modes button', '官方预测');
+  await wait(`document.querySelector('.race-card button')?.textContent === '查看答案'`);
+  await clickText('.race-card button', '查看答案');
+  await wait(`document.querySelector('.result-answer')?.textContent.includes('未作答')`);
+  assert.equal(await js(`document.querySelectorAll('.result-choice').length`), 3);
+  checks.push('official: published answers are visible without an entry');
   await finish(0);
 }).catch(error => finish(1, error.stack));

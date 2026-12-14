@@ -37,7 +37,8 @@ export const BOX_COST = PACK_COST * BOX_PACKS;
 export type DrawCount = 1 | 10 | 100;
 export const GACHA_KEY = 'overpitted.gacha.v1';
 export const HISTORY_LIMIT = 50;
-export const RECYCLE_COINS: Readonly<Record<Rarity, number>> = { common: 20, uncommon: 180, rare: 360, epic: 360, skin: 360, legendary: 360 };
+export const RECYCLE_COINS: Readonly<Record<Rarity, number>> = { common: 20, uncommon: 180, rare: 360, epic: 720, skin: 1440, legendary: 3000 };
+const refunds = Object.values(RECYCLE_COINS);
 const LEGACY_REFUNDS: Readonly<Record<Rarity, number>> = { common: 10, uncommon: 20, rare: 20, epic: 30, skin: 40, legendary: 40 };
 export const RARITIES: ReadonlyArray<{ id: Rarity; label: string; color: string; weight: number }> = [
   { id: 'common', label: '普通', color: '#778798', weight: realism.rates.common },
@@ -108,7 +109,7 @@ export function parseGacha(raw: string | null, cards: readonly CollectibleCard[]
   const legacy = value.version === 1;
   const resonance = value.version === 3;
   if (!legacy && (!integer(value.recycledCount) || !integer(value.recycledCoins)
-    || value.recycledCoins < value.recycledCount * 10 || value.recycledCoins > value.recycledCount * (resonance ? 360 : 40)
+    || value.recycledCoins < value.recycledCount * 10 || value.recycledCoins > value.recycledCount * (resonance ? Math.max(...refunds) : 40)
     || value.recycledCoins % 10 !== 0 || Object.hasOwn(value, 'favorites'))) throw corrupt();
   let total = 0;
   for (const [id, entry] of Object.entries(value.collection)) {
@@ -153,7 +154,7 @@ export function parseGacha(raw: string | null, cards: readonly CollectibleCard[]
       if (!card.isNew) historyDuplicates++;
       if (!legacy) {
         if (!integer(card.recycledCoins) || (card.isNew ? card.recycledCoins !== 0
-          : !(batch.economy !== undefined ? [20, 180, 360] : [10, 20, 30, 40]).includes(card.recycledCoins))) throw corrupt();
+          : !(batch.economy === 'fixed-v2' ? refunds : batch.economy ? [20, 180, 360] : [10, 20, 30, 40]).includes(card.recycledCoins))) throw corrupt();
         credits += card.recycledCoins;
       }
     }

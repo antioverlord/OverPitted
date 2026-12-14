@@ -5,7 +5,7 @@
 import { reactive } from "vue";
 import type { F1Data, Race } from "../data/types";
 import { f1 } from "./f1";
-import { completeQuestion, gameFor, officialQuestions, roundFor, scoreOfficial } from "./predict-official";
+import { completeQuestion, gameFor, officialQuestions, publishedAnswer, roundFor, scoreOfficial } from "./predict-official";
 import { INITIAL_PITCOINS, readPitcoins, writePitcoins } from './pitcoins';
 
 export interface Option {
@@ -235,6 +235,7 @@ export function phaseOf(race: Race, now = Date.now()): Phase {
   const entry = predict.entries[race.slug];
   if (entry?.settled) return "scored";
   if (race.results.race.length) return "scored";
+  if (gameFor(race)?.questions.some(q => q.Answer?.length)) return "locked";
   return now < Date.parse(deadlineOf(race)) ? "open" : "locked";
 }
 
@@ -258,19 +259,35 @@ export function saveEntry(race: Race, answers: Record<string, string>, boost: st
   save();
 }
 
-export function saveOfficialEntry(race: Race, answers: Record<string, string>, boost: string, questions: Question[]): boolean {
-  if (phaseOf(race) !== "open" || !questions.length || questions.some((q) => !q.official || q.locked || !completeQuestion(q, answers[q.id]))) return false;
+export function saveOfficialEntry(race: Race, answers: Record<string, string>, boost: string): boolean {
+  const game = gameFor(race);
+  if (!game || phaseOf(race) !== "open") return false;
+  // 存档只接受官网基准分，页面展示的奖励不能作为结算输入。
+  const questions = officialQuestions(game);
+  if (!questions.length || questions.some(q => q.locked || !completeQuestion(q, answers[q.id]))) return false;
   const clean = Object.fromEntries(questions.map((q) => [q.id, answers[q.id]!]));
   predict.entries[race.slug] = {
     answers: clean, boost: questions.some((q) => q.id === boost) ? boost : "",
     at: Date.now(), settled: false, score: 0, total: questions.reduce((sum, q) => sum + q.multi, 0), reward: 0,
-    officialQuestions: JSON.parse(JSON.stringify(questions)) as Question[],
+    officialQuestions: questions,
   };
   save();
   return true;
 }
 
-/** 把所有已提交、已有成绩的站判一遍：命中一项拿该项分值，双倍题翻倍，全中再 +50。 */
+/** 赛后保留提交时的题目与分值，只补入同一题号的官网答案。 */
+export function reviewQuestions(race: Race): Question[] {
+  const game = gameFor(race);
+  const entry = predict.entries[race.slug];
+  if (!entry?.officialQuestions || phaseOf(race) === 'open') return game ? officialQuestions(game) : [];
+  return entry.officialQuestions.map(q => {
+    if (entry.settled && q.answer?.length >= q.multi) return q;
+    const latest = game?.questions.find(item => `official:${item.Id}` === q.id);
+    return { ...q, answer: latest ? publishedAnswer(latest) : [] };
+  });
+}
+
+/** 官方题按提交快照结算，旧八题沿用全中额外加 50 的规则。 */
 export function settleAll(): number {
   let gained = 0;
   let changed = false;
@@ -278,13 +295,10 @@ export function settleAll(): number {
     const entry = predict.entries[race.slug];
     if (!entry || entry.settled) continue;
     if (entry.officialQuestions) {
-      const game = gameFor(race);
-      if (!game) continue;
-      const latest = officialQuestions(game);
-      // 分值使用提交时的快照，答案只认官网返回的同一题号。
-      const qs = entry.officialQuestions.map((q) => ({ ...q, answer: latest.find((next) => next.id === q.id)?.answer ?? [] }));
-      if (qs.some((q) => !q.answer.length)) continue;
-      Object.assign(entry, scoreOfficial(qs, entry.answers, entry.boost), { settled: true });
+      if (Date.now() < Date.parse(deadlineOf(race)) || !gameFor(race)) continue;
+      const qs = reviewQuestions(race);
+      if (!qs.length || qs.some(q => q.answer.length < q.multi)) continue;
+      Object.assign(entry, scoreOfficial(qs, entry.answers, entry.boost), { settled: true, officialQuestions: qs });
       changed = true;
       predict.coins += entry.reward;
       gained += entry.reward;

@@ -8,6 +8,7 @@ for (let i = 0; i < schedule.length; i += 4) {
     const { game } = await fetchPrediction(round.id);
     games[round.id] = game;
   }));
+}
 mkdirSync("public/predict", { recursive: true });
 writeFileSync("public/predict/snapshot.json", JSON.stringify({ schedule, games, updatedAt: new Date().toISOString() }));
 console.log(`已同步 ${Object.keys(games).length} 站 F1 Predict 官网题库。`);

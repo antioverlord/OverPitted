@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from "vue";
+import { platformRoom, platforms } from '../lib/live-platforms.js';
+import { defaultRoomName } from '../lib/live-room-library';
 
 export type LiveSource = { name: string; url: string; kind: "stream" | "web" };
 const props = defineProps<{ side: "a" | "b"; url: string; kind: "stream" | "web" }>();
@@ -14,8 +16,11 @@ const storageKey = `overpitted.live.sources.${props.side}`;
 const custom = ref<LiveSource[]>([]);
 const removedLegacy: LiveSource[] = [];
 function validUrl(url: string, kind: LiveSource["kind"]) {
-  if (kind === "stream" && /^\d{2,}$/.test(url)) return true;
-  try { return ["http:", "https:"].includes(new URL(url).protocol); } catch { return false; }
+  if (kind === 'stream' && /^\d{1,20}$/.test(url)) return true;
+  try {
+    const parsed = new URL(url);
+    return url.length <= 4096 && ['http:', 'https:'].includes(parsed.protocol) && !parsed.username && !parsed.password;
+  } catch { return false; }
 }
 try {
   const stored = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
@@ -35,7 +40,9 @@ onMounted(async () => {
 });
 const sources = computed(() => {
   const list = [defaultSource, ...custom.value];
-  if (!list.some(s => s.url === props.url && s.kind === props.kind)) list.push({ name: "自定义链接", url: props.url, kind: props.kind });
+  if (!list.some(s => s.url === props.url && s.kind === props.kind)) {
+    list.push({ name: platformRoom(props.url) ? defaultRoomName(props.url) : '自定义链接', url: props.url, kind: props.kind });
+  }
   return list;
 });
 const selected = computed(() => String(sources.value.findIndex(s => s.url === props.url && s.kind === props.kind)));
@@ -85,7 +92,8 @@ function save() {
     error.value = kind.value === "web" ? "请输入 http 或 https 网页链接" : "请输入直播间链接、B站房间号或 m3u8 地址";
     return;
   }
-  const source = { name: name.value.trim() || (/^\d+$/.test(address) ? `B站 ${address}` : new URL(address).hostname), url: address, kind: kind.value };
+  const room = platformRoom(address);
+  const source: LiveSource = { name: name.value.trim() || defaultRoomName(address), url: room?.url ?? address, kind: room ? 'stream' : kind.value };
   if (source.url !== defaultSource.url || source.kind !== defaultSource.kind) {
     const index = custom.value.findIndex(s => s.url === source.url && s.kind === source.kind);
     if (index >= 0) custom.value[index] = source;
@@ -123,7 +131,7 @@ function save() {
     <dialog ref="dialog" class="source-dialog" @click="($event.target === dialog) && dialog?.close()">
       <form @submit.prevent="save">
         <h2>{{ side === 'a' ? '主画面' : '数据流' }} · 添加更多</h2>
-        <p>{{ side === 'a' ? '支持 B站、企鹅体育、央视频直播链接、M3U 频道列表或 m3u8 直链。' : '添加直播链接、M3U 频道列表，或用数据网页查看实时计时。' }}</p>
+        <p>{{ Object.values(platforms).map(platform => platform.name).join('、') }}、央视频、M3U 频道列表或 m3u8 直链。</p>
         <label v-if="side === 'b'">来源类型
           <select v-model="kind" class="ui-input" aria-label="来源类型">
             <option value="stream">直播视频</option><option value="web">数据网页</option>
@@ -131,7 +139,9 @@ function save() {
         </label>
         <button v-if="side === 'b'" type="button" class="ui-btn small" @click="fillCosmos">使用 F1 COSMOS 实时数据网页</button>
         <label>名称（选填）<input ref="nameInput" v-model="name" class="ui-input" placeholder="给这个来源起个名字" maxlength="80" /></label>
-        <label>链接<input v-model="url" class="ui-input" aria-label="来源链接" :placeholder="kind === 'web' ? 'https://f1cosmos.com/zh/dashboard/live' : '直播间 / m3u / m3u8 链接'" spellcheck="false" required /></label>
+        <label>链接<input v-model="url" class="ui-input" aria-label="来源链接" :placeholder="kind === 'web' ? 'https://f1cosmos.com/zh/dashboard/live' : '直播间 / m3u / m3u8 链接'" spellcheck="false" required />
+          <small v-if="platformRoom(url)">{{ platformRoom(url)?.name }} · 平台账号登录及互动</small>
+        </label>
         <p v-if="error" class="error" role="alert">{{ error }}</p>
         <div class="dialog-actions">
           <button type="button" class="ui-btn" @click="dialog?.close()">取消</button>

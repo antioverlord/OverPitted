@@ -13,6 +13,8 @@ declare module "*.vue" {
 
 declare module "*.mjs";
 
+type LiveRoomSlot = 'a' | 'b' | 'chat';
+
 /** 桌面版（Electron）preload 暴露的窗口控制。 */
 interface Window {
   ovp?: {
@@ -24,6 +26,12 @@ interface Window {
     onMaximizedChange: (listener: (maximized: boolean) => void) => () => void;
     close: () => void;
     miniPlayer: { set: (enabled: boolean) => Promise<boolean> };
+    rooms?: {
+      open: (slot: LiveRoomSlot, id: string, url: string) => Promise<boolean>;
+      bounds: (slot: LiveRoomSlot, id: string, rect: {x: number; y: number; width: number; height: number} | null) => void;
+      close: (slot: LiveRoomSlot, id: string) => void;
+      onError: (listener: (id: string) => void) => () => void;
+    };
     liveTiming: {
       open: () => Promise<void>;
       close: () => void;

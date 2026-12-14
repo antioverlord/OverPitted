@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 介绍页：车手与车队的资料。一行两位，同队排在一起，卡片底边是车队主色。
+// 介绍页：同队车手排在一起，卡片和详情使用车队配色。
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { Driver, Team } from "../data/types";
 import { driverPic, teamPic, ZH_NAME } from "../data/pic";
@@ -23,8 +23,8 @@ const teams = computed(() => f1.data.teams);
 const colorOf = (team: string) =>
   f1.data.teamAccents?.[team] ?? f1.data.teamColors?.[team] ?? "var(--c-400)";
 const cardColors = (team: string) => ({
-  "--team": f1.data.teamColors?.[team] ?? "#777777",
-  "--team-dark": f1.data.teamAccents?.[team] ?? "#333333",
+  "--team": f1.data.teamColors?.[team] || f1.data.teamAccents?.[team] || "#777777",
+  "--team-dark": f1.data.teamAccents?.[team] || "color-mix(in srgb, var(--team) 48%, black)",
 });
 const failedLogos = ref(new Set<string>());
 const logoOf = (team: string) => {
@@ -298,7 +298,6 @@ watch(
             <i v-if="row.reserve" class="reserve-tag">替补</i>
           </span>
         </span>
-        <i class="team-line" aria-hidden="true"></i>
       </button>
     </div>
 
@@ -324,7 +323,6 @@ watch(
           <img v-if="logoOf(t.name)" :src="logoOf(t.name)" alt="" @error="failedLogos.add(logoOf(t.name))" />
           <b v-else>{{ t.name.slice(0, 2) }}</b>
         </span>
-        <i class="team-line" aria-hidden="true"></i>
       </button>
     </div>
 
@@ -336,7 +334,7 @@ watch(
         </button>
 
         <template v-if="activeDriver">
-          <header class="who-head" :style="{ '--team': colorOf(activeDriver.team) }">
+          <header class="who-head" :style="cardColors(activeDriver.team)">
             <span class="pic big">
               <img v-if="driverImg(activeDriver)" :src="driverImg(activeDriver)" :alt="activeDriver.name" @error="failedPhotos.add(driverImg(activeDriver))" />
               <i v-else class="no-pic">{{ activeDriver.code }}</i>
@@ -588,6 +586,7 @@ watch(
 }
 .card::before, .card::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
 .card.driver {
+  background: linear-gradient(105deg, var(--team-dark) 32%, var(--team));
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(120px, 42%);
   min-height: 250px;
@@ -598,7 +597,7 @@ watch(
 .card.driver .pic { grid-column: 2; grid-row: 1; width: 100%; height: 216px; min-width: 0; }
 .card.driver .num-img { width: 60px; height: 48px; bottom: 4px; right: 0; }
 .card.driver::before {
-  background: var(--team);
+  background: #fff3;
   mask: url('/patterns/driver.webp') right center / auto 100% no-repeat;
 }
 .card.driver::after {
@@ -633,7 +632,6 @@ watch(
 .card .no { color: #fff; -webkit-text-stroke: 0; }
 .card .no-pic { color: #fff; }
 .card .reserve-tag { background: #ffffff26; color: #fff; }
-.card .team-line { display: none; }
 .card .name { white-space: normal; overflow-wrap: anywhere; font: 700 clamp(20px, 1.6vw, 28px)/1.25 var(--font-latin); letter-spacing: -.025em; }
 .card .meta small { white-space: normal; font: 400 13px/1.5 var(--font); }
 .card .row { flex-wrap: wrap; gap: 8px; margin-top: 12px; }
@@ -653,15 +651,6 @@ watch(
 .card:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
-}
-/* 底边：车队主色 */
-.team-line {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 4px;
-  background: var(--team, var(--c-400));
 }
 .card.reserve {
   opacity: 0.78;
@@ -859,6 +848,7 @@ watch(
 }
 .who-head > div { min-width: 0; }
 .pic.big {
+  background: linear-gradient(145deg, var(--team-dark), var(--team));
   width: 118px;
   height: 142px;
   flex: none;

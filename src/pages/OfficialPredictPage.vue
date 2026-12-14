@@ -4,8 +4,8 @@ import type { Race } from "../data/types";
 import type { Question } from "../stores/predict";
 import { driverPic, teamPic } from "../data/pic";
 import { f1, localStamp, raceWindow } from "../stores/f1";
-import { deadlineOf, phaseOf, predict, saveOfficialEntry, settleAll } from "../stores/predict";
-import { completeQuestion, gameFor, initOfficial, official, officialQuestions, optionLabel, refreshOfficial, roundFor, selections } from "../stores/predict-official";
+import { deadlineOf, phaseOf, predict, reviewQuestions, saveOfficialEntry, settleAll } from "../stores/predict";
+import { completeQuestion, gameFor, initOfficial, official, publishedAnswer, optionLabel, refreshOfficial, roundFor, selections, OFFICIAL_MULTIPLIER } from "../stores/predict-official";
 import Icon from "../ui/Icon.vue";
 import OnlineAccount from './OnlineAccount.vue';
 import { api, online, refreshOnline } from '../stores/multiplayer';
@@ -50,17 +50,18 @@ const races = computed<Race[]>(() => community.value ? rounds.value.map((r, i) =
 const phase = (race: Race) => community.value ? rounds.value.find(r => r.id === race.slug)?.phase ?? 'locked' : phaseOf(race, now.value);
 const deadlineFor = (race: Race) => community.value ? rounds.value.find(r => r.id === race.slug)?.deadline ?? '' : deadlineOf(race);
 const savedFor = (race: Race) => community.value ? !!rounds.value.find(r => r.id === race.slug)?.mine : !!predict.entries[race.slug]?.officialQuestions;
-const rewardFor = (race: Race) => community.value ? rounds.value.find(r => r.id === race.slug)?.mine?.score?.points : predict.entries[race.slug]?.settled ? predict.entries[race.slug]?.reward : undefined;
+const rewardFor = (race: Race) => community.value ? rounds.value.find(r => r.id === race.slug)?.mine?.score?.points : savedFor(race) && predict.entries[race.slug]?.settled ? predict.entries[race.slug]?.reward : undefined;
 const orderedRaces = computed(() => {
   const focus = races.value.find((r) => phase(r) === "open");
   return focus ? [focus, ...races.value.filter((r) => r.slug !== focus.slug)] : races.value;
 });
-const game = computed(() => selected.value ? gameFor(selected.value) : undefined);
 const questions = computed<Question[]>(() => community.value
   ? (onlineRound.value?.questions ?? []).map(q => communityQuestion(q, onlineRound.value?.result?.[q.id], onlineRound.value?.multiplier ?? 1))
-  : game.value ? officialQuestions(game.value) : []);
+  : selected.value ? reviewQuestions(selected.value) : []);
 const current = computed(() => questions.value[index.value]);
-const currentMultiplier = computed(() => community.value ? (onlineRound.value?.multiplier ?? 1) * (onlineRound.value?.questions[index.value]?.multiplier ?? 1) : 1);
+const currentMultiplier = computed(() => community.value ? (onlineRound.value?.multiplier ?? 1) * (onlineRound.value?.questions[index.value]?.multiplier ?? 1) : OFFICIAL_MULTIPLIER);
+const published = (race: Race) => community.value ? !!rounds.value.find(r => r.id === race.slug)?.result
+  : !!predict.entries[race.slug]?.officialQuestions?.some(q => q.answer?.length) || !!gameFor(race)?.questions.some(q => publishedAnswer(q).length);
 const failedImages = ref(new Set<string>());
 const questionImage = computed(() => community.value ? resolveServerImage(current.value?.image) : '');
 function imageFailed(event: Event) {
@@ -76,7 +77,10 @@ const picked = computed(() => selections(answers.value[current.value?.id ?? ""])
 const currentComplete = computed(() => !!current.value && completeQuestion(current.value, answers.value[current.value.id]));
 const slotOrder = computed(() => current.value?.presentation === "podium" ? [1, 0, 2] : Array.from({ length: current.value?.multi ?? 1 }, (_, i) => i));
 const option = (value: string) => current.value?.options.find((o) => o.value === value);
-const points = (value: string) => option(value)?.points ?? 0;
+const displayPoints = (base: number) => community.value ? base : base * OFFICIAL_MULTIPLIER;
+const points = (value: string) => displayPoints(option(value)?.points ?? 0);
+const hits = computed(() => picked.value.filter(v => current.value?.answer.includes(v)).length);
+const exact = computed(() => picked.value.filter((v, i) => current.value?.answer[i] === v).length);
 const rangeIndex = computed(() => Math.max(0, current.value?.options.findIndex((o) => o.value === picked.value[0]) ?? 0));
 const rangeFill = computed(() => `${rangeIndex.value / Math.max(1, (current.value?.options.length ?? 1) - 1) * 100}%`);
 const deadline = computed(() => selected.value ? deadlineFor(selected.value) : "");
@@ -98,7 +102,8 @@ async function sync() {
     }
     await initOfficial();
     const race = selected.value ?? orderedRaces.value[0];
-    if (race) await refreshOfficial(race);
+    const pending = races.value.filter(r => predict.entries[r.slug]?.officialQuestions && !predict.entries[r.slug]?.settled && phase(r) !== 'open');
+    for (const item of new Set([race, ...pending])) if (item) await refreshOfficial(item);
     settleAll();
   } catch { /* The account component displays connection failures. */ }
   finally { busy.value = false; }
@@ -106,7 +111,9 @@ async function sync() {
 onMounted(() => {
   timer = window.setInterval(() => (now.value = Date.now()), 1000);
   void sync();
-  if (community.value) poll = window.setInterval(sync, 10000);
+  poll = window.setInterval(() => {
+    if (community.value || (selected.value && !canEdit.value && questions.value.some(q => !q.answer.length))) void sync();
+  }, community.value ? 10000 : 60000);
 });
 onBeforeUnmount(() => { alive = false; window.clearInterval(timer); window.clearInterval(poll); window.clearTimeout(completionTimer); });
 function loadOnlineDraft() {
@@ -118,6 +125,17 @@ function loadOnlineDraft() {
   message.value = '';
 }
 watch(() => online.user?.id, () => { if (community.value) { completion.value = undefined; loadOnlineDraft(); } });
+function loadOfficialDraft(race: Race) {
+  const entry = predict.entries[race.slug];
+  answers.value = entry?.officialQuestions ? { ...entry.answers } : {};
+  boost.value = entry?.officialQuestions ? entry.boost : '';
+}
+// 截止后只对照实际提交的内容，丢弃最后一次保存之后的草稿。
+watch(() => selected.value && phase(selected.value), (next, previous) => {
+  if (!selected.value || previous !== 'open' || next === 'open') return;
+  if (community.value) loadOnlineDraft();
+  else loadOfficialDraft(selected.value);
+});
 async function openQuiz(race: Race) {
   window.clearTimeout(completionTimer);
   completion.value = undefined;
@@ -125,9 +143,7 @@ async function openQuiz(race: Race) {
   index.value = 0;
   message.value = "";
   if (community.value) { loadOnlineDraft(); return; }
-  const entry = predict.entries[race.slug];
-  answers.value = entry?.officialQuestions ? { ...entry.answers } : {};
-  boost.value = entry?.officialQuestions ? entry.boost : "";
+  loadOfficialDraft(race);
   if (!official.schedule.length) await initOfficial();
   if (!alive) return;
   await refreshOfficial(race);
@@ -165,7 +181,7 @@ async function finish() {
     } catch (e) { message.value = e instanceof Error ? e.message : '提交失败'; return; }
     finally { busy.value = false; }
   } else {
-    if (!saveOfficialEntry(selected.value, answers.value, boost.value, questions.value)) {
+    if (!saveOfficialEntry(selected.value, answers.value, boost.value)) {
       message.value = "请完整选择每一题；已截止的预测无法修改。";
       return;
     }
@@ -247,11 +263,15 @@ const shortName = (value: string) => value.split(" ").map((p) => p[0]).join("").
 <template>
   <section class="page">
     <header class="head ui-page-header">
-      <div><span class="ui-page-eyebrow">{{ pageEyebrow }}</span><div class="ui-page-title-row"><h1 ref="overviewHeading" class="ui-page-title" tabindex="-1">{{ community ? '胡闹预测' : '官方预测' }}</h1><span class="ui-tag light">{{ selected ? `${done} / ${questions.length} 已作答` : `${races.length} 站` }}</span></div></div>
+      <div><span class="ui-page-eyebrow">{{ pageEyebrow }}</span><div class="ui-page-title-row">
+        <h1 ref="overviewHeading" class="ui-page-title" tabindex="-1">{{ community ? '胡闹预测' : '官方预测' }}</h1>
+        <span v-if="!community" class="ui-tag gold">积分 ×{{ OFFICIAL_MULTIPLIER }}</span>
+        <span class="ui-tag light">{{ selected ? `${done} / ${questions.length} 已作答` : `${races.length} 站` }}</span>
+      </div></div>
       <div class="source ui-page-description"><select v-if="community" v-model="season" class="ui-input" aria-label="赛季" :disabled="busy" @change="returnToOverview().then(sync)"><option v-for="s in online.state?.seasons" :key="s" :value="s">{{ s }}</option></select><span v-else>{{ official.error ? '已保存的官网题库' : official.live ? '官网题库已同步' : '官网题库' }}</span><button class="ui-btn ghost small" type="button" :disabled="busy || !!completion" @click="sync">{{ busy ? '同步中…' : '刷新题目' }}</button></div>
     </header>
     <slot name="modes" />
-    <OnlineAccount v-if="community" class="prediction-account" @changed="sync" />
+    <OnlineAccount v-if="community && !online.user" class="prediction-account" @changed="sync" />
     <p v-if="!community && official.error" class="notice" role="status">{{ official.error }}</p>
     <section v-if="completion" class="completion ui-scroll" aria-labelledby="completion-title">
       <div class="completion-card">
@@ -265,12 +285,12 @@ const shortName = (value: string) => value.split(" ").map((p) => p[0]).join("").
       </div>
     </section>
     <div v-else-if="!selected" class="wrap ui-scroll">
-      <p v-if="community && !online.connected" class="empty-state">{{ busy ? '正在连接…' : '暂时无法获取比赛，请稍后重试。' }}</p>
+      <p v-if="community && !online.connected" class="empty-state">{{ busy ? '正在加载比赛…' : '暂时无法获取比赛，请稍后重试。' }}</p>
       <p v-else-if="!races.length" class="empty-state">下一场胡闹预测尚未开放</p>
       <div class="list">
         <article v-for="race in orderedRaces" :key="race.slug" class="race-card" :class="phase(race)" :style="race.image ? { backgroundImage: `url(${race.image})` } : undefined">
           <div class="card-body"><span class="round">ROUND {{ String(race.round).padStart(2, '0') }}</span><h2>{{ race.title }}</h2><p>{{ community ? `${rounds.find(r => r.id === race.slug)?.participants ?? 0} 人参与` : `${race.city} · ${raceWindow(race)}` }}<span v-if="rewardFor(race) !== undefined"> · 已得 {{ rewardFor(race) }} Pitcoins</span></p>
-            <div class="card-foot"><span>截止 {{ localStamp(deadlineFor(race)).full }}<small v-if="savedFor(race)"> · 已保存预测</small></span><button type="button" class="ui-btn small" :class="{ primary: phase(race) === 'open' }" @click="openQuiz(race)">{{ phase(race) !== 'open' ? '查看题目' : savedFor(race) ? '修改预测' : '做出预测' }}</button></div>
+            <div class="card-foot"><span>截止 {{ localStamp(deadlineFor(race)).full }}<small v-if="savedFor(race)"> · 已保存预测</small></span><button type="button" class="ui-btn small" :class="{ primary: phase(race) === 'open' }" @click="openQuiz(race)">{{ published(race) ? '查看答案' : phase(race) !== 'open' ? '查看题目' : savedFor(race) ? '修改预测' : '做出预测' }}</button></div>
           </div>
         </article>
       </div>
@@ -279,7 +299,7 @@ const shortName = (value: string) => value.split(" ").map((p) => p[0]).join("").
       <div class="race-bar">
         <button type="button" class="ui-btn ghost small" @click="returnToOverview"><Icon name="back" :size="16" /> 返回</button>
         <div class="race-title"><b>{{ community ? onlineRound?.title : roundFor(selected)?.name ?? selected.title }}</b><small>ROUND {{ selected.round }} · {{ community ? '胡闹预测' : '官方预测' }}</small></div>
-        <div v-if="phase(selected) === 'open'" class="countdown" :title="`截止 ${localStamp(deadline).full}`"><span v-for="(value, i) in countdown" :key="i"><b>{{ value }}</b><small>{{ ['天', '时', '分'][i] }}</small></span></div><span v-else class="ui-tag light">{{ onlineRound?.result ? '已结算' : '已截止 · 只读' }}</span>
+        <div v-if="phase(selected) === 'open'" class="countdown" :title="`截止 ${localStamp(deadline).full}`"><span v-for="(value, i) in countdown" :key="i"><b>{{ value }}</b><small>{{ ['天', '时', '分'][i] }}</small></span></div><span v-else class="ui-tag light">{{ current?.answer.length ? '答案已公布' : '等待公布答案' }}</span>
       </div>
       <p v-if="community && !online.user" class="notice">登录后即可作答</p>
       <p v-if="community && (onlineRound?.multiplier ?? 1) > 1" class="notice">活动奖励 ×{{ onlineRound?.multiplier }} · 本场全部题目生效</p>
@@ -289,7 +309,26 @@ const shortName = (value: string) => value.split(" ").map((p) => p[0]).join("").
         <section class="quiz" :data-question="current.id">
           <div class="question-copy"><span class="q-number">Q{{ index + 1 }}</span><h2 :title="current.originalLabel">{{ current.label }}</h2><p>{{ current.hint }}</p><img v-if="questionImage && !failedImages.has(questionImage)" class="question-image" :src="questionImage" :alt="`${current.label}配图`" referrerpolicy="no-referrer" @error="imageFailed" /><small v-else-if="questionImage" class="image-unavailable">题目配图暂不可用</small></div>
           <div class="answer-area">
-            <p v-if="currentMultiplier > 1" class="multiplier-note">本题积分 ×{{ currentMultiplier }} · 下方奖励已包含倍数，双倍卡及名次奖励另计</p>
+            <p v-if="currentMultiplier > 1" class="multiplier-note">本题积分 ×{{ currentMultiplier }} · 选项分值已含倍数{{ current.ordered ? '，名次奖励另计' : '' }}</p>
+            <div v-if="current.answer.length" class="result-answer">
+              <strong>正确选项</strong>
+              <div v-for="(value, place) in current.answer" :key="value" class="result-choice">
+                <b v-if="current.ordered">P{{ place + 1 }}</b>
+                <img v-if="imageFor(value)" :src="imageFor(value)" alt="" @error="imageFailed" />
+                <b>{{ optionLabel(value) }}</b><small>{{ points(value) }} Pitcoins</small>
+              </div>
+              <strong>我的选择{{ boost === current.id ? ' · 双倍卡 ×2' : '' }}</strong>
+              <template v-if="currentComplete">
+                <div v-for="(value, place) in picked" :key="value" class="my-choice">
+                  <b v-if="current.ordered">P{{ place + 1 }}</b>
+                  <span>{{ optionLabel(value) }}</span>
+                  <small>{{ !current.answer.includes(value) ? '未命中' : !current.ordered ? '命中' : current.answer[place] === value ? '名次命中 ×2' : '车手命中' }}</small>
+                </div>
+                <b>{{ hits === current.multi && (!current.ordered || exact === hits) ? '全部命中' : `命中 ${hits} / ${current.multi}` }}{{ current.ordered ? ` · 名次命中 ${exact} / ${current.multi}` : '' }}</b>
+              </template>
+              <span v-else>未作答</span>
+            </div>
+            <template v-else>
             <div v-if="current.presentation === 'podium' || current.presentation === 'picker'" class="slots" :class="{ podium: current.presentation === 'podium' }">
               <div v-for="slot in slotOrder" :key="slot" class="podium-place" :class="`place-${slot + 1}`">
                 <button type="button" class="driver-slot" :class="{ filled: picked[slot] }" :disabled="!editable" :aria-label="current.ordered ? `选择第 ${slot + 1} 名车手` : `选择${current.kind === 'team' ? '车队' : '车手'}`" :style="{ '--team': colorFor(picked[slot] ?? '') }" @click="openPicker(slot)">
@@ -305,15 +344,15 @@ const shortName = (value: string) => value.split(" ").map((p) => p[0]).join("").
               <div class="range-stops"><button v-for="o in current.options" :key="o.value" type="button" :class="{ on: picked[0] === o.value }" :disabled="!editable" @click="choose(o.value)">{{ optionLabel(o.value) }}</button></div>
             </div>
             <div v-else class="options" :class="{ duel: current.presentation === 'duel', portraits: current.kind !== 'choice' }" role="radiogroup" :aria-label="current.label">
-              <button v-for="o in current.options" :key="o.value" type="button" class="option" :class="{ on: picked[0] === o.value }" role="radio" :aria-checked="picked[0] === o.value" :disabled="!editable" :style="{ '--team': colorFor(o.value) }" @click="choose(o.value)"><div v-if="current.kind !== 'choice' || imageFor(o.value)" class="option-image"><img v-if="imageFor(o.value)" :src="imageFor(o.value)" @error="imageFailed" alt="" :class="{ 'team-image': current.kind === 'team' }" /><span v-else>{{ shortName(o.value) }}</span></div><span class="option-name">{{ optionLabel(o.value) }}</span><span class="option-points">{{ o.points }} <small>Pitcoins</small></span><i class="radio-mark">{{ picked[0] === o.value ? '✓' : '' }}</i></button>
+              <button v-for="o in current.options" :key="o.value" type="button" class="option" :class="{ on: picked[0] === o.value }" role="radio" :aria-checked="picked[0] === o.value" :disabled="!editable" :style="{ '--team': colorFor(o.value) }" @click="choose(o.value)"><div v-if="current.kind !== 'choice' || imageFor(o.value)" class="option-image"><img v-if="imageFor(o.value)" :src="imageFor(o.value)" @error="imageFailed" alt="" :class="{ 'team-image': current.kind === 'team' }" /><span v-else>{{ shortName(o.value) }}</span></div><span class="option-name">{{ optionLabel(o.value) }}</span><span class="option-points">{{ displayPoints(o.points) }} <small>Pitcoins</small></span><i class="radio-mark">{{ picked[0] === o.value ? '✓' : '' }}</i></button>
               <span v-if="current.presentation === 'duel'" class="versus" aria-hidden="true">VS</span>
             </div>
             <button type="button" class="boost-button" :class="{ on: boost === current.id }" :disabled="!editable || !currentComplete" :aria-pressed="boost === current.id" @click="toggleBoost"><b>2×</b><span>{{ boost === current.id ? '双倍卡已使用' : '使用双倍卡' }}</span></button><small class="boost-note">每站限一题{{ boost && boost !== current.id ? ' · 点击可将双倍卡转移到本题' : '' }}</small>
+            </template>
           </div>
         </section>
-        <p v-if="current.answer.length" class="result-answer">正确答案：{{ current.answer.join(' / ') }}</p>
         </div>
-        <footer class="q-foot"><div ref="questionNavigation" class="dots ui-scroll" aria-label="题目导航"><button v-for="(q, i) in questions" :key="q.id" type="button" class="dot" :class="{ done: completeQuestion(q, answers[q.id]), on: i === index, boosted: q.id === boost }" :aria-label="`第 ${i + 1} 题`" :aria-current="i === index ? 'step' : undefined" @click="index = i"><span>{{ i + 1 }}</span></button></div><div class="nav"><button type="button" class="ui-btn ghost" :disabled="index === 0 || busy" @click="index--"><Icon name="back" :size="14" /> 上一题</button><button v-if="index < questions.length - 1" type="button" class="ui-btn" :disabled="busy" @click="index++">下一题 <Icon name="forward" :size="14" /></button><button v-else type="button" class="ui-btn primary" :disabled="busy || !canEdit || done !== questions.length" @click="finish">{{ busy ? '保存中…' : '保存预测' }}</button></div></footer>
+        <footer class="q-foot"><div ref="questionNavigation" class="dots ui-scroll" aria-label="题目导航"><button v-for="(q, i) in questions" :key="q.id" type="button" class="dot" :class="{ done: completeQuestion(q, answers[q.id]), on: i === index, boosted: q.id === boost }" :aria-label="`第 ${i + 1} 题`" :aria-current="i === index ? 'step' : undefined" @click="index = i"><span>{{ i + 1 }}</span></button></div><div class="nav"><button type="button" class="ui-btn ghost" :disabled="index === 0 || busy" @click="index--"><Icon name="back" :size="14" /> 上一题</button><button v-if="index < questions.length - 1" type="button" class="ui-btn" :disabled="busy" @click="index++">下一题 <Icon name="forward" :size="14" /></button><button v-else-if="selected && phase(selected) !== 'open'" type="button" class="ui-btn" @click="returnToOverview">返回预测</button><button v-else type="button" class="ui-btn primary" :disabled="busy || !canEdit || done !== questions.length" @click="finish">{{ busy ? '保存中…' : '保存预测' }}</button></div></footer>
         <p class="save-message ui-scroll" role="status">{{ message || (index === questions.length - 1 && done !== questions.length && canEdit ? `还有 ${questions.length - done} 题未完成，点击进度圆点继续作答。` : '') }}</p>
       </template>
       <div v-else class="empty-state"><h2>{{ busy || (!community && official.loading) ? '正在加载题目…' : '本站题目暂不可用' }}</h2><button type="button" class="ui-btn" :disabled="busy" @click="sync">刷新题目</button></div>
@@ -324,7 +363,7 @@ const shortName = (value: string) => value.split(" ").map((p) => p[0]).join("").
         <div class="picker-slots"><button v-for="(_, i) in draft" :key="i" type="button" :class="{ active: activeSlot === i }" @click="activeSlot = i"><b>{{ current.ordered ? `${i + 1}${['st', 'nd', 'rd'][i]}` : '已选' }}</b><small>{{ draft[i] || '待选择' }}</small></button></div>
         <input v-model="search" class="ui-input search" placeholder="搜索车手或车队" aria-label="搜索选项" />
         <div class="picker-columns"><span>{{ current.kind === 'team' ? '车队' : '车手' }}</span><span>机会</span><span>Pitcoins</span></div>
-        <div class="pick-list ui-scroll"><button v-for="o in filteredOptions" :key="o.value" type="button" class="pick" :class="{ on: draft.includes(o.value) }" :disabled="draft.includes(o.value) && draft[activeSlot] !== o.value" :aria-label="`${o.value}，${o.points} Pitcoins`" :aria-pressed="draft.includes(o.value)" @click="draftPick(o.value)"><img v-if="imageFor(o.value)" :src="imageFor(o.value)" @error="imageFailed" alt="" /><span v-else class="pick-initials">{{ shortName(o.value) }}</span><span class="pick-name"><b>{{ o.value }}</b><small>{{ o.team || (current.kind === 'driver' ? teamName(o.value) : '') }}</small></span><span class="chance" :style="{ '--chance': `${o.chance ?? 0}%` }" :title="o.chance === undefined ? '未设置机会值' : `机会值 ${o.chance}%`">{{ o.chance === undefined ? '—' : '⚑' }}</span><span class="pick-points">{{ o.points }} <small>Pitcoins</small></span><span class="pick-add">{{ draft.includes(o.value) ? '✓' : '＋' }}</span></button><p v-if="!filteredOptions.length" class="no-results">没有匹配的选项</p></div>
+        <div class="pick-list ui-scroll"><button v-for="o in filteredOptions" :key="o.value" type="button" class="pick" :class="{ on: draft.includes(o.value) }" :disabled="draft.includes(o.value) && draft[activeSlot] !== o.value" :aria-label="`${o.value}，${displayPoints(o.points)} Pitcoins`" :aria-pressed="draft.includes(o.value)" @click="draftPick(o.value)"><img v-if="imageFor(o.value)" :src="imageFor(o.value)" @error="imageFailed" alt="" /><span v-else class="pick-initials">{{ shortName(o.value) }}</span><span class="pick-name"><b>{{ o.value }}</b><small>{{ o.team || (current.kind === 'driver' ? teamName(o.value) : '') }}</small></span><span class="chance" :style="{ '--chance': `${o.chance ?? 0}%` }" :title="o.chance === undefined ? '未设置机会值' : `机会值 ${o.chance}%`">{{ o.chance === undefined ? '—' : '⚑' }}</span><span class="pick-points">{{ displayPoints(o.points) }} <small>Pitcoins</small></span><span class="pick-add">{{ draft.includes(o.value) ? '✓' : '＋' }}</span></button><p v-if="!filteredOptions.length" class="no-results">没有匹配的选项</p></div>
         <footer class="picker-foot"><button type="button" class="ui-btn primary" :disabled="!editable" @click="savePicks">保存选择</button><button type="button" class="ui-btn ghost" @click="draft = draft.map(() => '')">清空选择</button></footer>
       </template>
     </dialog>
@@ -338,7 +377,14 @@ const shortName = (value: string) => value.split(" ").map((p) => p[0]).join("").
 .range-option-image { display:block; max-width:100%; height:110px; object-fit:contain; margin:0 auto 12px; }
 .prediction-account { flex:none; margin:0 20px 12px 16px; }
 .source select { max-width:110px; }
-.result-answer { padding:12px 24px 20px; color:var(--c-700); font-size:13px; overflow-wrap:anywhere; }
+.result-answer { width:100%; display:grid; gap:10px; color:var(--ink); font-size:14px; overflow-wrap:anywhere; }
+.result-answer strong { color:var(--ink-2); font-size:13px; }
+.result-choice { display:flex; align-items:center; gap:10px; padding:8px 12px; min-height:50px; border-left:3px solid #159866; background:color-mix(in srgb,#159866 10%,var(--surface)); border-radius:6px; }
+.result-choice img { width:42px; height:42px; object-fit:contain; }
+.my-choice { display:flex; gap:10px; align-items:center; padding:4px 12px; }
+.result-choice small,.my-choice small { margin-left:auto; white-space:nowrap; color:var(--ink-2); }
+.result-choice b:first-child,.my-choice b { flex:none; }
+.ui-page-title-row { flex-wrap:wrap; }
 .slots:not(.podium) { flex-wrap:wrap; }
 .picker-slots { overflow-x:auto; justify-content:flex-start; }
 .range-stops { flex-wrap:wrap; }
@@ -389,6 +435,13 @@ const shortName = (value: string) => value.split(" ").map((p) => p[0]).join("").
 @container panel (max-width:800px) { .quiz { grid-template-columns:1fr; align-content:start; }.q-number { font-size:36px; margin-bottom:12px; }.answer-area { max-width:420px; width:100%; margin:auto; }.source>span { display:none; }.countdown { gap:8px; }.card-foot { align-items:flex-start; flex-direction:column; }.q-foot { grid-template-columns:minmax(0,1fr); grid-template-rows:58px 40px; gap:0; height:106px; }.nav { justify-self:end; } }
 .picker-slots { justify-content:flex-start; }
 .pick-points { width:64px; }
+@container quiz-stage (max-width:480px) {
+  .quiz { grid-template-columns:minmax(0,1fr); padding:16px; gap:16px; }
+  .option { min-width:0; padding-inline:6px; }
+  .option-points small { display:block; }
+  .result-choice,.my-choice { gap:6px; padding-inline:6px; }
+  .result-choice img { width:32px; height:32px; }
+}
 @container panel (max-width:600px) { .head { flex-wrap:wrap; }.race-bar { flex-wrap:wrap; gap:10px; }.race-title { flex-basis:60%; }.picker-slots button { min-width:80px; }.slots { gap:6px; }.driver-slot .slot-name { font-size:10px; } }
 @container quiz-stage (max-height:380px) {
   .quiz { padding:18px 22px; gap:18px; align-content:start; }

@@ -1,3 +1,5 @@
+import { platformRoom } from './live-platforms.js';
+
 export const LIVE_ROOM_LIBRARY_KEY = "overpitted.live.library";
 export const MAX_FAVORITE_ROOMS = 40;
 
@@ -24,11 +26,10 @@ export function normalizeRoomUrl(input: unknown): string | null {
   const raw = input.trim();
   if (!raw || raw.length > 4096) return null;
   try {
-    const url = new URL(/^\d{2,}$/.test(raw) ? `https://live.bilibili.com/${raw}` : raw);
+    const room = platformRoom(raw);
+    if (room) return room.url;
+    const url = new URL(raw);
     if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) return null;
-    const room = /^\/(\d+)\/?$/.exec(url.pathname)?.[1];
-    if (room && ["live.bilibili.com", "m.live.bilibili.com"].includes(url.hostname)) return `https://live.bilibili.com/${room}`;
-    if (room && ["qie.tv", "www.qie.tv", "m.qie.tv"].includes(url.hostname)) return `https://www.qie.tv/${room}`;
     url.hash = "";
     return url.href;
   } catch { return null; }
@@ -36,18 +37,17 @@ export function normalizeRoomUrl(input: unknown): string | null {
 
 export function roomPlatform(url: string): RoomPlatform {
   const parsed = new URL(url);
-  if (["live.bilibili.com", "m.live.bilibili.com"].includes(parsed.hostname)) return "bilibili";
-  if (["qie.tv", "www.qie.tv", "m.qie.tv"].includes(parsed.hostname)) return "qie";
+  const id = platformRoom(url)?.id;
+  if (id === 'bilibili' || id === 'qie') return id;
   return /\.(m3u8?|flv|mp4|webm|ogv)$/i.test(parsed.pathname) ? "direct" : "other";
 }
 
 export function defaultRoomName(url: string): string {
-  const parsed = new URL(url);
-  const platform = roomPlatform(url);
-  const roomId = /^\/(\d+)\/?$/.exec(parsed.pathname)?.[1];
-  if (platform === "bilibili" && roomId) return `B站 ${roomId}`;
-  if (platform === "qie" && roomId) return `企鹅 ${roomId}`;
-  return parsed.hostname;
+  const room = platformRoom(url);
+  if (!room) return new URL(url).hostname;
+  const parsed = new URL(room.url);
+  const channel = parsed.searchParams.get('v') || parsed.searchParams.get('mid') || parsed.pathname.split('/')[1];
+  return `${room.id === 'qie' ? '企鹅' : room.name} ${channel || ''}`.trim().slice(0, 80);
 }
 
 export function readRoomLibrary(storage?: LibraryStorage): RoomLibrary {
@@ -122,7 +122,11 @@ export class LiveRoomProbeQueue {
   ) {}
   enqueue(rooms: FavoriteRoom[]): void {
     if (this.disposed) return;
-    for (const room of rooms) if (!this.active.has(room.url)) this.waiting.set(room.url, room);
+    for (const room of rooms) {
+      if (platformRoom(room.url)?.native) {
+        this.onResult(room, unknownRoom(room, '开播状态以平台直播间为准'));
+      } else if (!this.active.has(room.url)) this.waiting.set(room.url, room);
+    }
     this.pump();
   }
   remove(url: string): void {

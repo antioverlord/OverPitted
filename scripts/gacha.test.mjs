@@ -5,6 +5,7 @@ import { readFile, realpath } from 'node:fs/promises';
 import { relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import * as serverRules from '../server/lib/gacha-rules.mjs';
 
 const cards = ['common', 'rare', 'epic', 'legendary', 'uncommon', 'skin'].map((rarity, index) => ({
   id: `card-${index}`, name: `Card ${index}`, driver: 'Test driver', team: 'Test team', series: 'Test series',
@@ -156,11 +157,11 @@ test('historical cost and refund evidence remains distinct from the current cali
   assert.deepEqual(source.resonance.pity,{legendary:400,skin:200});
   assert.deepEqual(source.resonance.rates,{legendary:0.1,skin:0.2,epic:4.5,rare:3,uncommon:6,common:86.2});
   assert.notDeepEqual(rules.baseRates(),source.userOverride.rates);
-  assert.deepEqual(source.userOverride.refunds,RECYCLE_COINS);
+  assert.deepEqual(source.userOverride.refunds,{common:20,uncommon:180,rare:360,epic:360,skin:360,legendary:360});
   assert.equal(source.userOverride.id,'fixed-v1');
   assert.match(source.userOverride.refundSource.highTierAdaptation,/not an official/);
   for(const [tier,sourceKey] of [['common','normal'],['uncommon','holo'],['rare','small'],['epic','dance']]) {
-    assert.equal(RECYCLE_COINS[tier],source.resonance.duplicateRefund[sourceKey]);
+    assert.equal(source.userOverride.refunds[tier],source.resonance.duplicateRefund[sourceKey]);
   }
 });
 
@@ -247,8 +248,8 @@ test('one ten-card pack costs 300; duplicate refunds commit together after upfro
 });
 
 test('all six tier duplicates recycle once and preserve their tier instead of redirecting', () => {
-  assert.deepEqual(RECYCLE_COINS,{common:20,uncommon:180,rare:360,epic:360,skin:360,legendary:360});
-  for(const [roll,id,amount] of [[0.9,'card-0',20],[0.02,'card-2',360],[0.1,'card-1',360],[0.2,'card-4',180],[0,'card-3',360],[0.002,'card-5',360]]) {
+  assert.deepEqual(RECYCLE_COINS,{common:20,uncommon:180,rare:360,epic:720,skin:1440,legendary:3000});
+  for(const [roll,id,amount] of [[0.9,'card-0',20],[0.02,'card-2',720],[0.1,'card-1',360],[0.2,'card-4',180],[0,'card-3',3000],[0.002,'card-5',1440]]) {
     const first=prepareDraw(emptyGacha(),1,cards,wallet(2000),()=>roll,1,'first');
     assert.equal(first.batch.cards[0].cardId,id); assert.equal(first.batch.cards[0].recycledCoins,0);
     const second=prepareDraw(first.next,1,cards,wallet(2000),()=>roll,3,'repeat');
@@ -258,6 +259,24 @@ test('all six tier duplicates recycle once and preserve their tier instead of re
     assert.equal(second.next.recycledCount,1); assert.equal(second.next.localSpent,60);
     assert.equal(spendable(second.next,wallet(2000)),1940+amount);
     assert.deepEqual(parseGacha(JSON.stringify(second.next)),second.next);
+  }
+});
+
+test('old 360 receipts coexist with new high-tier refunds on both client and server', () => {
+  for (const engine of [rules, serverRules]) {
+    for (const [roll, amount] of [[0.02, 720], [0.002, 1440], [0, 3000]]) {
+      const first = engine.prepareDraw(emptyGacha(), 1, cards, wallet(), () => roll, 1, 'first').next;
+      const old = engine.prepareDraw(first, 1, cards, wallet(), () => roll, 2, 'old').next;
+      old.recycledCoins = old.history[0].recycledCoins = old.history[0].cards[0].recycledCoins = 360;
+      const restored = engine.parseGacha(JSON.stringify(old), cards);
+      assert.deepEqual(restored, old);
+      const updated = engine.prepareDraw(restored, 1, cards, wallet(), () => roll, 3, 'new').next;
+      assert.deepEqual(updated.history.map(batch => batch.recycledCoins), [amount, 360, 0]);
+      assert.equal(updated.recycledCoins, amount + 360);
+      assert.equal(updated.recycledCount, 2);
+      assert.deepEqual(parseGacha(JSON.stringify(updated)), updated);
+      assert.deepEqual(serverRules.parseGacha(JSON.stringify(updated)), updated);
+    }
   }
 });
 
@@ -409,10 +428,10 @@ test('the real store atomically credits all six duplicate refunds and restores t
     }
   }
   assert.equal(store.gacha.totalDraws,12); assert.equal(Object.keys(store.gacha.collection).length,6);
-  assert.equal(store.gacha.recycledCount,6); assert.equal(store.gacha.recycledCoins,1640);
-  assert.equal(store.gacha.localSpent,360); assert.equal(store.availableCoins.value,4280);
+  assert.equal(store.gacha.recycledCount,6); assert.equal(store.gacha.recycledCoins,5720);
+  assert.equal(store.gacha.localSpent,360); assert.equal(store.availableCoins.value,8360);
   const saved=JSON.parse(env.values.get(GACHA_KEY)); assert.deepEqual(saved,JSON.parse(JSON.stringify(store.gacha)));
-  const reload=await env.store(); reload.predict.coins=3000; assert.equal(reload.availableCoins.value,4280);
+  const reload=await env.store(); reload.predict.coins=3000; assert.equal(reload.availableCoins.value,8360);
   assert.deepEqual(JSON.parse(JSON.stringify(reload.gacha)),saved);
 });
 

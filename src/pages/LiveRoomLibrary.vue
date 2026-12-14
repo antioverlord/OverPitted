@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import Icon from "../ui/Icon.vue";
+import { platformRoom } from '../lib/live-platforms.js';
 import {
   addFavoriteRoom, defaultRoomName, LiveRoomProbeQueue, normalizeRoomUrl, parseRoomMetadata,
   readRoomLibrary, roomPlatform, writeRoomLibrary,
@@ -30,7 +31,7 @@ const roomTitle = (room: FavoriteRoom) => {
   const title = roomInfo[room.url]?.title;
   return title && title !== roomName(room) ? title : roomInfo[room.url]?.anchor && roomInfo[room.url]?.anchor !== roomName(room) ? roomInfo[room.url].anchor : defaultRoomName(room.url);
 };
-const platformName = (room: FavoriteRoom) => platforms[roomInfo[room.url]?.platform ?? roomPlatform(room.url)];
+const platformName = (room: FavoriteRoom) => platformRoom(room.url)?.name ?? platforms[roomInfo[room.url]?.platform ?? roomPlatform(room.url)];
 const isActive = (side: "a" | "b", room: FavoriteRoom) => normalizeRoomUrl(props.activeUrls?.[side]) === room.url;
 const statusText = (room: FavoriteRoom) => pendingUrls.has(room.url) ? "检测中" : roomInfo[room.url]?.live === "live" ? "直播中" : roomInfo[room.url]?.live === "offline" ? "未开播" : roomInfo[room.url] ? "状态未知" : "待检测";
 const statusTitle = (room: FavoriteRoom) => {

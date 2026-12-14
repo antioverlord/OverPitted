@@ -48,6 +48,8 @@ const CREDENTIAL_PATTERNS = [
 
 const PUBLIC_DEPLOYMENT_GUIDE = `# Ubuntu 部署
 
+1.1.9 可复用 1.1.8 的完整图库。首次安装请从 [v1.1.8 发布页](https://github.com/antioverlord/OverPitted/releases/tag/v1.1.8) 下载 overpitted-cards-0efb16d43bad.tar.gz 和同名校验文件。更新前备份完整数据目录，升级后确认网页预测和在线重复卡返还。
+
 本说明使用示例域名和占位主机名。请替换为自己的服务器与账户，管理员密钥、玩家数据和本机部署笔记不包含在源码包中。
 
 ## 构建与上传

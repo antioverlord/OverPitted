@@ -233,7 +233,8 @@ var PACK_COST = SINGLE_COST * PACK_SIZE;
 var BOX_COST = PACK_COST * BOX_PACKS;
 var GACHA_KEY = "overpitted.gacha.v1";
 var HISTORY_LIMIT = 50;
-var RECYCLE_COINS = { common: 20, uncommon: 180, rare: 360, epic: 360, skin: 360, legendary: 360 };
+var RECYCLE_COINS = { common: 20, uncommon: 180, rare: 360, epic: 720, skin: 1440, legendary: 3e3 };
+var refunds = Object.values(RECYCLE_COINS);
 var LEGACY_REFUNDS = { common: 10, uncommon: 20, rare: 20, epic: 30, skin: 40, legendary: 40 };
 var RARITIES = [
   { id: "common", label: "\u666E\u901A", color: "#778798", weight: gacha_realism_default.rates.common },
@@ -284,7 +285,7 @@ function parseGacha(raw, cards = []) {
   if (!record(value) || ![1, 2, 3].includes(Number(value.version)) || typeof value.version !== "number" || !integer(value.revision) || !integer(value.totalDraws) || !integer(value.localSpent) || !record(value.collection) || !record(value.onlineSpent) || !Array.isArray(value.history) || value.history.length > HISTORY_LIMIT) throw corrupt();
   const legacy = value.version === 1;
   const resonance = value.version === 3;
-  if (!legacy && (!integer(value.recycledCount) || !integer(value.recycledCoins) || value.recycledCoins < value.recycledCount * 10 || value.recycledCoins > value.recycledCount * (resonance ? 360 : 40) || value.recycledCoins % 10 !== 0 || Object.hasOwn(value, "favorites"))) throw corrupt();
+  if (!legacy && (!integer(value.recycledCount) || !integer(value.recycledCoins) || value.recycledCoins < value.recycledCount * 10 || value.recycledCoins > value.recycledCount * (resonance ? Math.max(...refunds) : 40) || value.recycledCoins % 10 !== 0 || Object.hasOwn(value, "favorites"))) throw corrupt();
   let total = 0;
   for (const [id, entry] of Object.entries(value.collection)) {
     if (!safeId(id) || !record(entry) || !integer(entry.count) || entry.count === 0 || !integer(entry.firstAt) || !integer(entry.lastAt) || entry.firstAt > entry.lastAt || !legacy && entry.count !== 1) throw corrupt();
@@ -316,7 +317,7 @@ function parseGacha(raw, cards = []) {
       cardKeys.add(card.key);
       if (!card.isNew) historyDuplicates++;
       if (!legacy) {
-        if (!integer(card.recycledCoins) || (card.isNew ? card.recycledCoins !== 0 : !(batch.economy !== void 0 ? [20, 180, 360] : [10, 20, 30, 40]).includes(card.recycledCoins))) throw corrupt();
+        if (!integer(card.recycledCoins) || (card.isNew ? card.recycledCoins !== 0 : !(batch.economy === "fixed-v2" ? refunds : batch.economy ? [20, 180, 360] : [10, 20, 30, 40]).includes(card.recycledCoins))) throw corrupt();
         credits += card.recycledCoins;
       }
     }

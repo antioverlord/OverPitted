@@ -10,6 +10,7 @@ import { createGachaConfig } from './lib/gacha-config.mjs';
 import { createSeasonContent, initializeSeasonContent } from './lib/season-content.mjs';
 import { createHttpResponses } from './lib/http-response.mjs';
 import { resolveCardAsset } from './lib/card-assets.mjs';
+import { fetchPrediction } from './lib/f1-predict.mjs';
 
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -225,6 +226,13 @@ export function createGameServer({ dataDir, distDir, cardAssetsDir = resolve(dat
       const path = url.pathname;
       const method = req.method;
       if (content.serveMedia(path, method, res)) return;
+      if (path === '/f1/predict' && method === 'GET') {
+        limit(req, 'predict', 90);
+        const id = url.searchParams.get('gameday');
+        if (id !== null && !/^\d{1,6}$/.test(id)) return json(res, 400, { error: '无效的预测赛站' });
+        try { return json(res, 200, await fetchPrediction(id)); }
+        catch { return json(res, 502, { error: '官网题库暂不可用' }); }
+      }
       if (path === '/f1/news' || path.startsWith('/f1/news/')) {
         limit(req, 'news', 120);
         if (await handleNewsRequest(req, res)) return;

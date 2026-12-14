@@ -7,6 +7,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import Icon from "../ui/Icon.vue";
 import LiveSourcePicker from "./LiveSourcePicker.vue";
 import LiveRoomLibrary from "./LiveRoomLibrary.vue";
+import LiveRoomView from './LiveRoomView.vue';
+import { platformRoom } from '../lib/live-platforms.js';
 import LiveDanmaku from "./LiveDanmaku.vue";
 import type { DanmakuMessage } from "../lib/live-danmaku-timeline";
 import type { LiveSource } from "./LiveSourcePicker.vue";
@@ -96,6 +98,29 @@ const sides = reactive({
   b: { url: "https://live.bilibili.com/23954427", delay: 0, volume: 100, status: "idle" as Status, note: "" },
 });
 const dataKind = ref<"stream" | "web">("stream");
+const roomOpen = reactive({ a: false, b: false });
+const roomRevision = reactive({ a: 0, b: 0 });
+const chatSide = ref<Side | null>(null);
+const chatRoom = computed(() => chatSide.value && roomFor(chatSide.value));
+const roomFor = (side: Side) => side === 'b' && dataKind.value === 'web' ? null : platformRoom(sides[side].url);
+function showRoom(side: Side, mode: 'room' | 'chat') {
+  const room = roomFor(side);
+  if (!room) return;
+  if (!window.ovp?.rooms) {
+    window.open(mode === 'chat' ? room.chat : room.url, '_blank', 'noopener,noreferrer');
+    return;
+  }
+  if (mode === 'chat' && (!room.native || room.chat !== room.url)) {
+    chatSide.value = chatSide.value === side ? null : side;
+    if (!room.native || !chatSide.value) return;
+  }
+  if (mode === 'chat' && room.chat === room.url) {
+    chatSide.value = null;
+    layout.value = side === 'a' ? 'solo-a' : 'solo-b';
+  }
+  roomOpen[side] = true;
+  if (layout.value === (side === 'a' ? 'solo-b' : 'solo-a')) layout.value = 'split';
+}
 const audibleVolumes = reactive({ a: 100, b: 100 });
 const bounded = (value: unknown, fallback: number, min: number, max: number) =>
   typeof value === "number" && Number.isFinite(value) ? Math.min(max, Math.max(min, Math.round(value))) : fallback;
@@ -188,6 +213,8 @@ const setHls = (s: Side, v: Hls | null) => {
 };
 
 function teardown(side: Side) {
+  roomOpen[side] = false;
+  if (chatSide.value === side) chatSide.value = null;
   generation[side]++;
   pending[side]?.abort();
   pending[side] = null;
@@ -264,6 +291,7 @@ async function resolveUrl(raw: string, fresh: boolean, signal: AbortSignal, side
 }
 
 async function attach(side: Side, opts: { fresh?: boolean; retried?: boolean; keepPaused?: boolean } = {}) {
+  if (roomFor(side)?.native) return showRoom(side, 'room');
   if (side === "b" && dataKind.value === "web") {
     openDataPage();
     return;
@@ -484,7 +512,7 @@ async function toggleMini() {
 }
 
 const playBoth = () => {
-  syncActive.value = true;
+  syncActive.value = !SIDES.some(side => roomFor(side)?.native);
   void attach("a");
   void attach("b");
   persist();
@@ -496,6 +524,7 @@ const cancelSync = () => {
   }
 };
 const reloadSource = (side: Side) => {
+  if (roomFor(side)?.native) roomRevision[side]++;
   channels[side] = [];
   selectedChannels[side] = "";
   playlistReferers[side] = "";
@@ -688,7 +717,7 @@ onMounted(async () => {
     if (q.get('b') !== sides.b.url || kind !== dataKind.value) selectSource('b', { name: '', url: q.get('b')!, kind });
   }
   await nextTick();
-  if (q.get("play") === "1") playBoth();
+  if (q.get("play") === "1" && !SIDES.some(side => roomFor(side)?.native)) playBoth();
   ticker = window.setInterval(tick, 800);
   window.addEventListener("keydown", onKey);
   document.addEventListener("fullscreenchange", onFullscreenChange);
@@ -717,7 +746,6 @@ onBeforeUnmount(() => {
         <h1 class="ui-page-title">直播工作台</h1>
         <button type="button" class="ui-btn small library-toggle" :aria-expanded="libraryOpen" @click="libraryOpen = !libraryOpen"><Icon name="star5" :size="15" />直播间<span v-if="favoriteCount">{{ favoriteCount }}</span></button>
       </div>
-      <p class="ui-page-description">画面 · 解说 · 弹幕</p>
     </header>
     <p v-if="studioNotice" class="studio-notice" role="status">{{ studioNotice }}</p>
     <div class="workspace">
@@ -745,7 +773,7 @@ onBeforeUnmount(() => {
           </button>
           <button type="button" class="ui-btn primary small sync-play-button" :aria-pressed="syncActive" @click="syncActive ? cancelSync() : playBoth()">
             <Icon :name="syncActive ? 'close' : 'play'" :size="15" />
-            {{ syncActive ? "取消同步" : dataKind === "web" ? "打开两路" : "开始同步" }}
+            {{ syncActive ? "取消同步" : dataKind === "web" || SIDES.some(s => roomFor(s)?.native) ? "打开两路" : "开始同步" }}
           </button>
         </div>
         <section v-if="danmakuOpen" class="danmaku-settings" aria-label="弹幕设置">
@@ -773,20 +801,23 @@ onBeforeUnmount(() => {
         </section>
       </div>
 
+      <div class="viewing-area">
       <div ref="screensEl" class="screens" :style="stageStyle">
-        <LiveDanmaku :key="danmakuConnection" :room-url="sides[danmakuSource].url" :enabled="danmakuEnabled && !(danmakuSource === 'b' && dataKind === 'web')"
+        <LiveDanmaku :key="danmakuConnection" :room-url="sides[danmakuSource].url" :enabled="danmakuEnabled && !roomFor(danmakuSource)?.native && !(danmakuSource === 'b' && dataKind === 'web')"
           :area="danmakuAppearance.area" :font-size="danmakuAppearance.fontSize" :speed="danmakuAppearance.speed" :opacity="danmakuAppearance.opacity"
           :playback-time="danmakuTime" :paused="danmakuPaused" @state="danmakuState = $event" @messages="recordComments" />
         <div v-show="layout !== 'solo-b'" class="pane" data-side="a">
           <div class="pane-head">
             <span class="pane-title"><i class="lamp" :class="sides.a.status"></i>主画面</span>
-            <small>{{ STATUS_TEXT[sides.a.status] }}</small>
+            <small>{{ roomFor('a')?.name ?? STATUS_TEXT[sides.a.status] }}</small>
+            <button v-if="roomOpen.a" class="room-back" @click="roomOpen.a = false">关闭平台页</button>
             <button type="button" class="zoom" :title="soloSide === 'a' ? '还原双画面' : '放大主画面'"
               :aria-label="soloSide === 'a' ? '还原双画面' : '放大主画面'" @click="toggleSolo('a')">
               <Icon :name="soloSide === 'a' ? 'shrink' : 'expand'" :size="16" />
             </button>
           </div>
           <div class="screen">
+            <LiveRoomView v-if="roomOpen.a" :key="sides.a.url + roomRevision.a" side="a" :url="sides.a.url" />
             <video ref="videoA" playsinline :volume="sides.a.volume / 100" :muted="sides.a.volume === 0"
               @waiting="mediaWaiting.a = true" @playing="sides.a.status = 'playing'; mediaWaiting.a = false" @pause="sides.a.status === 'playing' && (sides.a.status = 'paused')" />
             <div v-if="sides.a.status !== 'playing' && sides.a.status !== 'paused'" class="veil">
@@ -808,13 +839,15 @@ onBeforeUnmount(() => {
         <div v-show="layout !== 'solo-a'" class="pane" data-side="b">
           <div class="pane-head">
             <span class="pane-title"><i class="lamp" :class="sides.b.status"></i>{{ dataKind === "web" ? "数据网页" : "数据流" }}</span>
-            <small>{{ dataKind === "web" ? "" : STATUS_TEXT[sides.b.status] }}</small>
+            <small>{{ roomFor('b')?.name ?? (dataKind === 'web' ? '' : STATUS_TEXT[sides.b.status]) }}</small>
+            <button v-if="roomOpen.b" class="room-back" @click="roomOpen.b = false">关闭平台页</button>
             <button type="button" class="zoom" :title="soloSide === 'b' ? '还原双画面' : '放大数据流'"
               :aria-label="soloSide === 'b' ? '还原双画面' : '放大数据流'" @click="toggleSolo('b')">
               <Icon :name="soloSide === 'b' ? 'shrink' : 'expand'" :size="16" />
             </button>
           </div>
           <div class="screen">
+            <LiveRoomView v-if="roomOpen.b" :key="sides.b.url + roomRevision.b" side="b" :url="sides.b.url" />
             <video v-show="dataKind !== 'web'" ref="videoB" playsinline :volume="sides.b.volume / 100" :muted="sides.b.volume === 0"
               @waiting="mediaWaiting.b = true" @playing="sides.b.status = 'playing'; mediaWaiting.b = false" @pause="sides.b.status === 'playing' && (sides.b.status = 'paused')" />
             <iframe v-if="dataKind === 'web' && webUrl" :key="webKey" :src="webUrl" title="实时数据网页"
@@ -828,6 +861,13 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
+      <aside v-if="chatRoom && !overlayMode" class="chat-pane" :class="{ 'full-room': chatRoom.chat === chatRoom.url }">
+        <div class="pane-head">{{ chatRoom.name }} · 弹幕与表情
+          <button class="zoom" aria-label="关闭聊天" @click="chatSide = null"><Icon name="close" :size="16" /></button>
+        </div>
+        <div class="screen"><LiveRoomView :key="chatRoom.url" side="chat" :url="chatRoom.url" /></div>
+      </aside>
+      </div>
       <!-- 独立边缘热区也能覆盖数据网页，跨域 iframe 内的鼠标事件不会冒泡。 -->
       <template v-if="overlayMode">
         <div class="fullscreen-edge top-edge" aria-hidden="true" @pointerenter="onFullscreenControlEnter" @pointerleave="onFullscreenControlLeave"></div>
@@ -844,7 +884,7 @@ onBeforeUnmount(() => {
           <section v-for="side in SIDES" :key="side" class="control-card" :data-side="side" :aria-label="SIDE_LABELS[side] + '控制'">
             <div class="control-head">
               <b>{{ SIDE_LABELS[side] }}</b>
-              <small class="control-status" :class="{ audible: soloSide && soloSide !== side && sides[side].status === 'playing' }">{{ sideStatus(side) }}</small>
+              <small class="control-status" :class="{ audible: soloSide && soloSide !== side && sides[side].status === 'playing' }">{{ roomOpen[side] ? '平台页' : roomFor(side)?.native ? roomFor(side)?.name : sideStatus(side) }}</small>
               <LiveSourcePicker :side="side" :url="sides[side].url" :kind="side === 'a' ? 'stream' : dataKind" @select="selectSource(side, $event)" />
               <button type="button" class="ui-btn ghost small icon-button reconnect-button" :aria-label="'重新连接' + SIDE_LABELS[side]" :title="'重新连接' + SIDE_LABELS[side]" @click="reloadSource(side)">
                 <Icon name="refresh" :size="15" />
@@ -860,6 +900,11 @@ onBeforeUnmount(() => {
               </select>
             </label>
 
+            <div v-if="roomFor(side)" class="room-actions">
+              <button v-if="roomFor(side)?.native" class="ui-btn small primary" @click="showRoom(side, 'room')"><Icon name="play" :size="14" />直播间</button>
+              <button v-if="!overlayMode" class="ui-btn small" :aria-pressed="chatSide === side" @click="showRoom(side, 'chat')"><Icon name="chat" :size="14" />发弹幕</button>
+              <a :href="roomFor(side)?.url" target="_blank" rel="noopener noreferrer">浏览器打开</a>
+            </div>
             <div v-if="side === 'b' && dataKind === 'web'" class="web-controls">
               <button type="button" class="ui-btn small" @click="openDataPage">
                 <Icon :name="webUrl ? 'refresh' : 'play'" :size="15" />{{ webUrl ? "刷新网页" : "打开网页" }}
@@ -867,7 +912,7 @@ onBeforeUnmount(() => {
               <a v-if="webUrl" class="ui-btn ghost small" :href="webUrl" target="_blank" rel="noopener noreferrer">浏览器打开</a>
               <small>音量和延迟请在网页内调整</small>
             </div>
-            <template v-else>
+            <template v-else-if="!roomFor(side)?.native">
               <div class="audio-row">
                 <button type="button" class="ui-btn small playback-button" :disabled="sides[side].status === 'choosing'"
                   :aria-label="playbackLabel(side) + SIDE_LABELS[side]" @click="togglePlayback(side)">
@@ -915,6 +960,11 @@ onBeforeUnmount(() => {
 <style scoped>
 .page { height: 100%; min-width: 0; display: flex; flex-direction: column; overflow: hidden; color: var(--ink); font-family: var(--font); }
 .library-toggle { margin-left: auto; }
+.room-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px; font-size:12px; }
+.room-actions a { color:var(--ink-2); margin-left:auto; }
+.room-back { border:0; cursor:pointer; color:white; background:transparent; font-size:12px; }
+.pane-head small { overflow:hidden; text-overflow:ellipsis; }
+.mini-player .room-actions { display:none; }
 .workspace { position: relative; flex: 1; min-height: 0; display: flex; gap: 12px; padding: 0 16px 14px; }
 .library-rail { width: 246px; flex: none; min-height: 0; overflow: auto; border: 1px solid var(--c-200); border-radius: var(--radius-l); background: var(--surface); }
 .studio-notice { font-size: 12px; color: var(--ink-2); padding: 0 16px 10px; }
@@ -947,7 +997,10 @@ onBeforeUnmount(() => {
 .stage { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; margin: 0; border: 1px solid var(--c-200); border-radius: var(--radius-l); overflow: hidden; background: var(--surface); box-shadow: var(--shadow-paper); container: live-stage / inline-size; }
 .toolbar { flex: none; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--c-200); }
 .layouts, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.screens { position: relative; flex: 1; min-height: 140px; display: grid; overflow: hidden; background: #111216; }
+.viewing-area { display:flex; flex:1; min-height:140px; }
+.chat-pane { display:flex; flex-direction:column; flex:0 0 clamp(300px,32%,410px); border-left:1px solid var(--c-200); font-size:12px; }
+.chat-pane.full-room { flex-basis:65%; }
+.screens { position: relative; flex: 1; min-width:0; min-height: 140px; display: grid; overflow: hidden; background: #111216; }
 .pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #0b0c0f; }
 .pane-head { flex: none; display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 10px; color: #d7d7db; background: #17181c; }
 .pane-title { display: flex; align-items: center; gap: 7px; white-space: nowrap; font-size: 12px; font-weight: 700; }
@@ -995,7 +1048,8 @@ onBeforeUnmount(() => {
 .fine { display: flex; gap: 2px; }
 .fine .ui-btn { padding: 0 7px; height: 24px; font-size: 11px; }
 .stage.overlay-mode { position: relative; margin: 0; border: 0; border-radius: 0; width: 100vw; height: 100vh; background: #000; }
-.stage.overlay-mode .screens { position: absolute; inset: 0; min-height: 0; }
+.stage.overlay-mode .viewing-area { position: absolute; inset: 0; min-height: 0; }
+.stage.overlay-mode .room-view { inset: 12px 0; }
 .stage.overlay-mode .pane-head { display: none; }
 .stage.overlay-mode .toolbar,
 .stage.overlay-mode .control-dock {

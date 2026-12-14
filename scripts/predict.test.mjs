@@ -15,7 +15,7 @@ test("Abu Dhabi uses all 10 official questions, actual option points and slider 
   assert.equal(questions[1].options[0].points, 10);
   assert.equal(questions[5].options[0].value, "Racing Bulls");
   assert.deepEqual(questions[7].options.map(o => o.value), ["<15", "15", "16", "17", "18", "19", ">19"]);
-  assert.ok(questions.every(q => q.answer.length === 0));
+  assert.ok(questions.every(q => q.answer.length >= q.multi));
 });
 
 test("podium completeness requires three distinct valid drivers and preserves empty positions", () => {
@@ -27,13 +27,20 @@ test("podium completeness requires three distinct valid drivers and preserves em
   assert.equal(completeQuestion(q, "Kimi Antonelli|George Russell|Max Verstappen"), true);
 });
 
+test('podium answers require three valid positions and follow the published order', () => {
+  const game = structuredClone(snapshot.games[23]);
+  assert.deepEqual(officialQuestions(game)[0].answer, ['Max Verstappen', 'Oscar Piastri', 'Kimi Antonelli']);
+  game.questions[0].Answer[0].Position = '1';
+  assert.deepEqual(officialQuestions(game)[0].answer, []);
+});
+
 test("podium awards top-three points and exact-position bonus, chip affects only its question", () => {
   const q = { ...questions[0], answer: ["Kimi Antonelli", "George Russell", "Max Verstappen"] };
   const second = { ...questions[1], answer: ["Kimi Antonelli"] };
   const answers = { [q.id]: "George Russell|Kimi Antonelli|Max Verstappen", [second.id]: "Kimi Antonelli" };
-  assert.deepEqual(scoreOfficial([q, second], answers, ""), { score: 4, total: 4, reward: 43 });
-  assert.equal(scoreOfficial([q, second], answers, q.id).reward, 76);
-  assert.equal(scoreOfficial([q], { [q.id]: "Kimi Antonelli|George Russell|Max Verstappen" }, "").reward, 46);
+  assert.deepEqual(scoreOfficial([q, second], answers, ""), { score: 4, total: 4, reward: 43 * 50 });
+  assert.equal(scoreOfficial([q, second], answers, q.id).reward, 76 * 50);
+  assert.equal(scoreOfficial([q], { [q.id]: "Kimi Antonelli|George Russell|Max Verstappen" }, "").reward, 46 * 50);
   assert.equal(scoreOfficial([q], { [q.id]: "Kimi Antonelli|Kimi Antonelli|Kimi Antonelli" }, "").score, 1);
 });
 
@@ -46,6 +53,7 @@ test("all archived rounds retain published answers and supported option layouts"
     for (const q of qs) {
       assert.ok(q.options.length > 0);
       assert.ok(q.options.every(o => Number.isFinite(o.points)));
+      assert.ok(q.answer.length >= q.multi);
       assert.ok(q.answer.every(a => q.options.some(o => o.value === a)));
     }
   }
@@ -70,5 +78,12 @@ test("offline startup keeps bundled questions usable and a later refresh recover
   await refreshOfficial(race);
   assert.equal(official.live, true);
   assert.equal(official.error, "");
+  const partial = structuredClone(snapshot.games[23]);
+  partial.questions[0].Answer.shift();
+  partial.questions[1].Answer = [];
+  partial.questions[2].Answer = [{ Value: 'unknown' }];
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ schedule: snapshot.schedule, game: partial, updatedAt: snapshot.updatedAt }));
+  await refreshOfficial(race);
+  assert.deepEqual(officialQuestions(gameFor(race)), questions, 'a partial response cannot erase published answers');
   assert.equal(gameFor({ ...race, startDate: "2027-12-04" }), undefined);
 });

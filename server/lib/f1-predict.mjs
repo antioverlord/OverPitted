@@ -1,4 +1,4 @@
-// F1 Predict 的公开题库；只读取题目与赛程，不调用账号或提交接口。
+// F1 Predict 的公开赛程、题目与赛后答案，网页和桌面端共用。
 const BASE = "https://f1predict.formula1.com/feeds/";
 const cache = new Map();
 const pending = new Map();

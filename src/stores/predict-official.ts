@@ -25,6 +25,7 @@ export const official = reactive({
   updatedAt: "", loading: false, error: "", live: false,
 });
 const KEY = "overpitted.predict.official-feeds";
+export const OFFICIAL_MULTIPLIER = 50;
 const keyOf = (round: OfficialRound) => `${round.season}:${round.id}`;
 let initializing: Promise<void> | undefined;
 const pending = new Map<string, Promise<void>>();
@@ -34,7 +35,16 @@ function merge(bundle: Bundle) {
   official.schedule = bundle.schedule;
   for (const round of bundle.schedule) {
     const game = bundle.games[round.id];
-    if (game?.questions?.length && Array.isArray(game.roster)) official.games[keyOf(round)] = game;
+    if (!game?.questions?.length || !Array.isArray(game.roster)) continue;
+    const previous = official.games[keyOf(round)];
+    for (const question of game.questions) {
+      const old = previous?.questions.find(item => item.Id === question.Id);
+      if (old && publishedAnswer(old).length && !publishedAnswer(question).length) {
+        question.Answer = old.Answer;
+        question.Status = old.Status;
+      }
+    }
+    official.games[keyOf(round)] = game;
   }
   official.updatedAt = bundle.updatedAt;
 }
@@ -109,6 +119,15 @@ export function refreshOfficial(race: Race): Promise<void> {
 
 export const optionLabel = choiceLabelZh;
 
+// 领奖台缺位时不能把后面的车手当成第一名，也不能据此结算。
+export function publishedAnswer(q: FeedQuestion): string[] {
+  const sorted = [...(q.Answer ?? [])].sort((a, b) => Number(a.Position) - Number(b.Position));
+  if (q.OptionTemplateId === 1 && sorted.some((o, i) => Number(o.Position) !== i + 1)) return [];
+  const answer = sorted.map(o => o.Value);
+  if (answer.length < (q.Config.ChoiceLimit || 1) || new Set(answer).size !== answer.length) return [];
+  return answer.every(value => q.Options.some(option => option.Value === value)) ? answer : [];
+}
+
 export function officialQuestions(game: OfficialGame): Question[] {
   return [...game.questions].sort((a, b) => a.No - b.No).map((q) => {
     const template = q.OptionTemplateId;
@@ -120,12 +139,12 @@ export function officialQuestions(game: OfficialGame): Question[] {
       kind: q.Options.every((o) => o.Type === 1) ? "driver" : q.Options.every((o) => o.Type === 2) ? "team" : "choice",
       multi: q.Config.ChoiceLimit || 1,
       presentation: ordered ? "podium" : template === 2 ? "picker" : template === 7 ? "duel" : template === 6 ? "range" : "choices",
-      ordered, official: true, locked: q.Status !== 2,
+      ordered, official: true, locked: q.Status !== 2 || !!q.Answer?.length,
       options: q.Options.map((o) => ({
         value: o.Value, points: Number(o.Points), chance: Number(o.Chance),
         team: game.roster.find((r) => String(r.Id) === String(o.Id) && r.Type === o.Type)?.TeamName ?? "",
       })),
-      answer: [...q.Answer].sort((a, b) => Number(a.Position) - Number(b.Position)).map((o) => o.Value),
+      answer: publishedAnswer(q),
     };
   });
 }
@@ -151,5 +170,5 @@ export function scoreOfficial(questions: Question[], answers: Record<string, str
       reward += points * (q.ordered && q.answer[i] === value ? 2 : 1) * (boost === q.id ? 2 : 1);
     });
   }
-  return { score, total, reward };
+  return { score, total, reward: reward * OFFICIAL_MULTIPLIER };
 }

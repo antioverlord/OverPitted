@@ -41,11 +41,10 @@ export function within(parent, child) {
 }
 
 export function assertDesktopMainSources(inputs) {
-  // This shared reader only fetches public news. Keep all other server/admin
-  // modules excluded, including any future server dependencies of the reader.
-  const newsReader = join(root, 'server/lib/f1-news.mjs');
+  // Only the two public feed readers are shared with the desktop process.
+  const readers = new Set(['f1-news.mjs', 'f1-predict.mjs'].map(name => join(root, 'server/lib', name)));
   for (const path of inputs) {
-    if (resolve(root, path) === newsReader) continue;
+    if (readers.has(resolve(root, path))) continue;
     if (/(?:^|\/)(?:server|Admin[^/]*)\//i.test(slash(path))) {
       throw new Error(`Backend/admin source entered the Electron main bundle: ${path}`);
     }

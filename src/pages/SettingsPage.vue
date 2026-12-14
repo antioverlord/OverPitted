@@ -2,15 +2,12 @@
 // 设置页：账户、主题、声音、同步和关于。
 import { computed } from "vue";
 import { f1, fmtSyncedAt, probeSite, syncNow } from "../stores/f1";
-import { setTheme, theme, THEMES, type ThemeDef } from "../styles/theme";
+import { currentTheme, onAccent, setTheme, theme, THEMES } from "../styles/theme";
 import Icon from "../ui/Icon.vue";
 import OnlineAccount from './OnlineAccount.vue';
 import RedeemCodes from './RedeemCodes.vue';
 import { soundSettings, setInterfaceSound, setCardSound, setSoundVolume } from '../stores/sound';
 import SettingsAbout from './SettingsAbout.vue';
-
-/** 主题卡上的队徽：白 logo 配深色底；F1 主题没有队徽，画一面方格旗。 */
-const logoOf = (t: ThemeDef) => (t.team ? (f1.data.teamLogos?.[t.team] ?? "") : "");
 
 const stateLabel = computed(() =>
   f1.sync.state === "synced" ? "已同步" : f1.sync.state === "offline" ? "未同步" : "检测中",
@@ -42,22 +39,19 @@ async function resync() {
       <RedeemCodes />
 
       <section>
-        <h2 class="ui-label">主题 <small>{{ THEMES.length }}</small></h2>
-        <div class="themes ui-scroll">
+        <h2 class="ui-label">外观</h2>
+        <div class="appearance ui-group">
+          <div class="theme-title"><b>主题色</b><span>{{ currentTheme().name }} · {{ currentTheme().dark ? '深色' : '浅色' }}</span></div>
+        <div class="themes" role="group" aria-label="主题色">
           <button
             v-for="t in THEMES" :key="t.id" type="button" class="theme"
-            :class="{ on: theme.id === t.id }" :style="{ '--swatch': t.accent }"
+            :class="{ on: theme.id === t.id }" :style="{ '--swatch': t.accent, color: onAccent(t.accent) }"
+            :title="`${t.name} · ${t.note}`" :aria-label="t.name" :aria-pressed="theme.id === t.id"
             @click="setTheme(t.id)"
           >
-            <span class="t-logo">
-              <img v-if="logoOf(t)" :src="logoOf(t)" alt="" loading="lazy" />
-              <i v-else class="t-flag" aria-hidden="true"><b>F1</b></i>
-              <i class="t-dot" aria-hidden="true"></i>
-            </span>
-            <span class="t-main">
-              <b>{{ t.name }}</b>
-            </span>
+            <Icon v-if="theme.id === t.id" name="check" :size="16" />
           </button>
+        </div>
         </div>
       </section>
 
@@ -215,92 +209,12 @@ async function resync() {
   font-weight: 700;
 }
 
-/* 主题：横向滑动的一排卡，每张是队徽 + 英文名。 */
-.themes {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  padding: 2px 2px 10px;
-  scroll-snap-type: x proximity;
-}
-.theme {
-  position: relative;
-  flex: 0 0 176px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px;
-  border: 0;
-  border-radius: var(--radius-m);
-  background: var(--surface);
-  box-shadow: var(--shadow-paper);
-  font: inherit;
-  color: var(--ink);
-  text-align: left;
-  cursor: pointer;
-  scroll-snap-align: start;
-  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
-}
-.theme:hover {
-  transform: translateY(-2px);
-}
-.theme.on {
-  box-shadow: var(--shadow-paper), inset 0 0 0 2px var(--swatch);
-}
-/* 队徽底：深色块，白色 logo 才看得见。 */
-.t-logo {
-  position: relative;
-  flex: none;
-  width: 40px;
-  height: 40px;
-  border-radius: 11px;
-  background: #141416;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-}
-.t-logo img {
-  max-width: 30px;
-  max-height: 22px;
-  object-fit: contain;
-}
-.t-flag {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 100%;
-  background:
-    repeating-conic-gradient(#fff 0 25%, #141416 0 50%) 0 0 / 12px 12px;
-}
-.t-flag b {
-  font: 900 13px/1 var(--font-latin);
-  color: #fff;
-  background: #141416;
-  padding: 1px 4px;
-  border-radius: 3px;
-  letter-spacing: 0.04em;
-}
-/* 右下角一小块强调色，主题色的身份靠它。 */
-.t-dot {
-  position: absolute;
-  right: 3px;
-  bottom: 3px;
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  background: var(--swatch);
-  box-shadow: 0 0 0 1.5px #141416;
-}
-.t-main {
-  min-width: 0;
-}
-.t-main b {
-  display: block;
-  font: 800 var(--fs-body)/1.15 var(--font-latin);
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+.appearance { padding:16px 20px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:16px; }
+.theme-title { display:grid; gap:4px; font-size:14px; }
+.theme-title span { color:var(--ink-3); font-size:12px; }
+.themes { display:grid; grid-template-columns:repeat(12,28px); gap:10px; }
+.theme { display:grid; place-items:center; padding:0; border:1px solid #0001; border-radius:50%; width:28px; height:28px; background:var(--swatch); cursor:pointer; }
+.theme:hover, .theme:focus-visible { outline:2px solid var(--ink-3); outline-offset:2px; }
+.theme.on { outline:2px solid var(--ink); outline-offset:2px; }
+@container panel (max-width: 690px) { .themes { grid-template-columns:repeat(6,28px); } }
 </style>

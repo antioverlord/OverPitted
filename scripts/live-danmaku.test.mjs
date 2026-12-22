@@ -35,6 +35,17 @@ test('Qie batch frames decode only chat, excluding gift and system traffic', () 
   assert.equal(normalizeDanmaku('qie', packets[1], NOW), null)
 })
 
+test('Bilibili inline and whole-image room emotes retain their platform image URLs', () => {
+  const inline = structuredClone(biliMessage);
+  inline.info[0][15] = { extra: JSON.stringify({ emots: { '[笑]': { url: '//i0.hdslb.com/bfs/live/inline.webp' } } }) };
+  const sticker = structuredClone(biliMessage);
+  sticker.info[0][13] = { url: '//i0.hdslb.com/bfs/live/sticker.webp' };
+  assert.deepEqual(normalizeDanmaku('bilibili', decode(frame(5, inline))[0], NOW).emotes, [
+    { text: '[笑]', url: 'https://i0.hdslb.com/bfs/live/inline.webp' },
+  ]);
+  assert.equal(normalizeDanmaku('bilibili', decode(frame(5, sticker))[0], NOW).emoteKind, 'image');
+});
+
 test('Malformed, truncated and excessive frames fail instead of looping or allocating indefinitely', () => {
   const sizeZero = frame(5, '{}'); sizeZero.writeUInt32BE(0)
   const shortHeader = frame(5, '{}'); shortHeader.writeUInt16BE(1, 4)

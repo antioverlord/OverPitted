@@ -36,9 +36,12 @@ export function platformRoom(input) {
       url = new URL(`https://www.youtube.com/watch?v=${video}`);
       chat = `https://www.youtube.com/live_chat?is_popout=1&v=${video}`;
     }
+  } else if (['huya','douyu'].includes(id) && /^\/[\w-]{1,80}\/?$/.test(url.pathname) && !['directory','g','category','topic','search'].includes(first)) {
+    url = new URL(`https://www.${id}.com/${first}`);
   } else if (/^\/[\w-]+\/?$/.test(url.pathname) && !['directory', 'videos', 'browse', 'search', 'downloads', 'settings'].includes(first)) {
     if (id === 'twitch') chat = `https://www.twitch.tv/popout/${first}/chat?popout=`;
     if (id === 'kick') chat = `https://kick.com/popout/${first}/chat`;
   }
-  return { id, name: platforms[id].name, url: url.href, chat: chat || url.href, native };
+  const embeddedChat = (['huya', 'douyu'].includes(id) && /^\/[\w-]{1,80}$/.test(url.pathname) && !['directory','g','category','topic','search'].includes(first)) || (['twitch', 'kick', 'youtube'].includes(id) && !!chat);
+  return { id, name: platforms[id].name, url: url.href, chat: chat || url.href, native, embeddedChat };
 }

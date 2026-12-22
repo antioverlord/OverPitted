@@ -13,8 +13,23 @@ contextBridge.exposeInMainWorld("ovp", {
   },
   close: () => ipcRenderer.send("win:close"),
   miniPlayer: { set: enabled => ipcRenderer.invoke('live:mini-player', enabled) },
+  platformChat: {
+    open: (id, url) => ipcRenderer.invoke('platform-chat:open', id, url),
+    login: id => ipcRenderer.invoke('platform-chat:login', id),
+    bounds: (id, rect) => ipcRenderer.send('platform-chat:bounds', id, rect),
+    close: id => ipcRenderer.send('platform-chat:close', id),
+    onState: listener => {
+      const handle = (_event, id, state) => listener(id, state);
+      ipcRenderer.on('platform-chat:state', handle);
+      return () => ipcRenderer.removeListener('platform-chat:state', handle);
+    },
+  },
   rooms: {
     open: (slot, id, url) => ipcRenderer.invoke('room:open', slot, id, url),
+    send: (id, url, text, emoteUnique) => ipcRenderer.invoke('room:send', id, url, text, emoteUnique),
+    emotes: (id, url) => ipcRenderer.invoke('room:emotes', id, url),
+    login: (id, url) => ipcRenderer.invoke('room:login', id, url),
+    state: id => ipcRenderer.invoke('room:state', id),
     bounds: (slot, id, rect) => ipcRenderer.send('room:bounds', slot, id, rect),
     close: (slot, id) => ipcRenderer.send('room:close', slot, id),
     onError: listener => {

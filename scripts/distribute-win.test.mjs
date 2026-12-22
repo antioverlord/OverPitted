@@ -35,6 +35,10 @@ test('client allowlist keeps runtime resources and excludes source, secrets and 
   for (const path of ['index.html', 'client-config.json', 'branding/overpitted-tire.svg', 'branding/overpitted-icon.png', 'cards/topps/chrome-2026-test.webp', 'cards/effects/signature.png', 'schedules/2026.json', 'predict/snapshot.json', 'assets/index-123.js']) assert.equal(clientFileAllowed(path), true, path);
   for (const path of ['server/db.json', 'admin/users.json', '.env', 'assets/index.js.map', 'assets/unused.woff', 'assets/F1_tire_Pirelli_PZero_Pink.svg-test.webp', 'branding/manifest.json', 'branding/overpitted-tire.png', 'cards/topps/SOURCES.md', 'probe.html', 'predict/private.json', 'schedules/users.json', 'src/main.ts']) assert.equal(clientFileAllowed(path), false, path);
   assert.equal(clientFileAllowed('assets/used.woff2', 'url(used.woff2)'), true);
+  assert.equal(clientFileAllowed('live/platforms/douyu.ico'), true);
+  assert.equal(clientFileAllowed('live/platforms/huya.png'), true);
+  assert.equal(clientFileAllowed('live/platforms/local.js'), false);
+  assert.equal(clientFileAllowed('live/preview.png'), false);
 });
 
 test('desktop main permits the exact public news reader while rejecting other backend sources', async () => {

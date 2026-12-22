@@ -1,4 +1,4 @@
-export type DanmakuMessage = { id: string; text: string; user: string; color: string; timestamp: number };
+export type DanmakuMessage = { id: string; text: string; user: string; color: string; timestamp: number; emotes?: { text: string; url: string }[]; emoteKind?: 'inline' | 'image' };
 
 /** A bounded wall-clock timeline: pausing stops delivery, seeks never flood the screen. */
 export class DanmakuTimeline {
@@ -14,7 +14,8 @@ export class DanmakuTimeline {
     const id = typeof m.id === 'string' ? m.id : `${timestamp}:${m.text}`;
     if (this.ids.has(id)) return;
     this.messages.push({ id, text: m.text.slice(0, 180), user: String(m.user || '').slice(0, 60),
-      color: /^#[\da-f]{6}$/i.test(m.color || '') ? m.color! : '#ffffff', timestamp });
+      color: /^#[\da-f]{6}$/i.test(m.color || '') ? m.color! : '#ffffff', timestamp,
+      ...(Array.isArray(m.emotes) ? { emotes: m.emotes.slice(0, 32), emoteKind: m.emoteKind === 'image' ? 'image' as const : 'inline' as const } : {}) });
     this.messages.sort((a, b) => a.timestamp - b.timestamp);
     this.messages = this.messages.filter(item => item.timestamp >= now - 180_000).slice(-500);
     this.ids = new Set(this.messages.map(item => item.id));

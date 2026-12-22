@@ -7,9 +7,10 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import Icon from "../ui/Icon.vue";
 import LiveSourcePicker from "./LiveSourcePicker.vue";
 import LiveRoomLibrary from "./LiveRoomLibrary.vue";
-import LiveRoomView from './LiveRoomView.vue';
+import LiveChatPanel from './LiveChatPanel.vue';
 import { platformRoom } from '../lib/live-platforms.js';
 import LiveDanmaku from "./LiveDanmaku.vue";
+import LiveCircuit from './LiveCircuit.vue';
 import type { DanmakuMessage } from "../lib/live-danmaku-timeline";
 import type { LiveSource } from "./LiveSourcePicker.vue";
 import { parseChannelPlaylist, type LiveChannel } from "../lib/live-playlist";
@@ -19,9 +20,9 @@ type Layout = "split" | "solo-a" | "solo-b";
 type Status = "idle" | "connecting" | "choosing" | "playing" | "paused" | "error";
 
 const LAYOUTS: { id: Layout; label: string }[] = [
-  { id: "split", label: "主 + 数据" },
-  { id: "solo-a", label: "只看主" },
-  { id: "solo-b", label: "只看数据" },
+  { id: "solo-a", label: "主画面" },
+  { id: "split", label: "双路" },
+  { id: "solo-b", label: "副画面" },
 ];
 
 const STATUS_TEXT: Record<Status, string> = {
@@ -35,29 +36,32 @@ const STATUS_TEXT: Record<Status, string> = {
 
 const STORE_KEY = "overpitted.live";
 const SIDES: Side[] = ["a", "b"];
-const SIDE_LABELS = { a: "主画面", b: "数据流" };
+const SIDE_LABELS = { a: "主画面", b: "副画面" };
 
-const layout = ref<Layout>("split");
+const layout = ref<Layout>("solo-a");
 const ratio = ref(62);
 const stageEl = ref<HTMLElement>();
 const screensEl = ref<HTMLElement>();
 const syncOpen = ref(false);
 const syncActive = ref(false);
 const isFullscreen = ref(false);
+const chatOpen = ref(false);
+const chatPanel = ref<InstanceType<typeof LiveChatPanel>>();
+const controlSide = ref<Side>('a');
 const miniMode = ref(false);
 const overlayMode = computed(() => isFullscreen.value || miniMode.value);
 const fullscreenControlsVisible = ref(true);
 const fullscreenUiHidden = computed(() => overlayMode.value && !fullscreenControlsVisible.value);
 const videoA = ref<HTMLVideoElement>();
 const videoB = ref<HTMLVideoElement>();
-const libraryOpen = ref(window.innerWidth >= 1400);
+const libraryOpen = ref(false);
 const roomLibrary = ref<InstanceType<typeof LiveRoomLibrary>>();
 const favoriteCount = ref(0);
 const studioNotice = ref('');
 const danmakuOpen = ref(false);
 const danmakuConnection = ref(0);
 const danmakuEnabled = ref(false);
-const danmakuSource = ref<Side>('b');
+const danmakuSource = ref<Side>('a');
 const danmakuOffset = ref(0);
 const DANMAKU_CONTROLS = [
   { key: 'area', label: '显示区域', min: 25, max: 100, step: 25, fallback: 50 },
@@ -98,28 +102,30 @@ const sides = reactive({
   b: { url: "https://live.bilibili.com/23954427", delay: 0, volume: 100, status: "idle" as Status, note: "" },
 });
 const dataKind = ref<"stream" | "web">("stream");
-const roomOpen = reactive({ a: false, b: false });
-const roomRevision = reactive({ a: 0, b: 0 });
-const chatSide = ref<Side | null>(null);
-const chatRoom = computed(() => chatSide.value && roomFor(chatSide.value));
 const roomFor = (side: Side) => side === 'b' && dataKind.value === 'web' ? null : platformRoom(sides[side].url);
-function showRoom(side: Side, mode: 'room' | 'chat') {
+const chatRoom = computed(() => roomFor(danmakuSource.value));
+const canFloat = computed(() => !!chatRoom.value && (!chatRoom.value.native || chatRoom.value.id === 'douyu'));
+const quickChat = computed(() => isFullscreen.value && !chatOpen.value && !!chatRoom.value && !chatRoom.value.native);
+const chatSources = computed(() => SIDES.map(side => {
   const room = roomFor(side);
-  if (!room) return;
-  if (!window.ovp?.rooms) {
-    window.open(mode === 'chat' ? room.chat : room.url, '_blank', 'noopener,noreferrer');
-    return;
-  }
-  if (mode === 'chat' && (!room.native || room.chat !== room.url)) {
-    chatSide.value = chatSide.value === side ? null : side;
-    if (!room.native || !chatSide.value) return;
-  }
-  if (mode === 'chat' && room.chat === room.url) {
-    chatSide.value = null;
-    layout.value = side === 'a' ? 'solo-a' : 'solo-b';
-  }
-  roomOpen[side] = true;
-  if (layout.value === (side === 'a' ? 'solo-b' : 'solo-a')) layout.value = 'split';
+  const format = room && ['bilibili', 'douyu', 'tencent', 'kuaishou'].includes(room.id) ? 'ico' : 'png';
+  const icon = room ? `/live/platforms/${room.id}.${format}` : '';
+  const number = room && (!room.native || room.id === 'huya' || room.id === 'douyu') ? new URL(room.url).pathname.slice(1) : '';
+  const isDefault = (room?.id === 'qie' && number === '10193696') || (room?.id === 'bilibili' && number === '23954427');
+  const name = roomNames[side] || (isDefault ? '胡闹P房' : room?.name || SIDE_LABELS[side]);
+  return { side, url: room?.url || '', platform: room?.name, icon, name, number, label: number ? `${name} · ${number}` : name };
+}));
+const panels = { libraryOpen, danmakuOpen, syncOpen, chatOpen };
+function togglePanel(key?: keyof typeof panels) {
+  const open = key && !panels[key].value;
+  for (const panel of Object.values(panels)) panel.value = false;
+  if (key && open) panels[key].value = true;
+  if (overlayMode.value) { revealFullscreenControls(); scheduleControlsHide(); }
+}
+function focusChat() {
+  togglePanel();
+  if (!quickChat.value) chatOpen.value = true;
+  void nextTick(() => chatPanel.value?.focusEditor());
 }
 const audibleVolumes = reactive({ a: 100, b: 100 });
 const bounded = (value: unknown, fallback: number, min: number, max: number) =>
@@ -130,22 +136,22 @@ try {
   if (saved && [2, 3, 4].includes(saved.version)) {
     if (typeof saved.a === "string" && saved.a) sides.a.url = saved.a;
     if (typeof saved.b === "string" && saved.b) sides.b.url = saved.b;
-    if (saved.bKind === "web") dataKind.value = "web";
+    if (saved.bKind === "web" && !platformRoom(sides.b.url)) dataKind.value = "web";
     for (const side of SIDES) {
       sides[side].volume = bounded(saved.volumes?.[side], 100, 0, 100);
       audibleVolumes[side] = bounded(saved.audibleVolumes?.[side], sides[side].volume || 100, 1, 100);
     }
     if (LAYOUTS.some(l => l.id === saved.layout)) layout.value = saved.layout;
     ratio.value = bounded(saved.ratio, 62, 18, 82);
-    if (typeof saved.libraryOpen === 'boolean') libraryOpen.value = saved.libraryOpen;
     danmakuEnabled.value = saved.danmaku?.enabled === true;
-    danmakuSource.value = saved.danmaku?.source === 'a' ? 'a' : 'b';
+    danmakuSource.value = saved.danmaku?.source === 'b' ? 'b' : 'a';
     danmakuOffset.value = bounded(saved.danmaku?.offset, 0, -30, 60);
     for (const control of DANMAKU_CONTROLS) danmakuAppearance[control.key] = normalizeDanmakuValue(control, saved.danmaku?.[control.key]);
     for (const side of SIDES) if (typeof saved.quality?.[side] === 'string') selectedQuality[side] = saved.quality[side];
   }
 } catch { /* 损坏或不可用的本地存储不影响播放。 */ }
 const webUrl = ref("");
+controlSide.value = layout.value === 'solo-b' ? 'b' : 'a';
 const webKey = ref(0);
 const generation = { a: 0, b: 0 };
 const pending: Record<Side, AbortController | null> = { a: null, b: null };
@@ -161,19 +167,26 @@ function selectSource(side: Side, source: LiveSource) {
   roomNames[side] = source.name;
   qualityOptions[side] = [];
   selectedQuality[side] = 'auto';
-  if (side === "b") dataKind.value = source.kind;
+  if (side === "b") dataKind.value = platformRoom(source.url) ? 'stream' : source.kind;
+}
+function switchSource(side: Side, source: LiveSource) {
+  controlSide.value = side;
+  selectSource(side, source);
+  if (roomFor(side)) danmakuSource.value = side;
+  if (soloSide.value && soloSide.value !== side) layout.value = side === 'a' ? 'solo-a' : 'solo-b';
+  void attach(side);
 }
 function selectFavorite(source: { side: Side; url: string; name: string }) {
-  selectSource(source.side, { name: source.name, url: source.url, kind: 'stream' });
-  void attach(source.side);
+  libraryOpen.value = false;
+  switchSource(source.side, { name: source.name, url: source.url, kind: 'stream' });
 }
 function favoriteRoom(side: Side) {
   roomLibrary.value?.addRoom({ url: sides[side].url, name: roomNames[side] || undefined });
-  libraryOpen.value = true;
+  if (!libraryOpen.value) togglePanel('libraryOpen');
 }
 function recordComments(messages: DanmakuMessage[]) {
   if (!messages.length) { recentComments.value = []; return; }
-  recentComments.value = [...new Map([...recentComments.value, ...messages].map(message => [message.id, message])).values()].slice(-40);
+  recentComments.value = [...new Map([...recentComments.value, ...messages].map(message => [message.id, message])).values()].slice(-200);
 }
 function openDataPage() {
   teardown("b");
@@ -213,8 +226,6 @@ const setHls = (s: Side, v: Hls | null) => {
 };
 
 function teardown(side: Side) {
-  roomOpen[side] = false;
-  if (chatSide.value === side) chatSide.value = null;
   generation[side]++;
   pending[side]?.abort();
   pending[side] = null;
@@ -291,7 +302,6 @@ async function resolveUrl(raw: string, fresh: boolean, signal: AbortSignal, side
 }
 
 async function attach(side: Side, opts: { fresh?: boolean; retried?: boolean; keepPaused?: boolean } = {}) {
-  if (roomFor(side)?.native) return showRoom(side, 'room');
   if (side === "b" && dataKind.value === "web") {
     openDataPage();
     return;
@@ -475,7 +485,7 @@ const persist = () => {
       version: 4, a: sides.a.url, b: sides.b.url, bKind: dataKind.value,
       volumes: { a: sides.a.volume, b: sides.b.volume },
       audibleVolumes: { ...audibleVolumes }, layout: layout.value, ratio: ratio.value,
-      quality: { ...selectedQuality }, libraryOpen: libraryOpen.value,
+      quality: { ...selectedQuality },
       danmaku: { enabled: danmakuEnabled.value, source: danmakuSource.value, offset: danmakuOffset.value, ...danmakuAppearance },
     }));
   } catch {
@@ -483,10 +493,16 @@ const persist = () => {
   }
 };
 watch(() => [sides.a.url, sides.b.url, dataKind.value, sides.a.volume, sides.b.volume,
-  audibleVolumes.a, audibleVolumes.b, layout.value, ratio.value, libraryOpen.value,
+  audibleVolumes.a, audibleVolumes.b, layout.value, ratio.value,
   selectedQuality.a, selectedQuality.b, danmakuEnabled.value, danmakuSource.value, danmakuOffset.value,
   danmakuAppearance.area, danmakuAppearance.fontSize, danmakuAppearance.speed, danmakuAppearance.opacity], persist, { flush: "sync" });
-watch(danmakuSource, () => { recentComments.value = []; });
+watch(() => chatRoom.value?.url, () => { recentComments.value = []; }, { flush: 'sync' });
+watch(layout, mode => {
+  if (mode === 'split') return;
+  const side = mode === 'solo-a' ? 'a' : 'b';
+  controlSide.value = side;
+  if (roomFor(side)) danmakuSource.value = side;
+});
 function changeQuality(side: Side, event: Event) {
   const quality = (event.target as HTMLSelectElement).value;
   selectedQuality[side] = quality;
@@ -497,6 +513,7 @@ function changeQuality(side: Side, event: Event) {
 }
 async function toggleMini() {
   studioNotice.value = '';
+  togglePanel();
   try {
     if (window.ovp?.miniPlayer) {
       if (document.fullscreenElement) await document.exitFullscreen();
@@ -512,7 +529,7 @@ async function toggleMini() {
 }
 
 const playBoth = () => {
-  syncActive.value = !SIDES.some(side => roomFor(side)?.native);
+  syncActive.value = true;
   void attach("a");
   void attach("b");
   persist();
@@ -524,7 +541,6 @@ const cancelSync = () => {
   }
 };
 const reloadSource = (side: Side) => {
-  if (roomFor(side)?.native) roomRevision[side]++;
   channels[side] = [];
   selectedChannels[side] = "";
   playlistReferers[side] = "";
@@ -552,7 +568,7 @@ const togglePlayback = (side: Side) => {
   else if (["playing", "paused"].includes(sides[side].status)) togglePause(side);
   else void attach(side);
 };
-// 全屏控件浮在视频上方；离开边缘或控件后开始计时，画面内移动不打断这 5 秒。
+// 输入弹幕、选表情和登录期间，保留全屏控件。
 let controlsTimer: number | undefined;
 let pointerOverControls = false;
 let controlPointerHeld = false;
@@ -570,7 +586,8 @@ function scheduleControlsHide() {
   controlsTimer = window.setTimeout(() => {
     controlsTimer = undefined;
     if (!overlayMode.value || pointerOverControls || controlPointerHeld || keyboardFocusInControls()) return;
-    if (document.querySelector(".source-dialog[open]")) {
+    if (document.querySelector(".source-dialog[open]") || Object.values(panels).some(p => p.value) ||
+      stageEl.value?.querySelector('.chat input:focus, .chat [role="dialog"], .chat .send:focus')) {
       scheduleControlsHide();
       return;
     }
@@ -588,9 +605,9 @@ function onFullscreenPointerMove(e: PointerEvent) {
   const bounds = stageEl.value!.getBoundingClientRect();
   const target = e.target as Element;
   pointerOverControls = e.clientY <= bounds.top + 48 || e.clientY >= bounds.bottom - 48 ||
-    !!target.closest(".toolbar, .control-dock, .fullscreen-edge");
-  if (pointerOverControls) revealFullscreenControls();
-  else scheduleControlsHide();
+    !!target.closest(".toolbar, .control-dock, .fullscreen-edge, .chat");
+  revealFullscreenControls();
+  if (!pointerOverControls) scheduleControlsHide();
 }
 function onFullscreenControlEnter() {
   if (!overlayMode.value) return;
@@ -623,6 +640,8 @@ function onFullscreenFocusIn() {
 const onFullscreenChange = () => {
   clearControlsTimer();
   isFullscreen.value = document.fullscreenElement === stageEl.value;
+  if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
+  togglePanel();
   fullscreenControlsVisible.value = true;
   pointerOverControls = false;
   controlPointerHeld = false;
@@ -642,6 +661,18 @@ const toggleStageFull = async () => {
 
 /** 单路放大：与「只看主 / 只看数据」是同一个状态，按钮和快捷键都改它。 */
 const soloSide = computed<Side | "">(() => (layout.value === "solo-a" ? "a" : layout.value === "solo-b" ? "b" : ""));
+const primary = computed(() => soloSide.value || 'a');
+const showCircuit = computed(() => SIDES.every(side => {
+  if (soloSide.value && soloSide.value !== side) return true;
+  return sides[side].status === 'idle' && !(side === 'b' && dataKind.value === 'web');
+}));
+const primaryRoom = computed(() => chatSources.value[primary.value === 'a' ? 0 : 1]);
+function playFromScreen(side: Side) {
+  controlSide.value = side;
+  togglePanel();
+  if (side === 'b' && dataKind.value === 'web') openDataPage();
+  else if (sides[side].status !== 'choosing') togglePlayback(side);
+}
 const toggleSolo = (side: Side) => {
   layout.value = soloSide.value === side ? "split" : side === "a" ? "solo-a" : "solo-b";
 };
@@ -695,7 +726,21 @@ const onKey = (e: KeyboardEvent) => {
     return;
   }
   const t = e.target as HTMLElement | null;
-  if (t?.closest("input, textarea, select, dialog")) return;
+  if (e.key === 'Escape' && !t?.closest('dialog') && Object.values(panels).some(p => p.value)) {
+    togglePanel();
+    return;
+  }
+  if (e.isComposing || t?.closest("input, textarea, select, dialog, [contenteditable]")) return;
+  if (isFullscreen.value && e.key === 'Enter' && !e.repeat && !t?.closest('button')) {
+    e.preventDefault();
+    focusChat();
+    return;
+  }
+  if (e.code === 'Space' && !e.repeat && !t?.closest('button, [role=separator]')) {
+    e.preventDefault();
+    playFromScreen(controlSide.value);
+    return;
+  }
   if (e.key === "Escape") {
     if (miniMode.value) { void toggleMini(); return; }
     if (!isFullscreen.value && soloSide.value) layout.value = "split";
@@ -713,11 +758,11 @@ onMounted(async () => {
   const q = new URLSearchParams(location.search);
   if (q.get("a") && q.get('a') !== sides.a.url) selectSource('a', { name: '', url: q.get('a')!, kind: 'stream' });
   if (q.get("b")) {
-    const kind = q.get('bKind') === 'web' ? 'web' : 'stream';
+    const kind = q.get('bKind') === 'web' && !platformRoom(q.get('b')!) ? 'web' : 'stream';
     if (q.get('b') !== sides.b.url || kind !== dataKind.value) selectSource('b', { name: '', url: q.get('b')!, kind });
   }
   await nextTick();
-  if (q.get("play") === "1" && !SIDES.some(side => roomFor(side)?.native)) playBoth();
+  if (q.get("play") === "1") playBoth();
   ticker = window.setInterval(tick, 800);
   window.addEventListener("keydown", onKey);
   document.addEventListener("fullscreenchange", onFullscreenChange);
@@ -740,46 +785,85 @@ onBeforeUnmount(() => {
 <template>
   <Teleport to="body" :disabled="!miniMode">
   <section class="page" :class="{ 'mini-player': miniMode }">
-    <header class="head ui-page-header">
-      <span class="ui-page-eyebrow">PADDOCK · LIVE</span>
-      <div class="head-row ui-page-title-row">
-        <h1 class="ui-page-title">直播工作台</h1>
-        <button type="button" class="ui-btn small library-toggle" :aria-expanded="libraryOpen" @click="libraryOpen = !libraryOpen"><Icon name="star5" :size="15" />直播间<span v-if="favoriteCount">{{ favoriteCount }}</span></button>
+    <header class="head">
+      <div class="room-mark">
+        <img v-if="primaryRoom.icon" :src="primaryRoom.icon" :alt="primaryRoom.platform" />
+        <Icon v-else name="tv" :size="25" />
       </div>
+      <div class="room-info">
+        <div><h1 :title="primaryRoom.name">{{ primaryRoom.name }}</h1>
+          <span class="room-status" :class="sides[primary].status"><i class="lamp" :class="sides[primary].status"></i>{{ sides[primary].status === 'idle' ? '待播放' : sideStatus(primary) }}</span>
+        </div>
+        <div class="room-detail">
+          <span>{{ primaryRoom.platform || (primary === 'b' && dataKind === 'web' ? '数据网页' : '自定义来源') }}</span>
+          <span v-if="primaryRoom.number">房间号 {{ primaryRoom.number }}</span>
+        </div>
+      </div>
+      <div id="live-layout-slot"></div>
+      <button class="library-toggle" :aria-expanded="libraryOpen" @click="togglePanel('libraryOpen')"><Icon name="star5" :size="16" />我的收藏<span v-if="favoriteCount">{{ favoriteCount }}</span></button>
     </header>
     <p v-if="studioNotice" class="studio-notice" role="status">{{ studioNotice }}</p>
     <div class="workspace">
-    <aside v-show="libraryOpen" class="library-rail"><LiveRoomLibrary ref="roomLibrary" :active-urls="{ a: sides.a.url, b: sides.b.url }" @select="selectFavorite" @count="favoriteCount = $event" /></aside>
     <div ref="stageEl" class="stage" :class="{ 'controls-hidden': fullscreenUiHidden, 'overlay-mode': overlayMode }"
       @pointermove="onFullscreenPointerMove" @pointerdown.capture="onFullscreenPointerDown"
       @pointerleave="onFullscreenControlLeave" @focusin="onFullscreenFocusIn" @focusout="scheduleControlsHide">
+      <aside v-show="libraryOpen" class="library-rail">
+        <button class="close-library" aria-label="关闭收藏" @click="togglePanel()"><Icon name="close" :size="18" /></button>
+        <LiveRoomLibrary ref="roomLibrary" :active-urls="{ a: sides.a.url, b: sides.b.url }" @select="selectFavorite" @count="favoriteCount = $event" />
+      </aside>
+      <div class="viewing-area">
+      <div class="player">
       <div class="toolbar" :inert="fullscreenUiHidden" :aria-hidden="fullscreenUiHidden || undefined"
         @pointerenter="onFullscreenControlEnter" @pointerleave="onFullscreenControlLeave">
+        <Teleport to="#live-layout-slot" :disabled="overlayMode" defer>
         <div class="layouts" role="group" aria-label="画面布局">
           <button
-            v-for="l in LAYOUTS" :key="l.id" type="button" class="ui-chip"
+            v-for="l in LAYOUTS" :key="l.id" type="button" class="layout-tab"
             :class="{ on: layout === l.id }" :aria-pressed="layout === l.id" @click="layout = l.id"
           >{{ l.label }}</button>
         </div>
-        <div class="actions">
-          <button type="button" class="ui-btn ghost small danmaku-button" :aria-expanded="danmakuOpen" :class="{ active: danmakuEnabled }" @click="danmakuOpen = !danmakuOpen"><Icon name="chat" :size="15" />弹幕</button>
-          <button type="button" class="ui-btn ghost small mini-button" :aria-pressed="miniMode" @click="toggleMini"><Icon name="pip" :size="15" />{{ miniMode ? '返回' : '小窗' }}</button>
-          <button type="button" class="ui-btn ghost small sync-toggle" :aria-expanded="syncOpen" aria-controls="live-control-dock" @click="syncOpen = !syncOpen">
-            <Icon name="clock" :size="15" />同步微调
-          </button>
-          <button type="button" class="ui-btn small fullscreen-button" @click="toggleStageFull">
-            <Icon :name="isFullscreen ? 'shrink' : 'expand'" :size="15" />
-            {{ isFullscreen ? "退出全屏" : "全屏" }}
-          </button>
-          <button type="button" class="ui-btn primary small sync-play-button" :aria-pressed="syncActive" @click="syncActive ? cancelSync() : playBoth()">
-            <Icon :name="syncActive ? 'close' : 'play'" :size="15" />
-            {{ syncActive ? "取消同步" : dataKind === "web" || SIDES.some(s => roomFor(s)?.native) ? "打开两路" : "开始同步" }}
-          </button>
+        </Teleport>
+        <div class="source-list">
+          <div v-for="side in SIDES" :key="side" class="control-head" :data-side="side">
+            <b>{{ side === 'a' ? '主' : '副' }}</b>
+            <LiveSourcePicker :side="side" :url="sides[side].url" :kind="side === 'a' ? 'stream' : dataKind" @select="switchSource(side, $event)" />
+            <button class="favorite-button" :class="{ saved: roomLibrary?.hasRoom(sides[side].url) }" :aria-label="'收藏' + SIDE_LABELS[side] + '直播间'" :title="'收藏' + SIDE_LABELS[side]" @click="favoriteRoom(side)"><Icon name="star5" :size="16" /></button>
+          </div>
         </div>
-        <section v-if="danmakuOpen" class="danmaku-settings" aria-label="弹幕设置">
+        <div class="sync-actions">
+          <button class="sync-toggle" :aria-expanded="syncOpen" aria-label="同步微调" title="同步微调" @click="togglePanel('syncOpen')"><Icon name="clock" :size="17" /><span>同步微调</span></button>
+          <button class="sync-play-button" :aria-pressed="syncActive" @click="syncActive ? cancelSync() : playBoth()"><Icon :name="syncActive ? 'close' : 'play'" :size="16" />{{ syncActive ? '取消同步' : '同步播放' }}</button>
+        </div>
+      </div>
+        <section v-if="syncOpen" class="sync-panel" aria-label="同步微调">
+        <div class="sync-summary">
+          <span>{{ syncActive ? "同步已开启" : "开启同步后可校准两路延迟" }} · 净差 {{ netDiff > 0 ? "+" : "" }}{{ netDiff }}s</span>
+          <button type="button" class="ui-btn ghost small" @click="resetDelays">延迟归零</button>
+        </div>
+        <div class="control-grid">
+          <section v-for="side in SIDES" :key="side" class="sync-controls">
+            <div v-if="side === 'b' && dataKind === 'web'" class="control-status">数据网页不支持延迟微调</div>
+            <template v-else>
+              <div class="delay-head">
+                <span class="delay">{{ SIDE_LABELS[side] }}延迟 <b>{{ sides[side].delay.toFixed(1) }}s</b></span>
+                <div class="fine">
+                  <button v-for="by in [-1, -0.1, 0.1, 1]" :key="by" type="button" class="ui-btn ghost small"
+                    :aria-label="SIDE_LABELS[side] + '延迟' + (by > 0 ? '增加' : '减少') + Math.abs(by) + '秒'"
+                    @click="nudge(side, by)">{{ by > 0 ? "+" : "" }}{{ by }}</button>
+                </div>
+              </div>
+              <input class="ui-range delay-range" type="range" min="0" max="30" step="0.1" :aria-label="SIDE_LABELS[side] + '延迟'"
+                :value="sides[side].delay" :style="{ '--fill': fillPct(sides[side].delay) }"
+                @input="sides[side].delay = Number(($event.target as HTMLInputElement).value)" />
+            </template>
+          </section>
+        </div>
+        </section>
+        <section v-if="danmakuOpen" class="danmaku-settings" aria-label="弹幕设置" @pointerenter="onFullscreenControlEnter" @pointerleave="onFullscreenControlLeave">
           <div class="danmaku-session">
+            <button class="panel-close" aria-label="关闭弹幕设置" @click="togglePanel()"><Icon name="close" :size="16" /></button>
             <label class="danmaku-switch"><input v-model="danmakuEnabled" type="checkbox" />显示弹幕</label>
-            <label>跟随<select v-model="danmakuSource" class="ui-input" aria-label="弹幕跟随来源"><option value="a">主画面直播间</option><option value="b">数据流直播间</option></select></label>
+            <label>跟随<select v-model="danmakuSource" class="ui-input" aria-label="弹幕跟随来源"><option value="a">主画面直播间</option><option value="b">副画面直播间</option></select></label>
             <label>校准延迟<input v-model.number="danmakuOffset" type="number" class="ui-input" aria-label="弹幕校准延迟" min="-30" max="60" step="1" @change="danmakuOffset = bounded(danmakuOffset, 0, -30, 60)" />秒</label>
           </div>
           <div class="danmaku-appearance">
@@ -796,102 +880,79 @@ onBeforeUnmount(() => {
             <button v-if="danmakuEnabled" type="button" class="ui-btn ghost small" @click="danmakuConnection++"><Icon name="refresh" :size="13" />重连弹幕</button>
             <button type="button" class="ui-btn ghost small danmaku-reset" aria-label="恢复弹幕显示默认设置" @click="resetDanmakuAppearance">恢复默认</button>
           </div>
-          <small>弹幕跟随所选视频的暂停与延迟。正数让弹幕更晚出现。</small>
           <div v-if="recentComments.length" class="comment-log" aria-label="最近弹幕"><p v-for="message in recentComments.slice(-4)" :key="message.id"><b>{{ message.user || '观众' }}</b>{{ message.text }}</p></div>
         </section>
-      </div>
-
-      <div class="viewing-area">
-      <div ref="screensEl" class="screens" :style="stageStyle">
-        <LiveDanmaku :key="danmakuConnection" :room-url="sides[danmakuSource].url" :enabled="danmakuEnabled && !roomFor(danmakuSource)?.native && !(danmakuSource === 'b' && dataKind === 'web')"
+      <div ref="screensEl" class="screens" :style="stageStyle" :class="{ 'on-grid': showCircuit, split: !soloSide }">
+        <LiveCircuit v-if="showCircuit" />
+        <LiveDanmaku :key="danmakuConnection" :room-url="chatRoom?.url || ''" :enabled="canFloat" :floating="danmakuEnabled"
           :area="danmakuAppearance.area" :font-size="danmakuAppearance.fontSize" :speed="danmakuAppearance.speed" :opacity="danmakuAppearance.opacity"
           :playback-time="danmakuTime" :paused="danmakuPaused" @state="danmakuState = $event" @messages="recordComments" />
         <div v-show="layout !== 'solo-b'" class="pane" data-side="a">
-          <div class="pane-head">
+          <div v-if="!soloSide" class="pane-head">
             <span class="pane-title"><i class="lamp" :class="sides.a.status"></i>主画面</span>
             <small>{{ roomFor('a')?.name ?? STATUS_TEXT[sides.a.status] }}</small>
-            <button v-if="roomOpen.a" class="room-back" @click="roomOpen.a = false">关闭平台页</button>
-            <button type="button" class="zoom" :title="soloSide === 'a' ? '还原双画面' : '放大主画面'"
-              :aria-label="soloSide === 'a' ? '还原双画面' : '放大主画面'" @click="toggleSolo('a')">
-              <Icon :name="soloSide === 'a' ? 'shrink' : 'expand'" :size="16" />
+            <button v-if="showCircuit" type="button" class="zoom pane-play" title="播放主画面" aria-label="播放主画面" @click="playFromScreen('a')">
+              <Icon name="play" :size="18" />
+            </button>
+            <button type="button" class="zoom" title="放大主画面" aria-label="放大主画面" @click="toggleSolo('a')">
+              <Icon name="expand" :size="16" />
             </button>
           </div>
-          <div class="screen">
-            <LiveRoomView v-if="roomOpen.a" :key="sides.a.url + roomRevision.a" side="a" :url="sides.a.url" />
-            <video ref="videoA" playsinline :volume="sides.a.volume / 100" :muted="sides.a.volume === 0"
+          <div class="screen" @dblclick.self="toggleStageFull">
+            <video ref="videoA" playsinline @dblclick="toggleStageFull" :volume="sides.a.volume / 100" :muted="sides.a.volume === 0"
               @waiting="mediaWaiting.a = true" @playing="sides.a.status = 'playing'; mediaWaiting.a = false" @pause="sides.a.status === 'playing' && (sides.a.status = 'paused')" />
-            <div v-if="sides.a.status !== 'playing' && sides.a.status !== 'paused'" class="veil">
-              <Icon name="tv" :size="28" />
-              <span>{{ STATUS_TEXT[sides.a.status] }}</span>
-              <small>{{ sides.a.note || "在下方选择来源并播放" }}</small>
+            <div v-if="sides.a.status !== 'playing' && sides.a.status !== 'paused' && (!showCircuit || soloSide)" class="veil">
+              <small v-if="sides.a.note">{{ sides.a.note }}</small>
+              <button class="center-play" :aria-label="playbackLabel('a') + '主画面'" :disabled="sides.a.status === 'choosing'" @click="playFromScreen('a')">
+                <Icon :name="sides.a.status === 'connecting' ? 'close' : sides.a.status === 'error' ? 'refresh' : 'play'" :size="28" />
+              </button>
             </div>
           </div>
         </div>
 
         <div v-if="!soloSide" class="divider" role="separator" tabindex="0" :inert="fullscreenUiHidden" aria-label="调整两路大小"
           aria-orientation="vertical" :aria-valuenow="ratio" :aria-valuemin="18" :aria-valuemax="82"
-          :aria-valuetext="'主画面 ' + ratio + '%，数据流 ' + (100 - ratio) + '%'"
+          :aria-valuetext="'主画面 ' + ratio + '%，副画面 ' + (100 - ratio) + '%'"
           title="拖动调整比例，双击还原；也可用左右方向键"
           @pointerdown="startDrag" @pointermove="onDrag" @pointerup="endDrag"
           @pointercancel="endDrag" @lostpointercapture="endDrag" @dblclick="ratio = 62" @keydown="onDividerKey"
         ><span></span></div>
 
         <div v-show="layout !== 'solo-a'" class="pane" data-side="b">
-          <div class="pane-head">
-            <span class="pane-title"><i class="lamp" :class="sides.b.status"></i>{{ dataKind === "web" ? "数据网页" : "数据流" }}</span>
+          <div v-if="!soloSide" class="pane-head">
+            <span class="pane-title"><i class="lamp" :class="sides.b.status"></i>{{ dataKind === "web" ? "数据网页" : "副画面" }}</span>
             <small>{{ roomFor('b')?.name ?? (dataKind === 'web' ? '' : STATUS_TEXT[sides.b.status]) }}</small>
-            <button v-if="roomOpen.b" class="room-back" @click="roomOpen.b = false">关闭平台页</button>
-            <button type="button" class="zoom" :title="soloSide === 'b' ? '还原双画面' : '放大数据流'"
-              :aria-label="soloSide === 'b' ? '还原双画面' : '放大数据流'" @click="toggleSolo('b')">
-              <Icon :name="soloSide === 'b' ? 'shrink' : 'expand'" :size="16" />
+            <button v-if="showCircuit" type="button" class="zoom pane-play" title="播放副画面" aria-label="播放副画面" @click="playFromScreen('b')">
+              <Icon name="play" :size="18" />
+            </button>
+            <button type="button" class="zoom" title="放大副画面" aria-label="放大副画面" @click="toggleSolo('b')">
+              <Icon name="expand" :size="16" />
             </button>
           </div>
-          <div class="screen">
-            <LiveRoomView v-if="roomOpen.b" :key="sides.b.url + roomRevision.b" side="b" :url="sides.b.url" />
-            <video v-show="dataKind !== 'web'" ref="videoB" playsinline :volume="sides.b.volume / 100" :muted="sides.b.volume === 0"
+          <div class="screen" @dblclick.self="toggleStageFull">
+            <video v-show="dataKind !== 'web'" ref="videoB" playsinline @dblclick="toggleStageFull" :volume="sides.b.volume / 100" :muted="sides.b.volume === 0"
               @waiting="mediaWaiting.b = true" @playing="sides.b.status = 'playing'; mediaWaiting.b = false" @pause="sides.b.status === 'playing' && (sides.b.status = 'paused')" />
             <iframe v-if="dataKind === 'web' && webUrl" :key="webKey" :src="webUrl" title="实时数据网页"
-              sandbox="allow-scripts allow-same-origin allow-forms allow-popups" allow="fullscreen" />
-            <div v-if="dataKind === 'web' ? !webUrl : sides.b.status !== 'playing' && sides.b.status !== 'paused'" class="veil">
-              <Icon name="chart" :size="28" />
-              <span>{{ dataKind === "web" ? "数据网页" : STATUS_TEXT[sides.b.status] }}</span>
-              <small>{{ sides.b.note || (dataKind === "web" ? "点击打开，在这里查看实时数据" : "在下方选择来源并播放") }}</small>
+              sandbox="allow-scripts allow-same-origin allow-forms" allow="fullscreen" />
+            <div v-if="dataKind === 'web' ? !webUrl : sides.b.status !== 'playing' && sides.b.status !== 'paused' && (!showCircuit || soloSide)" class="veil">
+              <small v-if="sides.b.note">{{ sides.b.note }}</small>
+              <button class="center-play" :aria-label="dataKind === 'web' ? '打开网页' : playbackLabel('b') + '副画面'" :disabled="sides.b.status === 'choosing'" @click="playFromScreen('b')">
+                <Icon :name="sides.b.status === 'connecting' ? 'close' : sides.b.status === 'error' ? 'refresh' : 'play'" :size="28" />
+              </button>
             </div>
           </div>
         </div>
       </div>
 
-      <aside v-if="chatRoom && !overlayMode" class="chat-pane" :class="{ 'full-room': chatRoom.chat === chatRoom.url }">
-        <div class="pane-head">{{ chatRoom.name }} · 弹幕与表情
-          <button class="zoom" aria-label="关闭聊天" @click="chatSide = null"><Icon name="close" :size="16" /></button>
-        </div>
-        <div class="screen"><LiveRoomView :key="chatRoom.url" side="chat" :url="chatRoom.url" /></div>
-      </aside>
-      </div>
-      <!-- 独立边缘热区也能覆盖数据网页，跨域 iframe 内的鼠标事件不会冒泡。 -->
-      <template v-if="overlayMode">
-        <div class="fullscreen-edge top-edge" aria-hidden="true" @pointerenter="onFullscreenControlEnter" @pointerleave="onFullscreenControlLeave"></div>
-        <div class="fullscreen-edge bottom-edge" aria-hidden="true" @pointerenter="onFullscreenControlEnter" @pointerleave="onFullscreenControlLeave"></div>
-      </template>
 
       <div id="live-control-dock" class="control-dock" :inert="fullscreenUiHidden" :aria-hidden="fullscreenUiHidden || undefined"
         @pointerenter="onFullscreenControlEnter" @pointerleave="onFullscreenControlLeave">
-        <div v-if="syncOpen" class="sync-summary">
-          <span>{{ syncActive ? "同步已开启" : "开启同步后可校准两路延迟" }} · 净差 {{ netDiff > 0 ? "+" : "" }}{{ netDiff }}s</span>
-          <button type="button" class="ui-btn ghost small" @click="resetDelays">延迟归零</button>
+        <div class="control-target" role="group" aria-label="选择要控制的画面">
+          <button v-for="side in SIDES" :key="side" :aria-pressed="controlSide === side" :title="SIDE_LABELS[side] + ' · ' + sideStatus(side)" :aria-label="'控制' + SIDE_LABELS[side]" @click="controlSide = side">
+            <i v-if="sides[side].status === 'playing'" class="lamp playing"></i>{{ side === 'a' ? '主' : '副' }}
+          </button>
         </div>
-        <div class="control-grid">
-          <section v-for="side in SIDES" :key="side" class="control-card" :data-side="side" :aria-label="SIDE_LABELS[side] + '控制'">
-            <div class="control-head">
-              <b>{{ SIDE_LABELS[side] }}</b>
-              <small class="control-status" :class="{ audible: soloSide && soloSide !== side && sides[side].status === 'playing' }">{{ roomOpen[side] ? '平台页' : roomFor(side)?.native ? roomFor(side)?.name : sideStatus(side) }}</small>
-              <LiveSourcePicker :side="side" :url="sides[side].url" :kind="side === 'a' ? 'stream' : dataKind" @select="selectSource(side, $event)" />
-              <button type="button" class="ui-btn ghost small icon-button reconnect-button" :aria-label="'重新连接' + SIDE_LABELS[side]" :title="'重新连接' + SIDE_LABELS[side]" @click="reloadSource(side)">
-                <Icon name="refresh" :size="15" />
-              </button>
-              <button type="button" class="ui-btn ghost small icon-button favorite-button" :aria-label="'收藏' + SIDE_LABELS[side] + '直播间'" title="收藏直播间" @click="favoriteRoom(side)"><Icon name="star5" :size="15" /></button>
-            </div>
-
+        <section v-for="side in SIDES" v-show="side === controlSide" :key="side" class="control-card" :data-side="side" :aria-label="SIDE_LABELS[side] + '控制'">
             <label v-if="channels[side].length" class="channel-row">
               <span>频道</span>
               <select class="ui-input channel-select" :aria-label="SIDE_LABELS[side] + '频道'" :value="selectedChannels[side]" @change="selectChannel(side, $event)">
@@ -900,57 +961,57 @@ onBeforeUnmount(() => {
               </select>
             </label>
 
-            <div v-if="roomFor(side)" class="room-actions">
-              <button v-if="roomFor(side)?.native" class="ui-btn small primary" @click="showRoom(side, 'room')"><Icon name="play" :size="14" />直播间</button>
-              <button v-if="!overlayMode" class="ui-btn small" :aria-pressed="chatSide === side" @click="showRoom(side, 'chat')"><Icon name="chat" :size="14" />发弹幕</button>
-              <a :href="roomFor(side)?.url" target="_blank" rel="noopener noreferrer">浏览器打开</a>
-            </div>
             <div v-if="side === 'b' && dataKind === 'web'" class="web-controls">
-              <button type="button" class="ui-btn small" @click="openDataPage">
+              <button type="button" class="web-button" @click="openDataPage">
                 <Icon :name="webUrl ? 'refresh' : 'play'" :size="15" />{{ webUrl ? "刷新网页" : "打开网页" }}
               </button>
-              <a v-if="webUrl" class="ui-btn ghost small" :href="webUrl" target="_blank" rel="noopener noreferrer">浏览器打开</a>
               <small>音量和延迟请在网页内调整</small>
             </div>
-            <template v-else-if="!roomFor(side)?.native">
+            <template v-else>
               <div class="audio-row">
-                <button type="button" class="ui-btn small playback-button" :disabled="sides[side].status === 'choosing'"
+                <button type="button" class="playback-button" :title="playbackLabel(side) + SIDE_LABELS[side]" :disabled="sides[side].status === 'choosing'"
                   :aria-label="playbackLabel(side) + SIDE_LABELS[side]" @click="togglePlayback(side)">
-                  <Icon :name="sides[side].status === 'playing' ? 'pause' : sides[side].status === 'connecting' ? 'close' : 'play'" :size="16" />
-                  {{ playbackLabel(side) }}
+                  <Icon :name="sides[side].status === 'playing' ? 'pause' : sides[side].status === 'connecting' ? 'close' : 'play'" :size="22" />
+                  <span class="sr-only">{{ playbackLabel(side) }}</span>
                 </button>
-                <button type="button" class="ui-btn ghost small icon-button mute-button" :aria-pressed="sides[side].volume === 0"
+                <button type="button" class="reconnect-button" :aria-label="'重新连接' + SIDE_LABELS[side]" title="重新连接" @click="reloadSource(side)"><Icon name="refresh" :size="18" /></button>
+                <button type="button" class="mute-button" :aria-pressed="sides[side].volume === 0"
                   :aria-label="(sides[side].volume === 0 ? '取消静音' : '静音') + SIDE_LABELS[side]"
                   :title="sides[side].volume === 0 ? '恢复音量' : '静音'" @click="toggleMute(side)">
-                  <Icon :name="sides[side].volume === 0 ? 'mute' : 'sound'" :size="17" />
+                  <Icon :name="sides[side].volume === 0 ? 'mute' : 'sound'" :size="20" />
                 </button>
                 <input class="ui-range volume-range" type="range" min="0" max="100" step="1" :aria-label="SIDE_LABELS[side] + '音量'"
                   :aria-valuetext="sides[side].volume + '%'" :value="sides[side].volume"
                   :style="{ '--fill': sides[side].volume + '%' }" @input="onVolume(side, $event)" />
                 <output class="volume-value" :aria-label="SIDE_LABELS[side] + '音量百分比'">{{ sides[side].volume }}%</output>
-                <select class="ui-input quality-select" :aria-label="SIDE_LABELS[side] + '画质'" :title="qualityOptions[side].length ? '选择直播画质' : '连接后显示来源开放的画质档位'" :value="selectedQuality[side]" @change="changeQuality(side, $event)">
+                <select class="quality-select" :aria-label="SIDE_LABELS[side] + '画质'" :title="qualityOptions[side].length ? '选择直播画质' : '连接后显示来源开放的画质档位'" :value="selectedQuality[side]" @change="changeQuality(side, $event)">
                   <option value="auto">自动画质</option><option v-for="quality in qualityOptions[side]" :key="quality.id" :value="quality.id" :disabled="quality.available === false">{{ quality.label }}{{ quality.available === false ? '（不可用）' : '' }}</option>
                   <option v-if="selectedQuality[side] !== 'auto' && !qualityOptions[side].some(q => q.id === selectedQuality[side])" :value="selectedQuality[side]">上次画质</option>
                 </select>
               </div>
-              <div v-if="syncOpen" class="sync-controls">
-                <div class="delay-head">
-                  <span class="delay">延迟 <b>{{ sides[side].delay.toFixed(1) }}s</b></span>
-                  <div class="fine">
-                    <button v-for="by in [-1, -0.1, 0.1, 1]" :key="by" type="button" class="ui-btn ghost small"
-                      :aria-label="SIDE_LABELS[side] + '延迟' + (by > 0 ? '增加' : '减少') + Math.abs(by) + '秒'"
-                      @click="nudge(side, by)">{{ by > 0 ? "+" : "" }}{{ by }}</button>
-                  </div>
-                </div>
-                <input class="ui-range delay-range" type="range" min="0" max="30" step="0.1" :aria-label="SIDE_LABELS[side] + '延迟'"
-                  :value="sides[side].delay" :style="{ '--fill': fillPct(sides[side].delay) }"
-                  @input="sides[side].delay = Number(($event.target as HTMLInputElement).value)" />
-              </div>
             </template>
-            <p v-if="sides[side].note && sides[side].status !== 'choosing'" class="control-note" :class="{ error: sides[side].status === 'error' }" :role="sides[side].status === 'error' ? 'alert' : undefined">{{ sides[side].note }}</p>
-          </section>
+        </section>
+        <div class="actions">
+          <button v-if="canFloat" class="danmaku-toggle" :aria-pressed="danmakuEnabled" :aria-label="danmakuEnabled ? '关闭画面弹幕' : '开启画面弹幕'" :title="danmakuEnabled ? '关闭画面弹幕' : '开启画面弹幕'" @click="danmakuEnabled = !danmakuEnabled">弹</button>
+          <button class="danmaku-button" :aria-expanded="danmakuOpen" title="弹幕设置" aria-label="弹幕设置" @click="togglePanel('danmakuOpen')"><Icon name="gear" :size="19" /></button>
+          <button v-if="isFullscreen" class="chat-toggle" :aria-expanded="chatOpen" @click="togglePanel('chatOpen')"><Icon name="chat" :size="18" />{{ chatOpen ? '收起聊天' : chatRoom?.embeddedChat ? '发弹幕' : '聊天室' }}</button>
+          <button class="mini-button" :aria-pressed="miniMode" :title="miniMode ? '返回直播间' : '小窗播放'" :aria-label="miniMode ? '返回直播间' : '小窗播放'" @click="toggleMini"><Icon name="pip" :size="19" /><span v-if="miniMode">返回</span></button>
+          <button v-if="!miniMode" class="fullscreen-button" :aria-label="isFullscreen ? '退出全屏' : '全屏'" :title="isFullscreen ? '退出全屏' : '全屏'" @click="toggleStageFull">
+            <Icon :name="isFullscreen ? 'shrink' : 'expand'" :size="21" /><span class="sr-only">{{ isFullscreen ? '退出全屏' : '全屏' }}</span>
+          </button>
         </div>
       </div>
+      </div>
+      <LiveChatPanel ref="chatPanel" v-show="!overlayMode || chatOpen || (quickChat && !fullscreenUiHidden && !danmakuOpen && !syncOpen && !libraryOpen)"
+        v-model="danmakuSource" :sources="chatSources" :messages="recentComments" :status="danmakuState"
+        :compact="quickChat" :drawer="isFullscreen && chatOpen" :suspended="miniMode" @toggle-chat="togglePanel('chatOpen')" @reconnect="danmakuConnection++" />
+      </div>
+      <!-- 独立边缘热区也能覆盖数据网页，跨域 iframe 内的鼠标事件不会冒泡。 -->
+      <template v-if="overlayMode">
+        <div class="fullscreen-edge top-edge" aria-hidden="true" @pointerenter="onFullscreenControlEnter" @pointerleave="onFullscreenControlLeave"></div>
+        <div class="fullscreen-edge bottom-edge" aria-hidden="true" @pointerenter="onFullscreenControlEnter" @pointerleave="onFullscreenControlLeave"></div>
+      </template>
+
     </div>
     </div>
   </section>
@@ -959,17 +1020,35 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .page { height: 100%; min-width: 0; display: flex; flex-direction: column; overflow: hidden; color: var(--ink); font-family: var(--font); }
-.library-toggle { margin-left: auto; }
-.room-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px; font-size:12px; }
-.room-actions a { color:var(--ink-2); margin-left:auto; }
-.room-back { border:0; cursor:pointer; color:white; background:transparent; font-size:12px; }
+.head, .room-info > div, .room-status, .toolbar, .layouts, .sync-actions, .control-head, .actions, .audio-row, .control-target, .control-dock, .web-controls { display:flex; align-items:center; }
+.head { gap:14px; flex:none; padding:14px 20px 20px; }
+.room-mark { width:48px; height:48px; flex:none; display:grid; place-items:center; background:#fff; border-radius:14px; box-shadow:0 2px 7px #1013220d,inset 0 0 0 1px #1013220a; color:#333640; }
+.room-mark img { width:34px; height:34px; object-fit:cover; object-position:left; border-radius:8px; }
+.room-mark img[src$="/qie.png"] { width:44px; height:44px; }
+.room-info { min-width:0; flex:1; }
+.room-info h1 { color:var(--ink); font-size:21px; line-height:1.3; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.room-info > div { gap:12px; color:var(--ink-3); font-size:12px; }
+.room-detail { margin-top:4px; }
+.room-detail span + span { border-left:1px solid var(--c-200); padding-left:12px; line-height:1; }
+.room-status { gap:5px; white-space:nowrap; font-size:11px; }
+.room-status.playing { color:var(--ok); }
+.sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.library-toggle, .toolbar button, .layout-tab, .control-dock button, .close-library, .panel-close, .center-play {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px; flex:none; padding:0 8px; height:32px;
+  font:600 12px/1 var(--font); color:inherit; background:none; border:0; border-radius:7px; cursor:pointer; white-space:nowrap;
+}
+.library-toggle { padding:0 14px; height:38px; font-size:13px; border-radius:9px; background:var(--surface); border:1px solid var(--c-200); }
+.library-toggle:hover, .library-toggle[aria-expanded=true], .close-library:hover, .panel-close:hover { color:var(--c-600); background:var(--c-50); }
 .pane-head small { overflow:hidden; text-overflow:ellipsis; }
-.mini-player .room-actions { display:none; }
-.workspace { position: relative; flex: 1; min-height: 0; display: flex; gap: 12px; padding: 0 16px 14px; }
-.library-rail { width: 246px; flex: none; min-height: 0; overflow: auto; border: 1px solid var(--c-200); border-radius: var(--radius-l); background: var(--surface); }
-.studio-notice { font-size: 12px; color: var(--ink-2); padding: 0 16px 10px; }
-.quality-select { max-width: 98px; width: auto; min-width: 70px; height: 28px; padding: 0 6px; font-size: 11px; }
-.danmaku-settings { flex-basis: 100%; min-width: 0; display: flex; flex-direction: column; gap: 10px; max-height: min(320px, 42vh); overflow-y: auto; padding: 10px 2px 2px; border-top: 1px solid var(--c-200); font-size: 12px; }
+.workspace { position:relative; flex:1; min-height:0; display:flex; padding:0 20px 18px; }
+.library-rail { position:absolute; top:0; right:0; bottom:0; z-index:8; width:min(330px,95%); box-shadow:0 8px 32px #0003; overflow:auto; border-left:1px solid var(--c-200); background:var(--surface); }
+.library-rail :deep(.library-heading) { padding-right:36px; }
+.close-library { position:absolute; right:8px; top:14px; }
+.studio-notice { position:absolute; top:12px; right:160px; z-index:9; font-size:12px; color:var(--ink-2); padding:8px; background:var(--surface); }
+.danmaku-settings,.sync-panel { position:absolute; z-index:6; width:min(570px,calc(100% - 20px)); overflow:auto; padding:16px; background:var(--surface); border:1px solid var(--c-200); border-radius:12px; box-shadow:0 6px 24px #0003; font-size:12px; }
+.danmaku-settings { right:10px; bottom:60px; max-height:calc(100% - 70px); display:flex; flex-direction:column; gap:14px; }
+.panel-close { order:1; margin-left:auto; }
+.sync-panel { right:10px; top:56px; max-height:calc(100% - 66px); }
 .danmaku-session { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
 .danmaku-settings label { display: inline-flex; align-items: center; gap: 7px; }
 .danmaku-settings .ui-input { height: 28px; width: auto; font-size: 11px; }
@@ -983,7 +1062,6 @@ onBeforeUnmount(() => {
 .danmaku-reset { margin-left: auto; }
 .danmaku-status-row { gap: 6px 10px; }
 .danmaku-state { color: var(--ink-3); font-size: 11px; }
-.danmaku-button.active { color: var(--c-600); }
 .comment-log { flex: none; max-height: 86px; overflow: auto; font-size: 11px; }
 .comment-log p { padding: 2px 0; overflow-wrap: anywhere; }
 .comment-log b { margin-right: 8px; color: var(--ink-3); }
@@ -992,16 +1070,30 @@ onBeforeUnmount(() => {
 .mini-player .workspace { padding: 0; }
 .mini-player .toolbar { -webkit-app-region: drag; }
 .mini-player .toolbar button, .mini-player .toolbar input, .mini-player .toolbar select, .mini-player .danmaku-settings { -webkit-app-region: no-drag; }
-.mini-player .toolbar .fullscreen-button, .mini-player .toolbar .sync-toggle { display: none; }
-@media (max-width: 1150px) { .library-rail { position: absolute; top: 0; bottom: 14px; left: 16px; z-index: 8; width: 270px; box-shadow: var(--shadow-paper); } }
-.stage { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; margin: 0; border: 1px solid var(--c-200); border-radius: var(--radius-l); overflow: hidden; background: var(--surface); box-shadow: var(--shadow-paper); container: live-stage / inline-size; }
-.toolbar { flex: none; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--c-200); }
-.layouts, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.viewing-area { display:flex; flex:1; min-height:140px; }
-.chat-pane { display:flex; flex-direction:column; flex:0 0 clamp(300px,32%,410px); border-left:1px solid var(--c-200); font-size:12px; }
-.chat-pane.full-room { flex-basis:65%; }
+.stage { position:relative; flex:1; min-width:0; min-height:0; display:flex; flex-direction:column; container:live-stage / inline-size; }
+.toolbar { flex:none; gap:16px; padding:12px 16px; color:#f7f8fc; background:#16181f; }
+.toolbar button:hover,.toolbar button[aria-expanded=true] { background:#ffffff1c; }
+.layouts { flex:none; background:var(--c-100); border-radius:10px; padding:3px; }
+.layouts .layout-tab { padding:0 16px; color:var(--ink-2); font-size:13px; }
+.layouts .layout-tab:hover { color:var(--ink); }
+.layouts .layout-tab.on { color:var(--c-600); background:var(--surface); box-shadow:0 1px 4px #0002; }
+.source-list { flex:1; min-width:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.control-head { min-width:0; gap:4px; padding:0 4px 0 10px; background:#ffffff0c; border-radius:8px; }
+.control-head:focus-within { box-shadow:inset 0 0 0 1px #ffffff70; }
+.control-head b { color:#b3b7c2; font-size:12px; padding-right:9px; border-right:1px solid #ffffff26; }
+.control-head :deep(.source-select) { color:inherit; min-width:0; width:0; flex:1; font-size:13px; height:34px; padding:0 4px; background:transparent; border:0; box-shadow:none; cursor:pointer; color-scheme:dark; text-overflow:ellipsis; }
+.control-head :deep(option) { background:#202127; color:#fff; }
+.control-head .favorite-button { color:#bdc0ca; padding:0 6px; height:28px; }
+.control-head .saved { color:#ffcd59; }
+.saved :deep(svg) { fill:currentColor; }
+.sync-actions { gap:6px; }
+.sync-actions .sync-play-button { background:#ffffff1a; padding:0 12px; height:34px; font-size:13px; }
+.sync-actions .sync-play-button:hover,.sync-actions .sync-play-button[aria-pressed=true] { background:var(--c-500); color:var(--on-accent); }
+.viewing-area { position:relative; display:flex; flex:1; min-height:0; gap:14px; }
+.player { position:relative; display:flex; flex-direction:column; min-height:0; flex:1; min-width:0; container:live-player / inline-size; background:#000; overflow:hidden; }
+.stage:not(.overlay-mode) .player { border-radius:14px; box-shadow:0 3px 12px #0b0f1a12; }
 .screens { position: relative; flex: 1; min-width:0; min-height: 140px; display: grid; overflow: hidden; background: #111216; }
-.pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #0b0c0f; }
+.pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #0b0c0f; container:live-pane / inline-size; }
 .pane-head { flex: none; display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 10px; color: #d7d7db; background: #17181c; }
 .pane-title { display: flex; align-items: center; gap: 7px; white-space: nowrap; font-size: 12px; font-weight: 700; }
 .pane-head small { font-size: 11px; color: #999ba5; white-space: nowrap; }
@@ -1017,31 +1109,56 @@ onBeforeUnmount(() => {
 .screen { position: relative; flex: 1; min-height: 0; background: #000; overflow: hidden; }
 .screen video { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
 .screen iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
-.veil { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 14px; text-align: center; color: #a6a6ad; background: radial-gradient(ellipse at center, #1b1c22, #0b0c0f); overflow: auto; }
-.veil > .icon { color: #666873; margin-bottom: 2px; }
-.veil span { font: 700 var(--fs-body)/1.2 var(--font); color: #d7d7db; }
-.veil small { font-size: var(--fs-caption); line-height: 1.6; max-width: 44ch; overflow-wrap: anywhere; }
-.control-dock { flex: none; max-height: 54%; overflow: auto; padding: 10px; border-top: 1px solid var(--c-200); background: var(--surface); }
-.control-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
-.control-card { min-width: 0; padding: 8px 10px; border: 1px solid var(--c-200); border-radius: var(--radius-m); background: var(--surface); }
-.control-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-.control-head b { flex: none; font-size: var(--fs-label); font-weight: 800; }
-.control-status { flex: none; color: var(--ink-3); font-size: 11px; }
-.control-status.audible { color: var(--ok); }
-.control-head :deep(.source-select) { flex: 1 1 140px; width: 0; min-width: 90px; max-width: 100%; height: 28px; font-size: 11px; }
-.icon-button { flex: none; width: 28px; padding: 0; }
-.audio-row { display: flex; align-items: center; gap: 8px; }
-.playback-button { flex: none; min-width: 68px; }
-.volume-range { flex: 1; min-width: 40px; width: 0; }
-.volume-value { flex: none; min-width: 42px; text-align: right; color: var(--ink-2); font: 800 12px/1 var(--font-latin); font-variant-numeric: tabular-nums; }
-.control-note { margin-top: 8px; font-size: 11px; color: var(--ink-3); line-height: 1.5; overflow-wrap: anywhere; }
-.control-note.error { color: var(--bad); }
-.channel-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: var(--fs-caption); color: var(--ink-2); }
-.channel-select { flex: 1; min-width: 0; height: 30px; font-size: var(--fs-caption); }
-.web-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.web-controls small { font-size: 11px; color: var(--ink-3); }
+.on-grid .pane,.on-grid .screen { background:none; }
+.on-grid video { visibility:hidden; }
+.stage:not(.overlay-mode) .on-grid.split > .circuit { top:34px; }
+.on-grid .divider { position:relative; }
+.on-grid .divider:not(:hover,:focus-visible) { background:#ffffff08; }
+.on-grid .divider span { background:#adb3c0; }
+.veil { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:12px; background:#10141d; color:white; overflow:auto; }
+.on-grid .veil { background:none; top:44%; padding:0; }
+.center-play { width:clamp(42px,8cqw,68px); height:clamp(42px,8cqw,68px); border-radius:50%; background:#f5f7fa; color:#141824; box-shadow:0 0 0 7px #ffffff0c,0 4px 18px #0005; transition:background .16s,color .16s; }
+.center-play:hover { background:var(--c-500); color:white; }
+.on-grid .center-play {
+  --edge: polygon(0 8px,4px 8px,4px 4px,8px 4px,8px 0,calc(100% - 8px) 0,calc(100% - 8px) 4px,calc(100% - 4px) 4px,calc(100% - 4px) 8px,100% 8px,100% calc(100% - 8px),calc(100% - 4px) calc(100% - 8px),calc(100% - 4px) calc(100% - 4px),calc(100% - 8px) calc(100% - 4px),calc(100% - 8px) 100%,8px 100%,8px calc(100% - 4px),4px calc(100% - 4px),4px calc(100% - 8px),0 calc(100% - 8px));
+  position:relative; width:clamp(62px,10cqw,90px); height:clamp(40px,6.5cqw,58px);
+  border-radius:0; background:#b2f9ff; clip-path:var(--edge); box-shadow:inset 0 -5px #5190c0;
+}
+.on-grid .center-play :deep(svg) { display:none; }
+.on-grid .center-play::before {
+  content:''; width:20px; height:24px; margin:0 0 4px 4px; background:#192441;
+  clip-path:polygon(0 0,25% 0,25% 14%,50% 14%,50% 28%,75% 28%,75% 42%,100% 42%,100% 58%,75% 58%,75% 72%,50% 72%,50% 86%,25% 86%,25% 100%,0 100%);
+}
+.on-grid .center-play:is(:hover,:focus-visible) { background:white; }
+.on-grid .center-play:active { transform:translateY(3px); }
+.center-play :deep(svg),.playback-button :deep(svg),.pane-play :deep(svg) { fill:currentColor; }
+.center-play:disabled,.control-dock button:disabled { opacity:.5; cursor:default; }
+.veil small { font-size:13px; line-height:1.6; max-width:44ch; overflow-wrap:anywhere; text-align:center; color:#c9ced9; }
+.pane-head .pane-play { margin-left:auto; color:white; }
+.pane-play + .zoom { margin-left:0; }
+.control-dock { flex:none; position:relative; z-index:3; height:56px; padding:0 16px; gap:12px; background:#16181f; color:#f8f8fa; }
+.control-dock button { min-width:32px; padding:0 6px; }
+.control-dock button:hover,.control-dock button[aria-expanded=true],.quality-select:hover { background:#ffffff1c; }
+.control-target { border-radius:7px; background:#ffffff12; padding:2px; }
+.control-target button { min-width:28px; height:25px; color:#aaaab2; gap:4px; border-radius:5px; }
+.control-target button[aria-pressed=true] { color:white; background:#ffffff29; }
+.control-card { min-width:0; flex:1; }
+.audio-row,.actions,.web-controls { gap:6px; }
+.quality-select { color:inherit; cursor:pointer; margin-left:auto; min-width:0; width:auto; max-width:110px; border:0; font:600 12px/1 var(--font); background:transparent; border-radius:6px; height:32px; padding:0 4px; }
+.quality-select option { background:#202126; color:white; }
+.volume-range { width:clamp(55px,10cqw,110px); min-width:36px; }
+.volume-range::-webkit-slider-runnable-track { height:4px; background:linear-gradient(to right,#fff var(--fill),#ffffff42 var(--fill)); }
+.volume-range::-webkit-slider-thumb { width:12px; height:12px; margin-top:-4px; background:white; box-shadow:none; }
+.volume-value { color:#ddd; font:500 12px/1 var(--font); min-width:36px; font-variant-numeric:tabular-nums; }
+.control-dock .danmaku-toggle { min-width:24px; height:21px; padding:0 3px; border:1.5px solid currentColor; border-radius:5px; color:#b2b3bb; }
+.control-dock .danmaku-toggle[aria-pressed=true] { color:white; background:var(--c-500); border-color:var(--c-500); }
+.channel-row { display:flex; align-items:center; gap:8px; position:absolute; bottom:calc(100% + 8px); left:10px; max-width:calc(100% - 20px); padding:6px 10px; border-radius:8px; background:#16171ce6; font-size:12px; }
+.channel-select { flex:1; min-width:0; height:30px; font-size:12px; }
+.web-controls small { font-size:11px; color:#aaa; }
+.control-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 .sync-summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -3px 0 8px; color: var(--ink-3); font-size: 11px; }
-.sync-controls { margin-top: 12px; padding-top: 9px; border-top: 1px dashed var(--c-200); }
+.sync-controls { display:grid; gap:2px; }
+
 .delay-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-bottom: 3px; }
 .delay { font-size: 11px; color: var(--ink-3); white-space: nowrap; }
 .delay b { color: var(--ink-2); font-family: var(--font-latin); font-variant-numeric: tabular-nums; }
@@ -1049,19 +1166,20 @@ onBeforeUnmount(() => {
 .fine .ui-btn { padding: 0 7px; height: 24px; font-size: 11px; }
 .stage.overlay-mode { position: relative; margin: 0; border: 0; border-radius: 0; width: 100vw; height: 100vh; background: #000; }
 .stage.overlay-mode .viewing-area { position: absolute; inset: 0; min-height: 0; }
-.stage.overlay-mode .room-view { inset: 12px 0; }
 .stage.overlay-mode .pane-head { display: none; }
-.stage.overlay-mode .toolbar,
-.stage.overlay-mode .control-dock {
-  position: relative; z-index: 3;
-  background: color-mix(in srgb, var(--surface) 94%, transparent);
-  backdrop-filter: blur(12px);
-  transition: opacity 180ms ease, visibility 180ms;
-}
-.stage.overlay-mode .toolbar { flex: 0 1 auto; min-height: 0; overflow-y: auto; align-content: flex-start; }
-.stage.overlay-mode .toolbar > * { flex-shrink: 0; }
-.stage.overlay-mode .danmaku-settings { max-height: none; overflow: visible; }
-.stage.overlay-mode .control-dock { margin-top: auto; }
+.stage.overlay-mode .toolbar,.stage.overlay-mode .control-dock { z-index:3; transition:opacity 180ms ease, visibility 180ms; }
+.stage.overlay-mode .toolbar { position:absolute; inset:0 0 auto; background:linear-gradient(#000b,transparent); padding-bottom:20px; }
+.overlay-mode .layouts,.overlay-mode .control-head { background:#15161b9c; }
+.overlay-mode .layouts .layout-tab { color:white; }
+.overlay-mode .layouts .layout-tab.on { background:#ffffff38; }
+.overlay-mode .source-list { max-width:680px; margin-inline:auto; }
+.overlay-mode .sync-actions { margin-left:auto; }
+.stage.overlay-mode .control-dock { position:absolute; bottom:0; left:0; right:0; background:linear-gradient(transparent,#000b); height:60px; padding:6px 20px 0; }
+.stage.overlay-mode .danmaku-settings { max-height:calc(100% - 126px); }
+.mini-player .toolbar .source-list,.mini-player .sync-actions { display:none; }
+.mini-player .stage .toolbar { background:linear-gradient(#0008,transparent); padding:6px 12px; }
+.mini-player .stage .danmaku-settings { max-height:calc(100% - 60px); bottom:54px; }
+.mini-player .stage .control-dock { height:50px; padding:0 8px; }
 .fullscreen-edge { position: absolute; left: 0; right: 0; height: 48px; z-index: 2; cursor: default; }
 .top-edge { top: 0; }
 .bottom-edge { bottom: 0; }
@@ -1073,22 +1191,50 @@ onBeforeUnmount(() => {
 @media (prefers-reduced-motion: reduce) {
   .stage.overlay-mode .toolbar, .stage.overlay-mode .control-dock { transition: none; }
 }
-@container live-stage (max-width: 760px) {
-  .danmaku-appearance { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .toolbar { gap: 8px; padding: 8px; }
-  .layouts, .actions { gap: 4px; }
-  .toolbar .ui-btn, .toolbar .ui-chip { padding-left: 8px; padding-right: 8px; font-size: 11px; }
-  .control-dock { padding: 8px; }
-  .control-grid { gap: 8px; }
-  .control-card { padding: 8px; }
-  .control-head { gap: 5px; }
-  .control-head :deep(.source-select) { flex-basis: 105px; }
-  .control-status { font-size: 10px; }
-  .pane-head small { display: none; }
+@container live-stage (max-width:960px) {
+  .toolbar { gap:10px; padding:9px 10px; }
+  .sync-toggle span { display:none; }
+  .sync-actions,.source-list { gap:4px; }
+  .layouts .layout-tab { padding:0 9px; }
 }
-@container live-stage (max-width: 540px) {
-  .control-grid { grid-template-columns: minmax(0, 1fr); }
-  .pane-head { padding: 0 6px; gap: 4px; }
-  .pane-title { gap: 4px; font-size: 10px; }
+@container live-stage (max-width:740px) {
+  .overlay-mode .toolbar { flex-wrap:wrap; gap:6px; }
+  .overlay-mode .source-list { order:3; flex-basis:100%; }
+  .overlay-mode .sync-panel { top:95px; max-height:calc(100% - 105px); }
+  .control-grid { grid-template-columns:1fr; }
+}
+@container live-player (max-width:660px) {
+  .control-head { padding-left:7px; gap:2px; }
+  .control-head b { padding-right:6px; }
+  .control-head :deep(.source-select) { font-size:12px; padding:0 2px; }
+  .control-head .favorite-button { padding:0 4px; }
+  .sync-actions .sync-play-button { font-size:12px; padding:0 8px; }
+  .control-dock,.stage.overlay-mode .control-dock { gap:5px; padding-inline:8px; }
+  .audio-row,.actions { gap:3px; }
+  .control-dock button { min-width:28px; padding:0 4px; }
+  .quality-select { max-width:84px; padding:0; }
+  .danmaku-appearance { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .web-controls small,.pane-head small { display:none; }
+}
+@container live-pane (max-width:175px) {
+  .pane-title .lamp { display:none; }
+  .pane-head .zoom { width:23px; }
+  .pane-head small { display:none; }
+  .pane-head { gap:2px; padding:0 3px; }
+}
+@container live-player (max-width:520px) {
+  .volume-value,.mini-button span { display:none; }
+  .volume-range { width:44px; }
+  .audio-row,.actions { gap:1px; }
+  .control-target button { min-width:22px; padding:0 3px; }
+  .control-target .lamp { display:none; }
+  .quality-select { width:60px; font-size:11px; }
+  .pane-head { padding:0 6px; gap:4px; }
+}
+@media (max-width:760px) {
+  .workspace { overflow:auto; }
+  .stage:not(.overlay-mode) { min-height:720px; }
+  .stage:not(.overlay-mode) .viewing-area { flex-direction:column; }
+  .stage:not(.overlay-mode) :deep(.chat) { flex:0 0 320px; }
 }
 </style>

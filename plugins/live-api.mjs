@@ -1,10 +1,12 @@
 import { getLiveRoom } from './live-rooms.mjs';
 import { resolveStream } from './f1-resolve.mjs';
 import { handleDanmakuRequest } from './live-danmaku.mjs';
+import { handleLiveEmoteImage } from './live-emote-image.mjs';
 
 /** Same endpoints in the desktop protocol and Vite; cancellation reaches upstream work. */
 export async function handleLiveRequest(req, res) {
   const url = new URL(req.url || '/', 'http://localhost');
+  if (url.pathname === '/f1/live-emote') return handleLiveEmoteImage(req, res);
   if (!['/f1/room', '/f1/resolve', '/f1/danmaku'].includes(url.pathname)) return false;
   if (url.pathname === '/f1/danmaku') { await handleDanmakuRequest(req, res); return true; }
   const controller = new AbortController();

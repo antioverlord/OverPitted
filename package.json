@@ -1,7 +1,7 @@
 {
   "name": "overpitted",
   "private": true,
-  "version": "1.1.9",
+  "version": "1.2.0",
   "type": "module",
   "packageManager": "pnpm@12.16.1",
   "description": "F1 赛历、赛果、预测、直播、实时计时与 Topps 数字卡片收藏桌面面板",
@@ -18,7 +18,7 @@
     "sync:server-game": "node scripts/sync-server-game.mjs",
     "test:redeem": "node --test scripts/redeem.test.mjs scripts/redeem-client.test.mjs",
     "test:data": "node --test scripts/race-calendar.test.mjs scripts/season-results.test.mjs scripts/f1-cache-client.test.mjs scripts/season-visuals.test.mjs scripts/season-champions.test.mjs scripts/hall-of-fame.test.mjs scripts/country-flags.test.mjs",
-    "test:live": "node --test scripts/live-platforms.test.mjs scripts/live-playlist.test.mjs scripts/live-room-library.test.mjs scripts/live-rooms.test.mjs scripts/live-danmaku.test.mjs scripts/live-timeline.test.mjs scripts/live-danmaku-timing.test.mjs",
+    "test:live": "node --test scripts/live-platforms.test.mjs scripts/live-playlist.test.mjs scripts/live-room-library.test.mjs scripts/live-rooms.test.mjs scripts/live-danmaku.test.mjs scripts/live-timeline.test.mjs scripts/live-danmaku-timing.test.mjs scripts/live-bilibili-login.test.mjs scripts/live-emotes.test.mjs scripts/live-emote-image.test.mjs scripts/live-extra-platforms.test.mjs",
     "build": "vue-tsc --noEmit && vite build",
     "build:desktop": "vue-tsc --noEmit && vite build --mode desktop",
     "preview": "vite preview",
@@ -33,6 +33,7 @@
     "sync:season-visuals": "node scripts/sync-season-visuals.mjs",
     "start": "electron .",
     "pack:win": "pnpm build:desktop && node scripts/distribute-win.mjs",
+    "pack:installer": "pnpm build:desktop && node scripts/installer-win.mjs",
     "pack:server": "pnpm build:server && node scripts/pack-server.mjs",
     "dist:win": "pnpm pack:win",
     "assets:manifest": "node scripts/card-assets.mjs manifest",
@@ -47,6 +48,7 @@
     "cheerio": "^1.2.0",
     "hls.js": "^1.7.4",
     "mpegts.js": "^1.8.2",
+    "qrcode": "^1.5.4",
     "vue": "^3.5.0"
   },
   "devDependencies": {

@@ -1,12 +1,12 @@
 # Ubuntu 部署
 
-1.1.9 可复用 1.1.8 的完整图库。首次安装请从 [v1.1.8 发布页](https://github.com/antioverlord/OverPitted/releases/tag/v1.1.8) 下载 overpitted-cards-0efb16d43bad.tar.gz 和同名校验文件。更新前备份完整数据目录，升级后确认网页预测和在线重复卡返还。
+1.2.0 只更新 Windows 玩家端，已有 1.1.9 服务端无需升级。首次部署可使用 [v1.1.9 服务端](https://github.com/antioverlord/OverPitted/releases/tag/v1.1.9) 和 [v1.1.8 完整图库](https://github.com/antioverlord/OverPitted/releases/tag/v1.1.8)（overpitted-cards-0efb16d43bad.tar.gz），分别下载同名校验文件。更新前备份完整数据目录，升级后确认网页预测和在线重复卡返还。
 
 本说明使用示例域名和占位主机名。请替换为自己的服务器与账户，管理员密钥、玩家数据和本机部署笔记不包含在源码包中。
 
 ## 构建与上传
 
-在 Windows 开发电脑安装 Node.js 24 和 pnpm 12；生成 Windows 用户包还需要安装 7-Zip，并确保终端能运行 `7z`。在项目目录构建服务端包：
+在开发电脑安装 Node.js 24 和 pnpm 12，在项目目录构建服务端包：
 
 ```sh
 pnpm install --frozen-lockfile
@@ -60,20 +60,20 @@ curl -fsS http://127.0.0.1:5185/api/health
 pnpm client:verify https://predict.example.com
 pnpm client:server https://predict.example.com
 pnpm exec install-electron
-pnpm pack:win
+pnpm pack:installer
 ```
 
-用户产物默认在项目上级目录：`OverPitted-版本-Windows-x64-portable.zip`、同名 `.sha256.txt` 及对应解压目录。小包分发 ZIP 和校验文件；大包分发全部 `.001`、`.002` 等分卷、`.parts.sha256`、`.parts.json` 和原包校验文件。玩家把全部分卷放在同一目录，用 7-Zip 打开 `.001` 并完整解压，Windows 内置解压不支持这些分卷。运行 `OverPitted/OverPitted.exe`，保留同目录全部运行时文件。
+项目上级目录会生成 `OverPitted-版本-Windows-x64-Setup.exe` 和同名 `.sha256.txt`。玩家核对 SHA256 后退出旧程序，运行安装向导即可。桌面构建前需按[卡图说明](card-assets.md)恢复卡图并安装 Python 3 与 Pillow。
 
 同版本产物不会被覆盖。需要重建同版本时，创建一个新的项目外目录，然后指定 `--output-root`：
 
 ```sh
 pnpm build:desktop
 mkdir ../overpitted-release-next
-node scripts/distribute-win.mjs --output-root ../overpitted-release-next
+node scripts/installer-win.mjs --output-root ../overpitted-release-next
 ```
 
-示例目录名可自行更换，需提前创建且不能位于项目内部。更新连接地址后必须重新打包，配置命令不会改写已有 ASAR 或 ZIP。`release/OverPitted/` 为内部验证目录，玩家分发使用专用 ZIP。
+示例目录名可自行更换，需提前创建且不能位于项目内部。更新连接地址后必须重新打包，配置命令不会改写已有安装包。
 
 ## 更新与备份
 

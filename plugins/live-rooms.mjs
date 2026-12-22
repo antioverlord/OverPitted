@@ -1,4 +1,6 @@
 /** Lightweight public room information. Status checks never open a browser. */
+import { platformRoom } from '../src/lib/live-platforms.js';
+import { parseHuyaRoom, parseDouyuRoom, parseKickRoom, fetchKickJson } from './live-other-rooms.mjs';
 export const LIVE_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
 const STATUS_TTL = 30_000;
 const statusCache = new Map();
@@ -26,6 +28,10 @@ export function identifyLiveRoom(raw) {
   }
   if (["qie.tv", "www.qie.tv", "m.qie.tv", "live.qq.com", "m.live.qq.com"].includes(u.hostname) && match) {
     return { platform: "qie", roomId: match[1], url: `https://www.qie.tv/${match[1]}` };
+  }
+  const platform = platformRoom(u.href);
+  if (platform?.embeddedChat && ['huya','douyu','kick'].includes(platform.id) && /^\/[\w-]{1,80}\/?$/.test(u.pathname)) {
+    return { platform:platform.id,roomId:u.pathname.split('/')[1],url:platform.url };
   }
   return { platform: mediaPath.test(u.pathname) ? "direct" : "other", roomId: "", url: u.href };
 }
@@ -153,6 +159,15 @@ export async function getLiveRoom(raw, { fresh = false, signal } = {}) {
       if (!parsed) parsed = parseQiePage(await fetchLiveText(room.url, { signal, headers }));
       if (parsed) result = { ...result, ...parsed, url: `https://www.qie.tv/${parsed.roomId}` };
       else result.note = "暂时无法获取企鹅体育开播状态，请稍后重试";
+    } else if (room.platform === 'douyu') {
+      const parsed = parseDouyuRoom(await fetchLiveJson(`https://open.douyucdn.cn/api/RoomApi/room/${room.roomId}`,{signal}));
+      if (parsed) result = {...result,...parsed,url:`https://www.douyu.com/${parsed.roomId}`};
+    } else if (room.platform === 'huya') {
+      const {stream,...parsed} = parseHuyaRoom(await fetchLiveText(room.url,{signal}));
+      result = {...result,...parsed,roomId:parsed.roomId || room.roomId};
+    } else if (room.platform === 'kick') {
+      const parsed = parseKickRoom(await fetchKickJson(room.roomId,{signal}));
+      if (parsed) result = {...result,...parsed};
     } else {
       result.note = room.platform === "direct" ? "直播直链不提供房间开播状态" : "支持检测 B 站和企鹅体育的直播间";
     }

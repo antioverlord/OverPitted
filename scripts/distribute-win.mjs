@@ -1,4 +1,4 @@
-/** Build a player-only ASAR portable distribution without touching the project or old releases. */
+/** Stage an audited player-only ASAR runtime for the installer or portable ZIP. */
 import { build } from 'esbuild';
 import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, copyFileSync, cpSync, createReadStream, existsSync, linkSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -69,6 +69,7 @@ export function clientFileAllowed(path, referencedAssets = '') {
   if (/\.(?:map|md|ts|vue|key|pem|sqlite|sqlite3|db|log)$/i.test(rel) || /(?:^|\/)(?:probe|readme|manifest)(?:[.-]|$)/i.test(rel)) return false;
   if (/F1_tire_Pirelli_PZero_Pink/i.test(rel)) return false; // Unused source reference caught by the broad Pic glob.
   if (rel === 'index.html' || rel === 'client-config.json') return true;
+  if (/^live\/platforms\/[a-z]+\.(ico|png)$/.test(rel)) return true;
   if (['branding/overpitted-tire.svg', 'branding/overpitted-icon.png', 'branding/overpitted-icon.ico'].includes(rel)) return true;
   const [directory] = rel.split('/');
   const extension = extname(rel).toLowerCase();
@@ -106,43 +107,32 @@ function nearestPackage(input) {
   let directory = dirname(realpathSync(input));
   while (within(root, directory)) {
     const path = join(directory, 'package.json');
-    if (existsSync(path)) return path;
+    if (existsSync(path) && JSON.parse(readFileSync(path, 'utf8')).name) return path;
     directory = dirname(directory);
   }
   return null;
 }
 
-function productionPackages(metadata, mainInputs) {
+function productionPackages(inputs) {
   const packages = new Map();
-  function visit(path) {
-    path = realpathSync(path);
-    if (packages.has(path)) return;
-    const info = JSON.parse(readFileSync(path, 'utf8'));
-    packages.set(path, info);
-    const localRequire = createRequire(path);
-    for (const name of Object.keys(info.dependencies ?? {})) {
-      let dependency;
-      try { dependency = localRequire.resolve(`${name}/package.json`); }
-      catch {
-        try { dependency = nearestPackage(localRequire.resolve(name)); } catch { /* unused optional/export-only package */ }
-      }
-      if (dependency) visit(dependency);
-    }
-  }
-  for (const name of Object.keys(metadata.dependencies ?? {})) visit(require.resolve(`${name}/package.json`));
-  for (const input of mainInputs) {
+  // 字体由 CSS 引入，mpegts.js 的发行文件已经合并了运行依赖。
+  const mpegts = createRequire(require.resolve('mpegts.js'));
+  const bundled = [require.resolve('@fontsource/noto-sans-sc/package.json'), mpegts.resolve('es6-promise/package.json'), mpegts.resolve('events/package.json')];
+  for (const input of [...inputs, ...bundled]) {
     if (!slash(input).includes('node_modules/')) continue;
     const path = nearestPackage(resolve(root, input));
-    if (path) visit(path);
+    if (path && !packages.has(path)) packages.set(path, JSON.parse(readFileSync(path, 'utf8')));
   }
   return [...packages].sort((a, b) => `${a[1].name}@${a[1].version}`.localeCompare(`${b[1].name}@${b[1].version}`, 'en'));
 }
 
-function thirdPartyLicenses(metadata, mainInputs) {
-  const sections = ['OverPitted — third-party software licenses\n\nSee THIRD_PARTY_NOTICES.md for the current software, media and reference-project acknowledgements.\nElectron and Chromium licenses are preserved separately as LICENSE and LICENSES.chromium.html.'];
+function thirdPartyLicenses(inputs) {
+  const sections = ['OverPitted — third-party software licenses\n\nSee THIRD_PARTY_NOTICES.md for software and media credits.\nElectron and Chromium licenses are preserved separately as LICENSE and LICENSES.chromium.html.'];
+  sections.push('card-pack-opening\nhttps://github.com/chrisocling/card-pack-opening\n\n' + readFileSync(join(root, 'public/licenses/card-pack-opening.txt'), 'utf8'));
+  sections.push(readFileSync(require.resolve('mpegts.js') + '.LICENSE.txt', 'utf8'));
   sections.push('FastF1 — historical team color data\nhttps://github.com/theOehrly/Fast-F1\n\n' + readFileSync(join(root, 'public/third-party/FastF1-LICENSE.txt'), 'utf8'));
   sections.push('circle-flags — circular country flags\nhttps://github.com/HatScripts/circle-flags\n\n' + readFileSync(join(root, 'public/flags/LICENSE.txt'), 'utf8'));
-  const packages = productionPackages(metadata, mainInputs);
+  const packages = productionPackages(inputs);
   for (const [path, info] of packages) {
     const directory = dirname(path);
     const licenses = readdirSync(directory).filter(name => /^(?:licen[cs]e|copying|notice)(?:[.-]|$)/i.test(name) && statSync(join(directory, name)).isFile());
@@ -239,7 +229,8 @@ export async function distribute({ input = 'dist-desktop', outputRoot = dirname(
   writeFileSync(join(appSource, 'package.json'), JSON.stringify({ name: metadata.name, productName: 'OverPitted', version: metadata.version, main: 'main.cjs' }) + '\n');
   copyFileSync(join(root, 'docs/USER_GUIDE.md'), join(appRoot, 'README.md'));
   copyFileSync(join(root, 'public/THIRD_PARTY_NOTICES.md'), join(appRoot, 'THIRD_PARTY_NOTICES.md'));
-  const notices = thirdPartyLicenses(metadata, mainInputs);
+  const rendererInputs = JSON.parse(readFileSync(join(inputDirectory, '.vite/desktop-inputs.json'), 'utf8'));
+  const notices = thirdPartyLicenses([...rendererInputs, ...mainInputs]);
   writeFileSync(join(appRoot, 'THIRD_PARTY_LICENSES.txt'), notices.text);
   const expected = new Map(walkFiles(appSource).map(path => [slash(relative(appSource, path)), { bytes: statSync(path).size, sha256: digest(readFileSync(path)) }]));
   const archive = join(appRoot, 'resources/app.asar');

@@ -32,9 +32,9 @@ const DOC_FILES = Object.freeze([
   'USER_GUIDE.md', 'asoultappo-resonance.json', 'card-assets.md', 'card-effects.md', 'card-expansion.md',
   'gacha-realism.md', 'gacha-realism-2024-odds.json', 'gacha-release.md',
   'gridgarage-import.md', 'gridgarage-import-report.json', 'legacy-card-editions.json',
-  'multiplayer.md', 'redeem-codes.md', 'server-assets.md',
+  'live-platform-feasibility.md', 'multiplayer.md', 'redeem-codes.md', 'server-assets.md',
   'screenshots/README.md', 'screenshots/schedule.jpg', 'screenshots/data.jpg', 'screenshots/data-preview.jpg', 'screenshots/profile.jpg',
-  'screenshots/live.jpg', 'screenshots/predict.jpg', 'screenshots/gacha.jpg', 'screenshots/collection.jpg', 'screenshots/settings.jpg',
+  'screenshots/live.jpg', 'screenshots/live-1.2.0.png', 'screenshots/predict.jpg', 'screenshots/gacha.jpg', 'screenshots/collection.jpg', 'screenshots/settings.jpg',
 ]);
 const EXCLUDED_SEGMENTS = /^(?:node_modules|server-data|__pycache__|dist|dist-desktop|release|shot|tmp|\.git|\.cache)$/i;
 const EXCLUDED_FILES = /(?:^\.env(?:\.|$)|\.local$|\.pyc$|\.log$|\.bak$|\.(?:db|sqlite3?|pem|key|p12|pfx)$|^(?:admin-key|credentials?|secrets?|tokens?|passwords?)(?:\.(?:json|txt|yaml|yml|env)|$)|^\.DS_Store$|^Thumbs\.db$)/i;
@@ -48,13 +48,13 @@ const CREDENTIAL_PATTERNS = [
 
 const PUBLIC_DEPLOYMENT_GUIDE = `# Ubuntu 部署
 
-1.1.9 可复用 1.1.8 的完整图库。首次安装请从 [v1.1.8 发布页](https://github.com/antioverlord/OverPitted/releases/tag/v1.1.8) 下载 overpitted-cards-0efb16d43bad.tar.gz 和同名校验文件。更新前备份完整数据目录，升级后确认网页预测和在线重复卡返还。
+1.2.0 只更新 Windows 玩家端，已有 1.1.9 服务端无需升级。首次部署可使用 [v1.1.9 服务端](https://github.com/antioverlord/OverPitted/releases/tag/v1.1.9) 和 [v1.1.8 完整图库](https://github.com/antioverlord/OverPitted/releases/tag/v1.1.8)（overpitted-cards-0efb16d43bad.tar.gz），分别下载同名校验文件。更新前备份完整数据目录，升级后确认网页预测和在线重复卡返还。
 
 本说明使用示例域名和占位主机名。请替换为自己的服务器与账户，管理员密钥、玩家数据和本机部署笔记不包含在源码包中。
 
 ## 构建与上传
 
-在 Windows 开发电脑安装 Node.js 24 和 pnpm 12；生成 Windows 用户包还需要安装 7-Zip，并确保终端能运行 \`7z\`。在项目目录构建服务端包：
+在开发电脑安装 Node.js 24 和 pnpm 12，在项目目录构建服务端包：
 
 \`\`\`sh
 pnpm install --frozen-lockfile
@@ -108,20 +108,20 @@ curl -fsS http://127.0.0.1:5185/api/health
 pnpm client:verify https://predict.example.com
 pnpm client:server https://predict.example.com
 pnpm exec install-electron
-pnpm pack:win
+pnpm pack:installer
 \`\`\`
 
-用户产物默认在项目上级目录：\`OverPitted-版本-Windows-x64-portable.zip\`、同名 \`.sha256.txt\` 及对应解压目录。小包分发 ZIP 和校验文件；大包分发全部 \`.001\`、\`.002\` 等分卷、\`.parts.sha256\`、\`.parts.json\` 和原包校验文件。玩家把全部分卷放在同一目录，用 7-Zip 打开 \`.001\` 并完整解压，Windows 内置解压不支持这些分卷。运行 \`OverPitted/OverPitted.exe\`，保留同目录全部运行时文件。
+项目上级目录会生成 \`OverPitted-版本-Windows-x64-Setup.exe\` 和同名 \`.sha256.txt\`。玩家核对 SHA256 后退出旧程序，运行安装向导即可。桌面构建前需按[卡图说明](card-assets.md)恢复卡图并安装 Python 3 与 Pillow。
 
 同版本产物不会被覆盖。需要重建同版本时，创建一个新的项目外目录，然后指定 \`--output-root\`：
 
 \`\`\`sh
 pnpm build:desktop
 mkdir ../overpitted-release-next
-node scripts/distribute-win.mjs --output-root ../overpitted-release-next
+node scripts/installer-win.mjs --output-root ../overpitted-release-next
 \`\`\`
 
-示例目录名可自行更换，需提前创建且不能位于项目内部。更新连接地址后必须重新打包，配置命令不会改写已有 ASAR 或 ZIP。\`release/OverPitted/\` 为内部验证目录，玩家分发使用专用 ZIP。
+示例目录名可自行更换，需提前创建且不能位于项目内部。更新连接地址后必须重新打包，配置命令不会改写已有安装包。
 
 ## 更新与备份
 
@@ -147,7 +147,7 @@ ${includeCardAssets ? '本归档使用 --include-card-assets 生成，已包含�
 
 - 开发环境使用 Node.js 24 和项目固定的 pnpm 12；包含根目录依赖锁定文件，可用 pnpm install --frozen-lockfile 安装依赖。
 - 首次运行或打包桌面程序前执行 pnpm exec install-electron 下载对应运行时；仅构建网页或服务端时不需要。
-- Windows 用户打包需要 7-Zip，终端应能运行 7z；源码归档脚本也可使用项目依赖中配套的 7-Zip 工具。
+- 另行生成 Windows 便携 ZIP 时需要命令行 7-Zip（7z）；源码归档脚本可使用项目依赖中配套的 7-Zip 工具。
 - node_modules、构建产物、旧发布包、缓存、Python 字节码和实际服务运行数据不在归档中。
 - 本机环境文件、管理员密钥、账户数据、会话、凭据及私人部署笔记不在归档中。
 - public/client-config.json 在归档中使用空 serverUrl；部署自己的服务后再配置。
@@ -165,11 +165,11 @@ ${includeCardAssets ? '本归档使用 --include-card-assets 生成，已包含�
 
 资源包的 manifest.json 及同包附带的 .tar.gz.manifest.json 都是完整卡图清单。更新卡图时可用 pnpm assets:restore 应用匹配的增量资源包；新环境先恢复完整包，再应用后续增量。已有完整本地卡图库时，pnpm assets:manifest 更新清单，pnpm pack:cards 生成完整包，pnpm pack:cards --baseline <旧完整清单> 生成增量包。
 
-恢复完整卡图后可使用 pnpm dev、pnpm build、pnpm build:desktop、pnpm pack:win 构建含离线卡图的版本。桌面构建另需 Python 3 和支持 WebP 的 Pillow，见 docs/card-assets.md。服务端代码包用 pnpm pack:server 生成，默认不带卡图。首次部署将代码包和完整卡图包解压到同一新建目录再运行安装脚本，后续代码升级复用服务器已有卡图。
+恢复完整卡图后可使用 pnpm dev、pnpm build、pnpm build:desktop、pnpm pack:installer 构建含离线卡图的版本。桌面构建另需 Python 3 和支持 WebP 的 Pillow，见 docs/card-assets.md。服务端代码包用 pnpm pack:server 生成，默认不带卡图。首次部署将代码包和完整卡图包解压到同一新建目录再运行安装脚本，后续代码升级复用服务器已有卡图。
 
-Windows 用户产物默认在项目上级目录，名称为 OverPitted-版本-Windows-x64-portable.zip，附同名 .sha256.txt 和解压目录。用户完整解压后运行 OverPitted/OverPitted.exe；release/OverPitted/ 是内部验证目录。
+Windows 安装包默认在项目上级目录，名称为 OverPitted-版本-Windows-x64-Setup.exe，附同名 .sha256.txt。需要便携 ZIP 时使用 pnpm pack:win。
 
-脚本拒绝覆盖已有同版本产物。需要同版本重新构建时，先创建新的项目外目录，再运行 pnpm build:desktop 和 node scripts/distribute-win.mjs --output-root <新目录>。源码归档可使用 node scripts/package-source.mjs --output-root <新目录>；如需源码包同时包含本地卡图，追加 --include-card-assets。两个脚本的输出目录均需先创建。
+脚本拒绝覆盖已有同版本产物。需要重建同版本安装包时，先创建新的项目外目录，再运行 pnpm build:desktop 和 node scripts/installer-win.mjs --output-root <新目录>。源码归档可使用 node scripts/package-source.mjs --output-root <新目录>；如需源码包同时包含本地卡图，追加 --include-card-assets。两个脚本的输出目录均需先创建。
 
 服务端升级应先停服备份整个数据目录，包含 game.json、media/ 和密钥；新包校验后解压到全新目录。已有 HTTPS 的普通升级不重复传域名或申请证书。完整流程见 [Ubuntu 部署](docs/ubuntu-deploy.md)，玩家功能见 [使用指南](docs/USER_GUIDE.md)。
 `;

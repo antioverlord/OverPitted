@@ -1,18 +1,18 @@
 # OverPitted
 
-面向 F1 爱好者的桌面面板，把新闻、比赛日程、历史数据、直播、实时计时、赛事预测和数字卡片收藏放在一起。提供 Windows x64 免安装客户端，也可自行部署网页与在线服务。
+面向 F1 爱好者的桌面面板，把新闻、比赛日程、历史数据、直播、实时计时、赛事预测和数字卡片收藏放在一起。提供 Windows x64 安装包，也可自行部署网页与在线服务。
 
-当前版本 **1.1.9** · [更新日志](CHANGELOG.md)
+当前版本 **1.2.0** · [更新日志](CHANGELOG.md)
 
 [下载客户端](https://github.com/antioverlord/OverPitted/releases) · [使用指南](docs/USER_GUIDE.md) · [部署说明](docs/ubuntu-deploy.md) · [第三方声明](public/THIRD_PARTY_NOTICES.md)
 
 ## 开始使用
 
-1. 从 [Releases](https://github.com/antioverlord/OverPitted/releases) 下载 Windows x64 免安装包。桌面压缩版内含全部离线卡面，玩家无需安装开发工具。
-2. **完整解压 ZIP 后运行其中的 `OverPitted.exe`。** 保留同目录下的全部文件。升级时先退出旧程序，已有本机存档继续使用原用户数据目录。
-3. 从左侧选择功能，在设置页调整主题、声音和账户。
+1. 下载 [Windows x64 安装包](https://github.com/antioverlord/OverPitted/releases/download/v1.2.0/OverPitted-1.2.0-Windows-x64-Setup.exe)，内含完整离线图鉴。
+2. 退出旧版 OverPitted，双击安装包，按向导选择安装目录。建议与旧版解压目录分开。
+3. 从开始菜单启动。沿用同一 Windows 用户的本机存档，设置页可调整主题、声音和账户。
 
-完整 ZIP 使用 `.sha256.txt` 校验。若下载的是分卷版，请将全部分卷放在同一文件夹，用 `.parts.sha256` 校验后用 7-Zip 打开 `.zip.001` 解压。
+可用[安装包 SHA256 校验文件](https://github.com/antioverlord/OverPitted/releases/download/v1.2.0/OverPitted-1.2.0-Windows-x64-Setup.exe.sha256.txt)核对下载完整性。
 
 Windows 正式包默认连接 OverPitted 官方服务器。连接状态和账户登录入口都在设置中。自行构建时请配置自己的服务器。
 
@@ -24,7 +24,16 @@ Windows 正式包默认连接 OverPitted 官方服务器。连接状态和账户
 
 客户端没有手动填写服务器地址的入口。详细操作与常见问题见 [使用指南](docs/USER_GUIDE.md)。
 
-## 1.1.9 更新
+## 1.2.0 更新
+
+- Windows 玩家端改用安装向导，可选择安装目录。沿用现有服务端和本机存档。
+- 直播间增加平台图标和像素风 WAITING 赛道，11 辆赛车沿字母跑圈。播放键位于赛道下方，双路时可分别启动主、副画面。
+- 在底栏切换主、副画面，分别控制播放、音量和画质。打开收藏、弹幕设置或同步微调时，视频尺寸保持不变。
+- 全屏时按 Enter 调出输入框或聊天室。B 站和企鹅体育支持应用内文字发言，B 站还支持房间表情；斗鱼、虎牙等使用平台聊天室。各平台的播放、弹幕和登录限制见[直播平台接入情况](docs/live-platform-feasibility.md)。
+
+![v1.2.0 直播间](docs/screenshots/live-1.2.0.png)
+
+## 1.1.9 历史更新
 
 - **直播互动**。在任一路添加腾讯体育、虎牙、斗鱼、Kick、Twitch、YouTube、抖音、快手、B 站或企鹅体育直播间。点击“发弹幕”后，在平台页面登录并使用该直播间开放的文字和表情功能。平台限制内嵌登录时可打开浏览器。
 - **官方预测**。已公布的答案按题展示，未参与也能查看。选项分值已乘 50，命中名次和双倍卡另计。官方奖励计入本地 Pitcoins，胡闹预测仍按后台规则结算。
@@ -51,11 +60,7 @@ Windows 正式包默认连接 OverPitted 官方服务器。连接状态和账户
 
 此前加入的弹幕显示调节、双路独立音量与画质、直播间收藏和开播检测、置顶小窗、M3U 频道选择，以及数据图片预览、切年保留分站和统一页面标题继续保留，详见 [更新日志](CHANGELOG.md)。
 
-![直播工作台：收藏侧栏与双路独立控制，尚未播放](docs/screenshots/live.jpg)
-
-B 站/企鹅体育解析、弹幕与开播检测由桌面客户端提供；独立 Ubuntu 游戏服务未增加直播代理。弹幕跟随所选视频的暂停和延迟，可手动校准；本版不包含画面识别自动对齐。画质取决于平台实际开放的档位，自动开播检测仅在直播页可见时运行。
-
-截图来自正式发布的 1.1.5 Windows 客户端；[查看全部 9 张截图与拍摄说明](docs/screenshots/README.md)。
+下方历史截图来自正式发布的 1.1.5 Windows 客户端；[查看全部 9 张截图与拍摄说明](docs/screenshots/README.md)。
 
 ## 主要功能
 
@@ -65,7 +70,7 @@ B 站/企鹅体育解析、弹幕与开播检测由桌面客户端提供；独�
 | 日程 | 查看赛季赛历、各场次安排、赛道当地时间与设备本地时间。 |
 | 数据 | 查看积分榜、历史赛季及官网有记录的各站成绩，包括练习赛、发车格、最快圈与进站时间，使用 H2H 对比两位车手。 |
 | 介绍 | 浏览车手、车队、赛道与世界冠军名人堂的资料和图片。 |
-| 直播 | 同时观看主画面与数据流，调整独立延迟，添加自定义来源和频道列表。 |
+| 直播 | 同时观看主、副画面，独立调整延迟和音量，切换聊天室、收发弹幕，添加自定义来源和频道列表。 |
 | 实时 | 在桌面端打开 Formula 1 Dashboard 实时计时；网页版提供原站入口。 |
 | 预测 | 参与使用公开题库的官方预测，或连接服务器参与胡闹预测。 |
 | 抽卡 | 使用 Pitcoins 开包，收藏内置的 10,468 张 F1 数字卡面，按年份、产品、品质和收藏状态筛选图鉴；全池卡图小于 1 MB，卡背采用 OverPitted 轮胎图标。 |
@@ -100,7 +105,7 @@ B 站/企鹅体育解析、弹幕与开播检测由桌面客户端提供；独�
 
 使用 Node.js 24 和 pnpm 12（项目固定为 pnpm 12.16.1）。
 
-桌面构建需要 Python 3 和支持 WebP 的 Pillow（`py -m pip install Pillow`），仅压缩桌面卡图副本。Windows 分发打包还需要可从命令行调用的 7-Zip（`7z`）。默认输出到项目上级目录。同版本再次打包时，可使用 `node scripts/distribute-win.mjs --output-root 其他已存在的输出目录` 指定项目外的新目录。
+桌面构建需要 Python 3 和支持 WebP 的 Pillow（`py -m pip install Pillow`），仅压缩桌面卡图副本。运行 `pnpm pack:installer` 生成 Windows x64 安装包，默认输出到项目上级目录。再次构建同版本时，可在桌面构建完成后使用 `node scripts/installer-win.mjs --output-root 其他已存在的输出目录`。另行生成便携 ZIP 时需要命令行 7-Zip（`7z`）。
 
 超过 2 GiB 的发布归档按每片最多 1,500 MiB 切分为原文件名加 `.001`、`.002` 等后缀，并生成 `.parts.sha256`。分卷保留完整归档的原始字节，不重新压缩卡图；完整归档及其校验文件仍在本地保留。
 
@@ -121,6 +126,7 @@ pnpm dev
 | `pnpm build` | 构建网页与管理端到 `dist/`。 |
 | `pnpm build:server` | 构建不含卡图的服务器页面到 `dist-server/`。 |
 | `pnpm build:desktop` | 构建玩家桌面页面到 `dist-desktop/`。 |
+| `pnpm pack:installer` | 构建 Windows x64 玩家安装包与 SHA256 校验文件。 |
 | `pnpm pack:win` | 构建 Windows x64 免安装玩家包与 SHA256 校验文件。 |
 | `pnpm pack:server` | 构建不含卡图的 Ubuntu 代码包与 SHA256 校验文件。 |
 | `pnpm pack:cards` | 生成独立卡图包；加 `--baseline <旧清单>` 只打包变化的图片。 |
@@ -153,7 +159,7 @@ node server/start.mjs
 
 ```sh
 pnpm client:server https://ovp.example.com
-pnpm pack:win
+pnpm pack:installer
 ```
 
 Ubuntu 部署包生成在 `release/server/overpitted-ubuntu.tar.gz`。运行 `sha256sum -c overpitted-ubuntu.tar.gz.sha256` 校验。首次部署或从旧版 212 张图库升级时，另下载并校验完整卡图包，将两份归档解压到同一新目录后安装。部署、备份、账号与卡池管理见：
@@ -165,12 +171,12 @@ Ubuntu 部署包生成在 `release/server/overpitted-ubuntu.tar.gz`。运行 `sh
 
 新闻、在线账号及后台需要相应服务端接口；仅把网页文件放到静态托管服务，不能提供完整在线功能。
 
-## 参考项目与素材来源
+## 第三方素材与服务
 
 新闻来自 [F1 COSMOS](https://f1cosmos.com/zh/dashboard/news)，赛历与赛事数据主要来自 [Formula 1](https://www.formula1.com/)，实时计时使用 [Formula 1 Dashboard](https://app.formula1dashboard.com/live-timing/)。内容可用性取决于来源站点、网络和直播状态。
 
-直播工作台的画面优先布局、双路独立控制、收藏与弹幕交互参考 **[Fy1ng/Fy1Sync](https://github.com/Fy1ng/Fy1Sync)** 的产品设计。当前实现独立编写，未引入其代码或素材；详情见 [第三方声明](public/THIRD_PARTY_NOTICES.md)。
+直播播放器使用 [hls.js](https://github.com/video-dev/hls.js) 和 [mpegts.js](https://github.com/xqq/mpegts.js)，B 站登录二维码由 [qrcode](https://github.com/soldair/node-qrcode) 生成。平台图标来源见[第三方声明](public/THIRD_PARTY_NOTICES.md#字体与图标)，软件许可全文随安装包提供。
 
-**抽卡交互与部分经济规则参考 [LEN5010/AsoulTappo](https://github.com/LEN5010/AsoulTappo)** 的常驻共鸣，包括卡背展开、点击翻牌、依次揭晓与重点卡片展示。其代码按 GPL-2.0 发布；本项目采用的 8 段卡牌录音源自 Kenney Casino Audio 的 CC0 素材，使用 AsoulTappo 整理的 AAC 文件。具体参考文件、固定提交与音效对应见 [第三方声明](public/THIRD_PARTY_NOTICES.md)。
+卡牌音效使用 Kenney Casino Audio 的 8 段 CC0 录音，采用 [AsoulTappo](https://github.com/LEN5010/AsoulTappo) 整理的 AAC 文件。撕包组件改写自 [card-pack-opening](https://github.com/chrisocling/card-pack-opening)。
 
 赛事数据、新闻、Topps 卡面、车队与车手图像、字体和音效分别保留各自来源与权利归属。OverPitted 是非官方爱好者工具，与 Formula 1、FIA、车队、车手及 Topps 无官方隶属关系；公开源码不代表这些第三方素材获得统一的再分发授权。完整来源和许可见 [第三方声明](public/THIRD_PARTY_NOTICES.md)。

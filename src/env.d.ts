@@ -13,7 +13,7 @@ declare module "*.vue" {
 
 declare module "*.mjs";
 
-type LiveRoomSlot = 'a' | 'b' | 'chat';
+type LiveRoomSlot = 'chat';
 
 /** 桌面版（Electron）preload 暴露的窗口控制。 */
 interface Window {
@@ -26,8 +26,19 @@ interface Window {
     onMaximizedChange: (listener: (maximized: boolean) => void) => () => void;
     close: () => void;
     miniPlayer: { set: (enabled: boolean) => Promise<boolean> };
+    platformChat?: {
+      open: (id: string, url: string) => Promise<boolean>;
+      login: (id: string) => Promise<boolean>;
+      bounds: (id: string, rect: {x:number;y:number;width:number;height:number} | null) => void;
+      close: (id: string) => void;
+      onState: (listener: (id:string, state:'ready'|'error') => void) => () => void;
+    };
     rooms?: {
       open: (slot: LiveRoomSlot, id: string, url: string) => Promise<boolean>;
+      send: (id: string, url: string, text: string, emoteUnique?: string) => Promise<'submitted' | 'blocked' | 'login' | 'unavailable'>;
+      emotes: (id: string, url: string) => Promise<{ status: 'ready' | 'login' | 'unavailable'; packages: { name: string; inline: boolean; emotes: { text: string; url: string; unique: string; unlocked: boolean; level: number }[] }[] }>;
+      login: (id: string, url: string) => Promise<'opened' | 'ready' | 'unavailable' | `data:image/png;base64,${string}`>;
+      state: (id: string) => Promise<'loading' | 'guest' | 'ready' | 'expired' | 'unavailable'>;
       bounds: (slot: LiveRoomSlot, id: string, rect: {x: number; y: number; width: number; height: number} | null) => void;
       close: (slot: LiveRoomSlot, id: string) => void;
       onError: (listener: (id: string) => void) => () => void;

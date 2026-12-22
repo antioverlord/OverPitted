@@ -17,6 +17,7 @@ const PATHS: Record<string, string[]> = {
   pause: ["M7 5h3v14H7z", "M14 5h3v14h-3z"],
   pip: ["M4 4h16v16H4z", "M12 12h8v8h-8z", "M7 7l3 3", "M7 10h3V7"],
   chat: ["M4 4h16v12H9l-5 4z", "M7 8h10", "M7 12h7"],
+  smile: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M8 14a4.5 4.5 0 0 0 8 0", "M8 9h.01", "M16 9h.01"],
   down: ["M6 9l6 6 6-6"],
   refresh: ["M19 8a8 8 0 1 0 .9 6", "M19 3v5h-5"],
   card: ["M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z", "M9 15l2-3 2 2 2-3"],

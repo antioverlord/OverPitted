@@ -1,6 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { inflateSync, brotliDecompressSync } from 'node:zlib'
 import { identifyLiveRoom } from './live-rooms.mjs'
+import { normalizeMessageEmotes } from '../src/lib/live-emotes.js'
+import { encodeDouyu, decodeDouyu } from './live-douyu-protocol.mjs'
 
 // Independent implementations of the public guest protocols. No account cookie,
 // send-message operation, or third-party player script is used.
@@ -82,22 +84,35 @@ export function normalizeDanmaku(platform, packet, receivedAt = Date.now()) {
   let payload
   try { payload = JSON.parse(packet.body.toString('utf8')) } catch { return null }
   let content, user, tint, time, id
+  let emotes = [], emoteKind
   if (platform === 'bilibili' && packet.operation === 5 && /^DANMU_MSG(?::|$)/.test(payload.cmd || '')) {
     const info = payload.info
     if (!Array.isArray(info)) return null
     content = info[1]; user = info[2]?.[1]; tint = info[0]?.[3]; time = info[0]?.[4]
     id = info[0]?.[5]
+    const extraValue = info[0]?.[15]?.extra
+    let extra = extraValue && typeof extraValue === 'object' ? extraValue : {}
+    if (typeof extraValue === 'string') { try { extra = JSON.parse(extraValue) } catch { extra = {} } }
+    emotes = normalizeMessageEmotes(Object.entries(extra?.emots || {}).slice(0, 31).map(([text, value]) => ({ text, url: value?.url })))
+    const wholeImage = normalizeMessageEmotes([{ text: content, url: info[0]?.[13]?.url }])[0]
+    if (wholeImage) { emotes.unshift(wholeImage); emoteKind = 'image' }
+    else if (emotes.length) emoteKind = 'inline'
   } else if (platform === 'qie' && packet.operation === 2000) {
     content = payload.msg?.content; user = payload.from?.n; tint = payload.msg?.color
     time = payload.msg?.timestamp ?? payload.timestamp ?? payload.time
     id = payload.msg?.id
+  } else if (platform === 'douyu' && payload.type === 'chatmsg') {
+    content = payload.txt; user = payload.nn; id = payload.cid;
+    tint = ['#ffffff','#ff0000','#1e87f0','#7ac84b','#ff7f00','#9b39f4','#ff69b4'][Number(payload.col)] || '#ffffff';
+    time = receivedAt;
   } else return null
   content = text(content, 1000)
   if (!content.trim()) return null
   user = text(user, 100) || '观众'
   time = timestamp(time, receivedAt)
   const key = id && String(id) !== '0' && ['string', 'number'].includes(typeof id) ? String(id).slice(0, 120) : createHash('sha256').update(`${user}\0${time}\0${content}`).digest('hex').slice(0, 24)
-  return { type: 'message', id: `${platform}:${key}`, text: content, user, color: color(tint), timestamp: time }
+  return { type: 'message', id: `${platform}:${key}`, text: content, user, color: color(tint), timestamp: time,
+    ...(emotes.length ? { emotes, emoteKind: emoteKind || 'inline' } : {}) }
 }
 
 async function getJson(url, { signal, fetchImpl, cookie, referer }) {
@@ -131,8 +146,14 @@ async function biliVisitor(options) {
 
 export async function resolveDanmakuConnection(raw, { signal, fetchImpl = globalThis.fetch, attempt = 0 } = {}) {
   const room = identifyLiveRoom(raw)
-  if (!room?.roomId || !['bilibili', 'qie'].includes(room.platform)) throw new Error('弹幕支持 B 站和企鹅体育直播间链接')
+  if (!room?.roomId || !['bilibili', 'qie', 'douyu'].includes(room.platform)) throw new Error('此平台暂不支持独立弹幕连接')
   const options = { signal, fetchImpl, referer: room.url }
+  if (room.platform === 'douyu') {
+    const body = await getJson(`https://open.douyucdn.cn/api/RoomApi/room/${room.roomId}`,options);
+    const rid = String(body?.data?.room_id || '');
+    if (body?.error !== 0 || !/^\d{1,20}$/.test(rid)) throw new Error('无法确认斗鱼房间');
+    return {platform:'douyu',endpoint:'wss://danmuproxy.douyu.com:8506/',heartbeat:30000,auth:{roomid:rid}};
+  }
   if (room.platform === 'qie') {
     const info = await getJson('https://p7api.qiecdn.com/api/v1/comet/list?client_type=pc_web', options)
     const nodes = (info.nodes || []).filter(host => typeof host === 'string' && /^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.qiecdn\.com$/i.test(host))
@@ -197,8 +218,12 @@ export function openDanmaku(raw, { onEvent, signal, fetchImpl = globalThis.fetch
       socket.binaryType = 'arraybuffer'
       const current = socket
       const active = () => !closed && current === socket && generation === connectionGeneration
-      let authenticated = false, connectedAt = 0
-      const send = (op, body) => { if (active() && current.readyState === 1) current.send(encodeDanmakuPacket(op, body, ++sequence)) }
+      let authenticated = false, connectedAt = 0, remaining = Buffer.alloc(0)
+      const send = (op, body) => {
+        if (!active() || current.readyState !== 1) return;
+        const fields = op === 7 ? {type:'loginreq',roomid:info.auth.roomid} : op === 1 ? {type:'joingroup',rid:info.auth.roomid,gid:-9999} : {type:'mrkl'};
+        current.send(info.platform === 'douyu' ? encodeDouyu(fields) : encodeDanmakuPacket(op,body,++sequence));
+      }
       handshakeTimer = setTimeout(() => { if (active()) reconnect('弹幕服务器连接超时') }, 12000)
       handshakeTimer.unref?.()
       current.onopen = () => { if (active()) send(7, info.auth) }
@@ -206,7 +231,12 @@ export function openDanmaku(raw, { onEvent, signal, fetchImpl = globalThis.fetch
         if (!active()) return
         try {
           lastMessage = Date.now()
-          for (const packet of decodeDanmakuPackets(event.data, info.platform)) {
+          let packets;
+          if (info.platform === 'douyu') {
+            const decoded = decodeDouyu(Buffer.concat([remaining,Buffer.from(event.data)])); remaining=decoded.rest;
+            packets = decoded.messages.map(body=>({operation:body.type === 'loginres' ? 8 : 5,body:Buffer.from(JSON.stringify(body.type === 'loginres' ? {code:0} : body))}));
+          } else packets = decodeDanmakuPackets(event.data,info.platform);
+          for (const packet of packets) {
             if (packet.operation === 8) {
               const auth = JSON.parse(packet.body.toString('utf8'))
               if ((info.platform === 'qie' ? auth.status : auth.code) !== 0) { reconnect('平台暂未允许连接弹幕，请稍后重试'); return }
@@ -214,6 +244,7 @@ export function openDanmaku(raw, { onEvent, signal, fetchImpl = globalThis.fetch
               authenticated = true; connectedAt = Date.now()
               clearTimeout(handshakeTimer)
               status('connected')
+              if (info.platform === 'douyu') send(1,'')
               send(2, '')
               heartbeatTimer = setInterval(() => {
                 if (Date.now() - lastMessage > 90000) reconnect('弹幕服务器暂未响应，正在重连')
@@ -239,7 +270,7 @@ export function openDanmaku(raw, { onEvent, signal, fetchImpl = globalThis.fetch
   if (signal?.aborted) { close(); return close }
   signal?.addEventListener('abort', close, { once: true })
   const room = identifyLiveRoom(raw)
-  if (!room?.roomId || !['bilibili', 'qie'].includes(room.platform)) status('unsupported', '弹幕支持 B 站和企鹅体育直播间链接')
+  if (!room?.roomId || !['bilibili', 'qie', 'douyu'].includes(room.platform)) status('unsupported', '此平台请使用右侧聊天室')
   else if (!WebSocketImpl) status('error', '弹幕需要新版桌面应用，或 Node.js 22 及以上版本的服务端')
   else { status('connecting'); void connect() }
   return close

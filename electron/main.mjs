@@ -16,6 +16,7 @@ import { createFileLogger, installDesktopLogging } from "./logging.mjs";
 import { installLiveTiming } from "./live-timing.mjs";
 import { installMiniPlayer } from "./mini-player.mjs";
 import { installRoomViews } from './live-rooms.mjs';
+import { installPlatformChat } from './platform-chat.mjs';
 
 // 打包产物是 CJS，electron 用原生 require 取（ESM 的具名导入在 Electron 里拿不到）。
 const electron = require("electron");
@@ -236,6 +237,7 @@ async function start() {
   installLiveTiming(win, electron, writeLog);
   installMiniPlayer(win, electron);
   installRoomViews(win, electron);
+  installPlatformChat(win, electron);
   win.once("ready-to-show", () => win.show());
   // 启动动画从真实显示窗口后开始，不能在隐藏加载阶段耗完停留时间。
   ipcMain.handle("win:when-visible", () => {

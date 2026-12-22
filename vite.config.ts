@@ -14,14 +14,20 @@ export default defineConfig(({ mode }) => ({
     name: "verify-player-desktop-bundle",
     generateBundle(_options, bundle) {
       if (mode !== "desktop") return;
+      const inputs = new Set<string>();
       for (const output of Object.values(bundle)) {
         if (output.type !== "chunk") continue;
+        for (const [id, module] of Object.entries(output.modules)) {
+          if (module.renderedLength && id.includes("node_modules/") && !id.startsWith("\0")) inputs.add(id.split("?")[0]);
+        }
         if (Object.keys(output.modules).some(id => /\/src\/pages\/Admin[^/]*\.vue(?:\?|$)/i.test(id.replace(/\\/g, "/")))
           || /Admin(?:Page|Users|RedeemCodes|Cards|ImageInput)/.test(output.fileName)
           || /\/admin\/(?:rounds|users|redeem-codes|cards|media)|RACE CONTROL · ADMIN|后台管理/.test(output.code)) {
           this.error(`Player desktop output contains administration code: ${output.fileName}`);
         }
       }
+      // 仅供玩家包汇总实际随包代码的许可，隐藏目录由发行白名单排除。
+      this.emitFile({ type:"asset", fileName:".vite/desktop-inputs.json", source:JSON.stringify([...inputs]) });
     },
   }],
   clearScreen: false,

@@ -108,7 +108,7 @@ function save() {
 <template>
   <select class="ui-input source-select" :aria-label="side === 'a' ? '主画面链接' : '数据流链接'" :value="selected" :title="props.url" @change="choose">
     <option v-for="(source, index) in sources" :key="`${source.kind}:${source.url}`" :value="String(index)">
-      {{ source.name }}{{ index === 0 ? '（默认）' : source.kind === 'web' ? ' · 网页' : '' }}
+      {{ index === 0 ? platformRoom(source.url)?.name + ' · ' : '' }}{{ source.name }}{{ source.kind === 'web' ? ' · 网页' : '' }}
     </option>
     <option value="add">＋ 添加更多…</option>
     <option v-if="sources.length > 1" value="delete">删除链接…</option>
@@ -140,7 +140,7 @@ function save() {
         <button v-if="side === 'b'" type="button" class="ui-btn small" @click="fillCosmos">使用 F1 COSMOS 实时数据网页</button>
         <label>名称（选填）<input ref="nameInput" v-model="name" class="ui-input" placeholder="给这个来源起个名字" maxlength="80" /></label>
         <label>链接<input v-model="url" class="ui-input" aria-label="来源链接" :placeholder="kind === 'web' ? 'https://f1cosmos.com/zh/dashboard/live' : '直播间 / m3u / m3u8 链接'" spellcheck="false" required />
-          <small v-if="platformRoom(url)">{{ platformRoom(url)?.name }} · 平台账号登录及互动</small>
+          <small v-if="platformRoom(url)">{{ platformRoom(url)?.name }} · {{ platformRoom(url)?.native ? '仅尝试解析视频流' : '支持直播间弹幕' }}</small>
         </label>
         <p v-if="error" class="error" role="alert">{{ error }}</p>
         <div class="dialog-actions">

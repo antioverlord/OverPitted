@@ -1,5 +1,6 @@
 /** Resolve public room pages to actual playable media, retaining platform quality IDs. */
 import { sniffStream } from "./f1-sniff.mjs";
+import { parseHuyaRoom, huyaStreams, resolveDouyu, fetchKickJson } from './live-other-rooms.mjs';
 import { identifyLiveRoom, getLiveRoom, fetchLiveJson, fetchLiveText, biliPlayUrl, parseBiliPlayInfo, parseQieStreams, rememberRoomQualities } from "./live-rooms.mjs";
 
 const CACHE = new Map();
@@ -78,10 +79,28 @@ export async function resolveStream(raw, { fresh = false, quality = "auto", sign
   if (hit && Date.now() - hit.at < CACHE_TTL) return structuredClone(hit.result);
   let room;
   let result;
-  if (["bilibili", "qie"].includes(identity.platform)) {
+  if (["bilibili", "qie", "huya", "douyu", "kick"].includes(identity.platform)) {
     room = await getLiveRoom(identity.url, { fresh, signal });
     if (room.live === "offline") return { error: room.note || "这个直播间尚未开播", room, qualities: room.qualities };
-    result = identity.platform === "bilibili" ? await bili(room, quality, signal) : await qie(room, quality, signal);
+    if (identity.platform === 'kick') {
+      if (quality !== 'auto') return {error:'Kick 由播放器自动选择画质'};
+      const data = await fetchKickJson(room.roomId,{signal});
+      let media;
+      try { media = new URL(data.playback_url); } catch { /* Missing playback URL. */ }
+      result = data.livestream && media?.protocol === 'https:' && !media.username && !media.password && /\.m3u8$/i.test(media.pathname) ? {url:media.href,qualities:autoQualities(),currentQuality:'auto'} : {error:'Kick 当前未提供可用直播流'};
+    } else if (identity.platform === 'douyu') result = await resolveDouyu(room,quality,{signal}).catch(error => {signal?.throwIfAborted();return {error:error.message};});
+    else if (identity.platform === 'huya') {
+      const page = parseHuyaRoom(await fetchLiveText(room.url,{signal}));
+      const parsed = huyaStreams(page.stream,quality);
+      let available;
+      for (const stream of parsed.streams.slice(0,4)) {
+        try {
+          const manifest = await fetchLiveText(stream.url,{signal,headers:{Referer:room.url}});
+          if (manifest.trimStart().startsWith('#EXTM3U')) { available=stream; break; }
+        } catch { signal?.throwIfAborted(); }
+      }
+      result = available ? {url:available.url,qualities:parsed.qualities,currentQuality:available.quality} : {error:'虎牙当前未提供可播放的直播流，请稍后重试或选择其他画质',qualities:parsed.qualities};
+    } else result = identity.platform === "bilibili" ? await bili(room, quality, signal) : await qie(room, quality, signal);
   } else {
     if (quality !== "auto") return { error: "这个网页尚不支持手动选择画质" };
     const mustSniff = ["yangshipin.cn", "yangshipin.com", "cctv.com", "cntv.cn", "olympicchannelchina.cn", "olympicchannelchina.com"].some(domain => parsedUrl.hostname === domain || parsedUrl.hostname.endsWith(`.${domain}`));

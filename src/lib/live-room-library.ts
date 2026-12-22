@@ -123,7 +123,7 @@ export class LiveRoomProbeQueue {
   enqueue(rooms: FavoriteRoom[]): void {
     if (this.disposed) return;
     for (const room of rooms) {
-      if (platformRoom(room.url)?.native) {
+      if (platformRoom(room.url)?.native && !['huya','douyu','kick'].includes(platformRoom(room.url)?.id || '')) {
         this.onResult(room, unknownRoom(room, '开播状态以平台直播间为准'));
       } else if (!this.active.has(room.url)) this.waiting.set(room.url, room);
     }

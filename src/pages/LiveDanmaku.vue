@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch 
 import { DanmakuTimeline, type DanmakuMessage } from '../lib/live-danmaku-timeline';
 
 const props = withDefaults(defineProps<{
-  roomUrl: string; enabled: boolean; playbackTime: number; paused: boolean;
+  roomUrl: string; enabled: boolean; floating: boolean; playbackTime: number; paused: boolean;
   area?: number; fontSize?: number; speed?: number; opacity?: number;
 }>(), { area: 50, fontSize: 24, speed: 1, opacity: 100 });
 const emit = defineEmits<{ state: [value: string]; messages: [value: DanmakuMessage[]] }>();
@@ -111,7 +111,10 @@ function stop() {
 function receive(data: string) {
   try {
     const message = JSON.parse(data);
-    if (message.type === 'message') timeline.push(message);
+    if (message.type === 'message' && typeof message.text === 'string' && message.text.trim()) {
+      emit('messages', [message]);
+      if (props.floating) timeline.push(message);
+    }
     if (message.type === 'status') {
       const states: Record<string, string> = { connecting: '连接弹幕中', connected: '弹幕已连接', reconnecting: '弹幕重连中', unsupported: '此来源暂无弹幕', error: '弹幕连接失败' };
       emit('state', message.message || states[message.state] || '等待弹幕');
@@ -148,15 +151,15 @@ async function connect() {
 }
 watch(() => [props.roomUrl, props.enabled], () => { stop(); emit('messages', []); if (props.enabled) void connect(); else emit('state', '弹幕已关闭'); }, { immediate: true });
 watch(() => props.playbackTime, time => {
-  if (!props.enabled || props.paused) return;
+  if (!props.enabled || !props.floating || props.paused) return;
   if (lastPlaybackTime !== undefined && (time < lastPlaybackTime - 1000 || time > lastPlaybackTime + 2500)) {
     clearVisible();
   }
   lastPlaybackTime = time;
   const incoming = timeline.advance(time, props.paused);
-  if (incoming.length) emit('messages', incoming);
   addComments(incoming);
 });
+watch(() => props.floating, () => { timeline.clear(); clearVisible(); lastPlaybackTime = undefined; });
 watch(layer, element => {
   resizeObserver?.disconnect();
   if (element) { resizeObserver?.observe(element); reflow(); }
@@ -183,7 +186,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div v-if="enabled" ref="layer" class="danmaku-layer" :class="{ paused, 'reduced-motion': reducedMotion }" :style="layerStyle" aria-hidden="true">
+  <div v-if="enabled && floating" ref="layer" class="danmaku-layer" :class="{ paused, 'reduced-motion': reducedMotion }" :style="layerStyle" aria-hidden="true">
     <span v-for="message in visible" :key="message.key" class="danmaku-message"
       :ref="element => { if (element) elements.set(message.key, element as HTMLElement); else elements.delete(message.key); }"
       :style="{ top: `${inset + message.lane * lineHeight}px`, color: message.color, visibility: message.lane < 0 ? 'hidden' : 'visible', transform: `translate3d(${message.x}px, 0, 0)` }">{{ message.text }}</span>
